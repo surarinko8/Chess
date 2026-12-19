@@ -118,3 +118,6 @@ Thumbs.db
 
 # レビュー用のスクリーンショット (Tools/capture.sh の出力先)
 /ReviewShots/
+
+# Claude Code の isolation が作る作業ツリー (プロジェクト内に作られる場合)
+/.claude/worktrees/

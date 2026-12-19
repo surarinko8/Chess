@@ -3,7 +3,8 @@ namespace Chess.Core.Pieces
     /// <summary>
     /// 駒の種類 (docs/design/game-design.md の「駒とデッキタイプ」)。
     /// 種類ごとに違うのはデッキタイプだけで、移動や体力は共通。
-    /// 名前は素材のモデル (chess.blend) のオブジェクト名と一致させ、表示 (#24) で名前から対応付けられるようにする。
+    /// docs/decisions/0007 により、名前は素材のモデル (chess.blend) のオブジェクト名と一致させ、
+    /// 表示 (#24) で名前から対応付けられるようにする。
     /// </summary>
     public enum PieceKind
     {

@@ -9,7 +9,7 @@ namespace Chess.Core.Board
     /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 が未決定のため)。
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵駒の扱いが未決定 (#11) のため、決定までは仮に失敗とする。
-    /// 移動のコスト (#18) と初期配置 (#11) はここでは扱わない。
+    /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置 (#11) もここでは扱わない。
     /// </summary>
     public sealed class GameBoard
     {
@@ -94,6 +94,26 @@ namespace Chess.Core.Board
         public bool TryGetPieceAt(BoardPosition position, out Piece piece)
         {
             return _occupants.TryGetValue(position, out piece);
+        }
+
+        /// <summary>
+        /// 駒を指定の向きに1マス動かせるかを調べる。盤は変えない。
+        /// コストを払う前の判定 (#18) に使う。条件は TryMove と同じ。
+        /// </summary>
+        /// <param name="piece">動かす駒。</param>
+        /// <param name="direction">進む向き。</param>
+        /// <returns>動かせるなら true。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
+        public bool CanMove(Piece piece, Direction direction)
+        {
+            RequirePiece(piece);
+            if (!_positions.TryGetValue(piece, out var from))
+            {
+                throw new ArgumentException("その駒は盤上にない。", nameof(piece));
+            }
+            var to = from.Step(direction);
+            return Contains(to) && !_occupants.ContainsKey(to);
         }
 
         /// <summary>

@@ -34,6 +34,8 @@ SQUARE_SIZE = 1.25
 FRAME_WIDTH = 0.6
 # 枠がマスの上面より高い量 (m)
 FRAME_RISE = 0.08
+# マス 1 枚の厚み (m): 上面 Y=0 から下
+SQUARE_THICKNESS = 0.05
 # 盤の厚み (m): マスの上面 (Y=0) から下
 BOARD_THICKNESS = 0.3
 # マスの色 (RGBA、リニア)
@@ -43,6 +45,9 @@ COLOR_FRAME = (0.20, 0.11, 0.06, 1.0)
 
 # 駒の名前 (原本の .blend のオブジェクト名と同じ)
 PIECE_NAMES = ["Pawn", "Knight", "Bishop", "Rook", "Queen", "King"]
+
+# fix_fbx_timestamp の差し替えが呼ばれた回数 (効いたことの確認用)
+PATCH_CALLS = {"header": 0, "hash": 0}
 
 # ---- 本体 ---------------------------------------------------------------
 
@@ -98,8 +103,8 @@ def build_board():
     for file in range(BOARD_SIZE):
         for rank in range(BOARD_SIZE):
             cx, cy = file * s, rank * s
-            # マスは薄い板。上面が Z=0、枠より低い側に FRAME_RISE 分の段差ができる
-            box = (cx - half, cx + half, cy - half, cy + half, -0.05, 0.0)
+            # マスは薄い板で、上面が Z=0 (駒が立つ高さ)。枠の上面は Z=FRAME_RISE なので、マスは枠より FRAME_RISE だけ低い
+            box = (cx - half, cx + half, cy - half, cy + half, -SQUARE_THICKNESS, 0.0)
             (dark if (file + rank) % 2 == 0 else light).append(box)
 
     lo = -half - FRAME_WIDTH
@@ -115,7 +120,7 @@ def build_board():
         (lo, inner_lo, inner_lo, inner_hi, z_bot, z_top),
         (inner_hi, hi, inner_lo, inner_hi, z_bot, z_top),
         # マスの下の土台
-        (inner_lo, inner_hi, inner_lo, inner_hi, z_bot, -0.05),
+        (inner_lo, inner_hi, inner_lo, inner_hi, z_bot, -SQUARE_THICKNESS),
     ]
 
     parts = [
@@ -135,32 +140,49 @@ def fix_fbx_timestamp():
     import datetime
     import importlib
 
-    module = None
-    for name, mod in list(sys.modules.items()):
-        if name.endswith("io_scene_fbx.export_fbx_bin"):
-            module = mod
-    if module is None:
+    fail = "FBX 書き出しの内部が想定と違います: 同じ結果にできません (Blender の版を確認): "
+    try:
         module = importlib.import_module("io_scene_fbx.export_fbx_bin")
+    except ImportError:
+        module = None
+        for name, mod in list(sys.modules.items()):
+            if name.endswith("io_scene_fbx.export_fbx_bin"):
+                module = mod
+    if module is None:
+        sys.exit(fail + "export_fbx_bin が見つかりません")
+    utils = sys.modules.get(module.__name__.rsplit(".", 1)[0] + ".fbx_utils")
+    if utils is None or not callable(getattr(module, "fbx_header_elements", None)):
+        sys.exit(fail + "fbx_header_elements / fbx_utils がありません")
+    # fbx_utils が hash() を使っている前提 (組み込みの hash を見ている)。無ければ差し替えても効かない
+    if not hasattr(utils, "_key_to_uuid") or "hash" not in utils._key_to_uuid.__code__.co_names:
+        sys.exit(fail + "fbx_utils._key_to_uuid が hash() を使っていません")
 
     original = module.fbx_header_elements
     fixed_time = datetime.datetime(2000, 1, 1, 0, 0, 0)
 
     def header_with_fixed_time(root, scene_data, time=None):
         """作成日時に固定の値を渡して、元のヘッダー出力を呼ぶ。"""
+        PATCH_CALLS["header"] += 1
         return original(root, scene_data, fixed_time)
 
     module.fbx_header_elements = header_with_fixed_time
 
     # FBX 内の ID は組み込みの hash() から作られ、Python の起動ごとに値が変わる。
     # 内容から決まる値に差し替えて、やり直しても同じバイナリにする。
-    utils = sys.modules[module.__name__.rsplit(".", 1)[0] + ".fbx_utils"]
-
     def stable_hash(key):
         """key の文字列表現から決まる整数を返す (hash() の代わり)。"""
+        PATCH_CALLS["hash"] += 1
         digest = hashlib.sha1(repr(key).encode("utf-8")).digest()
         return int.from_bytes(digest[:8], "little")
 
     utils.hash = stable_hash
+
+
+def check_patch_applied():
+    """fix_fbx_timestamp の差し替えが実際に呼ばれたことを確かめる。呼ばれていなければ止める。"""
+    if PATCH_CALLS["header"] == 0 or PATCH_CALLS["hash"] == 0:
+        sys.exit("FBX 書き出しの内部が想定と違います: 同じ結果にできません (Blender の版を確認): "
+                 "差し替えが使われませんでした %s" % PATCH_CALLS)
 
 
 def face_unity(obj):
@@ -207,6 +229,7 @@ def export_fbx(objects, path):
 
 
 def main():
+    """原本を読み、駒 6 種と盤を FBX に書き出す。引数は parse_args を参照。"""
     source, out = parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     fix_fbx_timestamp()
@@ -233,6 +256,7 @@ def main():
     for part in board:
         face_unity(part)
     export_fbx(board, os.path.join(out, "Board.fbx"))
+    check_patch_applied()
 
 
 

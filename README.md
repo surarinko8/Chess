@@ -20,7 +20,7 @@
 ```
 Assets/Scripts/Core/    ゲームのルール。UnityEngine に依存しない
 Assets/Scripts/Editor/  エディタ拡張 (レビュー用スクリーンショットの撮影)
-Tools/                  Core のビルド・テスト、ゲート、撮影、ボード操作のスクリプト
+Tools/                  Core のビルド・テスト、ゲート、撮影、ボード操作、マージ待ちと後片付けのスクリプト
 docs/design/            ゲームの仕様
 docs/decisions/         実装方法の決定記録
 docs/architecture.md    コードの構成
@@ -37,7 +37,7 @@ CLAUDE.md               Claude Code が従う開発ルール
 Claude Code に、決まった手順 (ハーネス) に沿って開発させる。
 
 ```
-起票 → 見積もり → 振り分け → 実装 (サブエージェント) → レビュー (サブエージェント) → スクショ → PR → CI
+起票 → 見積もり → 振り分け → 実装 (サブエージェント) → レビュー (サブエージェント) → スクショ → PR → CI → マージ (人間) → 後片付け → 次の Issue
 /issue-create /issue-estimate /orchestrate                                   /screenshot-review /pr-open
 ```
 
@@ -49,7 +49,7 @@ Claude Code に、決まった手順 (ハーネス) に沿って開発させる�
 - **フック**: 変更があるのにゲートを通していなければ、作業の終わりに自動でゲートを実行する。`main` へのコミット・push と PR のマージは止める。
 - **Issue とボード**: エージェントが節目ごとに Issue へのコメント、チェック、ボードの状態を更新する (`/issue-update`)。
 - **見た目**: `Tools/capture.sh` でシーンを撮影し、PR に貼る (`/screenshot-review`)。
-- **マージ**: PR のマージは人間が行う。
+- **マージ**: PR のマージは人間が行う。マージすると、エージェントが後片付け (main の更新、ブランチの削除、ボードを Done) をして次の Issue に自動で進む。Claude Code を起動したままにしておく必要がある。詳しくは [docs/orchestration.md](docs/orchestration.md) の「マージ後の自動進行」。
 
 ### 人間がやること
 

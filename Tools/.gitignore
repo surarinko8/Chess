@@ -1,0 +1,6 @@
+bin/
+obj/
+TestResults/
+# ルートの .gitignore で除外している Unity 自動生成ファイルのうち、Tools 配下のものは追跡する
+!*.csproj
+!*.slnx

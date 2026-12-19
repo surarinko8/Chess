@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Assets/Scripts/Core のソースを Unity の外でビルドするためのプロジェクト。
+    Unity 6 (C# 9) と同じ言語仕様・API 範囲に合わせている。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Chess.Core</AssemblyName>
+    <RootNamespace>Chess.Core</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- public な型・メンバーに XML ドキュメントコメント (/// <summary>) が無いと CS1591 でビルドが失敗する -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Assets\Scripts\Core\**\*.cs" />
+  </ItemGroup>
+
+</Project>

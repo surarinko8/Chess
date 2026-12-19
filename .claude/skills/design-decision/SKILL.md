@@ -1,6 +1,6 @@
 ---
 name: design-decision
-description: ゲーム仕様の未決定事項 (Q-xx) や、新しく決めたルールを docs/design/game-design.md に反映する。ユーザーが「盤は 5x5 にする」「Q-03 は毎ターン 3 コストで」のように仕様を決めたときや、needs-decision の Issue に結論が出たときに使う。
+description: ゲーム仕様の未決定事項 (Q-xx) や、新しく決めたルールを docs/design/game-design.md に反映する。ユーザーが「盤は 5x5 にする」「Q-03 は毎ターン 3 コストで」のように仕様を決めたときや、仕様に関する needs-decision の Issue に結論が出たときに使う。実装方法の決定は /choose-approach を使う。
 ---
 
 # 仕様の決定を反映する
@@ -12,5 +12,5 @@ description: ゲーム仕様の未決定事項 (Q-xx) や、新しく決めた�
    - `決定ログ` に `| 日付 | ID | 決定内容 | Issue |` の行を足す。
 3. 新しい未決定事項が出てきたら、次の番号の Q-xx として `未決定事項` に足す。
 4. 決定によって必要になった実装は、`/issue-create` で Issue にする。
-5. `needs-decision` の Issue があれば、決定内容をコメントしてラベルを外す (実装の Issue と兼ねていなければ閉じる)。
+5. 判断用の Issue があれば、`/issue-update` の「判断が出たとき」を行う。
 6. ドキュメントだけの変更として、`modify/<番号>-<内容>` ブランチでコミットし、`/pr-open` で PR を出す。コミット例: `[modify]盤の広さを5x5に決定 (Q-01)`

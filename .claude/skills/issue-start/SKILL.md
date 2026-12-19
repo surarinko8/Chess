@@ -1,6 +1,6 @@
 ---
 name: issue-start
-description: GitHub Issue の作業を始める。Issue を読み、main からブランチを切り、受け入れ条件をテストに落とす計画を立てる。「#12 をやって」「Issue 12 に着手して」「次の Issue を進めて」と頼まれたときに使う。
+description: GitHub Issue の作業を始める。Issue を読み、main からブランチを切り、Issue とボードを更新し、受け入れ条件をテストに落とす計画を立てて実装する。「#12 をやって」「Issue 12 に着手して」「次の Issue を進めて」と頼まれたときに使う。
 ---
 
 # Issue の作業を始める
@@ -15,14 +15,17 @@ description: GitHub Issue の作業を始める。Issue を読み、main から�
    ```bash
    git switch main && git pull --ff-only
    git switch -c <タグ>/<番号>-<英小文字とハイフンの内容>
-   gh issue edit <番号> --add-label in-progress
    ```
 
-3. 計画を立てる。受け入れ条件ごとに、どのテストで確かめるかを決める。
-   - `area:core`: `Tools/Core.Tests` に NUnit のテストを書く。
-   - `area:unity`: テストで確かめられない部分は、PR の「エディタで確認してほしいこと」に回す。ルールの部分は Core に切り出してテストする。
-4. テストを先に書き、`Tools/gate.sh` で失敗することを確認してから実装する。
-5. 実装したら `Tools/gate.sh` を通す。`Assets` にファイルを足したら先に `Tools/ensure-meta.sh` を実行する。
-6. 意図ごとにコミットする (書式は CLAUDE.md)。終わったら `/pr-open` に進む。
+3. 計画を立てる。受け入れ条件ごとに、どう確かめるかを決める。
+   - ルール: `Tools/Core.Tests` の NUnit テスト。
+   - 見た目: `/screenshot-review` でスクリーンショット。ルールの部分は Core に切り出してテストする。
+   - 実装方法が複数考えられるところは、ここで洗い出して `/choose-approach` で選んでもらう。
+4. `/issue-update` の「着手したとき」を行う (ラベル、ボード、計画のコメント)。
+5. テストを先に書き、`Tools/gate.sh` で失敗することを確認してから実装する。
+   - コメントのルール (CLAUDE.md の「コメント」) に従う。
+   - `Assets` にファイルを足したら `Tools/ensure-meta.sh` を実行する。
+6. 受け入れ条件を1つ満たすごとに `Tools/gate.sh` を通し、`/issue-update` でチェックを付ける。
+7. 意図ごとにコミットする (書式は CLAUDE.md)。終わったら `/pr-open` に進む。
 
 作業中に仕様の穴や未決定事項に当たったら、止まってユーザーに選択肢を示す。推測で埋めない。

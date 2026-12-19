@@ -9,43 +9,47 @@
 | --- | --- |
 | ゲームの仕様・未決定事項 | `docs/design/game-design.md` |
 | コードの構成・層のルール | `docs/architecture.md` |
-| やるべき作業 | GitHub Issues (`gh issue list`) |
+| 実装方法の決定 | `docs/decisions/` |
+| やるべき作業と進み具合 | GitHub Issues とボード (`Tools/board.sh url`) |
 | 開発の進め方 | このファイル |
 
 - ルートにある企画書の docx は原本。仕様は `docs/design/game-design.md` を正とし、docx はコミットしない。
-- 仕様に書かれていないこと、`未決定事項` にあることは**推測で決めない**。「判断を仰ぐ」の節に従う。
+- 仕様に書かれていないこと、`未決定事項` にあることは**推測で決めない**。「ユーザーに決めてもらうこと」の節に従う。
 
 ## 開発ループ
 
 1 Issue = 1 ブランチ = 1 PR で進める。各手順の詳細はスキルにある。
 
-1. **Issue を選ぶ / 起票する**: `/issue-create` で受け入れ条件つきの Issue を立てる。`/issue-start <番号>` で作業を始める。
-2. **ブランチを切る**: `main` から `<タグ>/<Issue番号>-<内容>` (例: `feature/12-cost-pool`)。
+1. **Issue を起票する**: `/issue-create`。受け入れ条件つきで起票し、ボードに載せる。
+2. **着手する**: `/issue-start <番号>`。`main` から `<タグ>/<Issue番号>-<内容>` のブランチを切る (例: `feature/12-cost-pool`)。
 3. **テストを先に書く**: 受け入れ条件を `Tools/Core.Tests` のテストにしてから実装する。
-4. **実装する**: ルールは `Assets/Scripts/Core`、表示と入力は Unity 側。
+4. **実装する**: ルールは `Assets/Scripts/Core`、表示と入力は Unity 側。実装方法が複数あれば `/choose-approach`。
 5. **ゲートを通す**: `Tools/gate.sh`。通るまでコミットしない。
-6. **コミットする**: 意図ごとに分ける。書式は下の「コミット」の節。
-7. **PR を出す**: `/pr-open`。PR を出すところまでがエージェントの仕事。**マージはユーザーが行う。**
+6. **コミットする**: 意図ごとに分ける。書式は「Git」の節。
+7. **見た目を見せる**: 見た目が変わるなら `/screenshot-review`。
+8. **PR を出す**: `/pr-open`。CI の結果を待って PR を更新するところまでがエージェントの仕事。**マージはユーザーが行う。**
+
+各段階で `/issue-update` に従って Issue とボードを更新する。
 
 ## 検証ゲート
 
 ```bash
-Tools/gate.sh                      # 全部
+Tools/gate.sh                          # 全部
 Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test に渡る)
 ```
 
-ゲートの中身:
-
 1. `Assets/Scripts` の `.meta` 抜け・取り残しの検出 (`Tools/ensure-meta.sh --check`)
-2. `Tools/Chess.Tools.slnx` のビルドとテスト。Core を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` を参照したり新しすぎる構文を使ったりすると失敗する。
+2. `Tools/Chess.Tools.slnx` のビルドとテスト。Core を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` の参照、新しすぎる構文、public なメンバーの `<summary>` 抜けで失敗する。
+
+同じゲートが GitHub Actions (`.github/workflows/gate.yml`) でも PR ごとに動き、結果が PR の Checks に出る。
 
 ゲートが失敗したら、原因を直す。テストを消したり、assert を弱めたり、`[Ignore]` で飛ばしたりして通さない。
 仕様の解釈がわからなくて直せないときは、作業を止めてユーザーに聞く。
 
-フックが補助している (`.claude/settings.json`):
+フック (`.claude/settings.json`):
 
-- **Stop フック**: `Assets/Scripts` か `Tools` に変更があるのに、その状態でゲートを通していなければ、ゲートを実行する。失敗したら作業を続けさせる。
-- **PreToolUse フック**: `main` へのコミット・push、PR のマージ、force push、`git add -f` を止める。
+- **Stop**: `Assets/Scripts` か `Tools` に変更があるのに、その状態でゲートを通していなければ、ゲートを実行する。失敗したら作業を続けさせる。
+- **PreToolUse**: `main` へのコミット・push、PR のマージ、force push、`git add -f` を止める。
 
 ## コードのルール
 
@@ -53,25 +57,61 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 - Core に入れる値のうち仕様で決まっていないもの (盤の広さ、体力、コスト量、引き分けのターン数) は、設定として外から渡す。勝手な値を定数に埋め込まない。
 - 乱数は注入する。テストではシードや決まった並びで固定する。
 - `Assets` 配下にファイルやフォルダを追加・移動・削除したら `Tools/ensure-meta.sh` を実行し、`.meta` も一緒にコミットする。
-- `.unity` や `.prefab` などのシーン・アセットは、ユーザーの指示がない限り手で書き換えない。Unity 側の作業が必要なら PR 本文の「エディタで確認してほしいこと」に書く。
+- `.unity` や `.prefab` などのシーン・アセットは、ユーザーの指示がない限り手で書き換えない。
 - テスト名は日本語で、何を確かめるかがわかるように書く (例: `Step_上下左右に1マス進む`)。
 
-## 判断を仰ぐ
+### コメント
+
+読む人がコードを追わなくても、何のためのものかわかるようにする。
+
+- **クラス・構造体・列挙型・インターフェース**: `/// <summary>` で、何を表すか・何の責務を持つかを書く。ゲームの仕様に対応するなら、仕様のどの部分か (`docs/design/game-design.md` の節や Q-xx) も書く。
+- **メソッド・プロパティ・フィールド・定数**: public か private かに関係なく `/// <summary>` を付ける。引数や戻り値に条件があれば `<param>` / `<returns>`、例外を投げるなら `<exception>` も書く。
+- **わかりにくい処理**: 処理のまとまりの前に、**なぜ**そうしているかを `//` で書く。対象の例: 計算式、条件分岐の意図、順番に意味がある処理、Unity の制約への対処、パフォーマンスのための工夫。
+- コードを読めばわかることは書かない (`i++; // i を増やす` のようなもの)。
+- `docs/decisions/` の決定に基づく箇所には、その番号を書く (例: `// docs/decisions/0002 によりカードの効果は部品の組み合わせで表す`)。
+- Core の public なメンバーの `<summary>` 抜けはゲートで検出される。それ以外 (private、Unity 側) はゲートで検出されないので、PR を出す前に自分で確認する。
+
+## ユーザーに決めてもらうこと
 
 次のときは自分で決めず、ユーザーに選択肢を示して選んでもらう。
 
-- `docs/design/game-design.md` の未決定事項 (Q-xx) に関わる実装が必要になった。
-- 仕様に書かれていないゲームのルールを決める必要がある (先攻後攻、手札の上限、デッキの枚数など)。
-- 仕様どうしが矛盾している、または仕様どおりだと遊べないと思われる。
+- **仕様**: `docs/design/game-design.md` の未決定事項 (Q-xx)、仕様に書かれていないゲームのルール (先攻後攻、手札の上限、デッキの枚数など)、仕様どうしの矛盾。決まったら `/design-decision`。
+- **実装方法**: 妥当な案が2つ以上あり、選び方で後の作業が変わるもの (データの持ち方、責務の分け方、Unity の仕組みの選び方、パッケージの追加など)。`/choose-approach` で選んでもらい、`docs/decisions/` に記録する。
+- **見た目の良し悪し**: スクリーンショットを見せて判断してもらう。
 
-Issue で扱う場合は `needs-decision` ラベルを付け、本文に選択肢と、それぞれを選んだときの影響を書く。
-決まったら `/design-decision` で `docs/design/game-design.md` に反映する。
+会話中なら AskUserQuestion で聞く。ユーザーが不在のときや後で決めたいときは、`needs-decision` の Issue を立ててボードを `Waiting` にする。
+
+## Issue とボード
+
+Issue とボードは、ユーザーがスマホから進み具合を見る場所。`/issue-update` に従い、着手・受け入れ条件の達成・判断待ち・範囲の変更・PR 作成・中断の**節目ごとにその場で**更新する。
+
+- ボードの状態: `Todo` → `In Progress` → (`Waiting`) → `In Review` → `Done`
+- 操作: `Tools/board.sh status <番号> <状態>`、受け入れ条件のチェックは `Tools/issue-check.sh <番号> <文字列>`
+- コメントは1行目を太字の状態にし、本文は短い箇条書きにする。
+
+## 見た目のレビュー
+
+Unity の見た目は、スクリーンショットでユーザーに確認してもらう (`/screenshot-review`)。
+
+- `Tools/capture.sh [シーン...]` で撮る。エディタが開いていればエディタで、閉じていれば batchmode で撮る。
+- `Tools/publish-shots.sh <PR番号> <画像...>` で GitHub に上げ、出力された Markdown を PR に貼る。
+- ユーザーが別の端末から会話を見ているときは、SendUserFile でも画像を送る。
+- 撮影できるのはカメラに写るものだけ。UI は Canvas を Screen Space - Camera にする (`docs/architecture.md`)。
+
+## PR
+
+スマホでも PC でも確認しやすくする。詳細は `/pr-open`。
+
+- 上から「概要 (3行以内) → 判断してほしいこと → 対応Issue → スクリーンショット → 動作確認」。細かい説明は `<details>` に折りたたむ。
+- 表は使わず、短い箇条書きにする。
+- 確認していないことにチェックを付けない。
 
 ## Git
 
 - ブランチ: `<タグ>/<Issue番号>-<内容>`。タグは `feature` (新規機能) / `modify` (仕様変更) / `clean` (整理) / `fix` (バグ修正) / `hotfix` (致命的なバグ修正)。
 - PR のベースは `main`。
 - `main` に直接コミット・push しない。PR をマージしない。
+- `review-assets` ブランチはスクリーンショット置き場。`Tools/publish-shots.sh` 以外で触らない。
 
 ### コミット
 
@@ -89,17 +129,18 @@ Issue で扱う場合は `needs-decision` ラベルを付け、本文に選択�
 例:
 
 ```
-[add]コストを移動・ドロー・カード使用で共用する仕組みを追加
+[add]コストを移動・ドロー・カード使用で共用する仕組みを追加 #12
 
 1ターンのコスト量は未決定 (Q-03) のため、GameConfig から渡す形にした。
 ```
 
 - 1コミットには1つの意図だけを入れる。ゲートを通っていない状態でコミットしない。
-- Issue を解決するコミットや PR には `#<番号>` を入れる。
+- Issue に関係するコミットには `#<番号>` を入れる。
 
 ## 環境
 
-- Unity 6000.3.15f1 (HDRP)
+- Unity 6000.3.15f1 (HDRP)。インストール先が違う場合は環境変数 `UNITY_EDITOR` で `Unity.exe` を指定する。
 - .NET SDK 9 以上 (`dotnet test` 用)
-- GitHub CLI (`gh`)。リポジトリは `surarinko8/Chess` (private)。
+- GitHub CLI (`gh`)。リポジトリは `surarinko8/Chess` (private)。ボードの操作には `project` スコープが必要 (`gh auth refresh -s project`)。
+- Node.js (スクリプト内の JSON 処理に使う)
 - シェルは Git Bash。スクリプトは `Tools/*.sh`。

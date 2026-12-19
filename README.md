@@ -9,23 +9,24 @@
 
 ## 開発環境
 
-| ツール | バージョン | 用途 |
-| --- | --- | --- |
-| Unity | 6000.3.15f1 (HDRP) | ゲーム本体 |
-| .NET SDK | 9 以上 | ルール (Core) のビルドとテスト |
-| GitHub CLI | - | Issue と PR の操作 |
-| Claude Code | - | 開発エージェント |
+- Unity 6000.3.15f1 (HDRP): ゲーム本体
+- .NET SDK 9 以上: ルール (Core) のビルドとテスト
+- GitHub CLI: Issue、ボード、PR の操作 (`project` スコープが必要)
+- Node.js: スクリプト内の JSON 処理
+- Claude Code: 開発エージェント
 
 ## ディレクトリ構成
 
 ```
-Assets/Scripts/Core/   ゲームのルール。UnityEngine に依存しない
-Tools/                 Core を Unity の外でビルド・テストするためのプロジェクトとスクリプト
-docs/design/           ゲームの仕様
-docs/architecture.md   コードの構成
-CLAUDE.md              Claude Code が従う開発ルール
-.claude/               Claude Code のスキル、フック、権限設定
-.github/               Issue と PR のテンプレート
+Assets/Scripts/Core/    ゲームのルール。UnityEngine に依存しない
+Assets/Scripts/Editor/  エディタ拡張 (レビュー用スクリーンショットの撮影)
+Tools/                  Core のビルド・テスト、ゲート、撮影、ボード操作のスクリプト
+docs/design/            ゲームの仕様
+docs/decisions/         実装方法の決定記録
+docs/architecture.md    コードの構成
+CLAUDE.md               Claude Code が従う開発ルール
+.claude/                Claude Code のスキル、フック、権限設定
+.github/                Issue と PR のテンプレート、CI
 ```
 
 詳しくは [docs/architecture.md](docs/architecture.md) を参照。
@@ -35,14 +36,25 @@ CLAUDE.md              Claude Code が従う開発ルール
 Claude Code に、決まった手順 (ハーネス) に沿って開発させる。
 
 ```
-Issue を起票 → ブランチを切る → テストを書く → 実装 → ゲートを通す → コミット → PR
-   /issue-create   /issue-start                       Tools/gate.sh            /pr-open
+Issue を起票 → 着手 → テストを書く → 実装 → ゲート → コミット → スクショ → PR → CI
+/issue-create  /issue-start             Tools/gate.sh      /screenshot-review /pr-open
 ```
 
-- **仕様**: `docs/design/game-design.md` を正とする。未決定事項はエージェントが勝手に決めず、`needs-decision` の Issue で人間に判断を仰ぐ。決まったら `/design-decision` で反映する。
-- **ゲート**: `Tools/gate.sh` で `.meta` の抜けを調べ、Core をビルドしてテストする。Unity を起動しないので数秒〜数十秒で終わる。
+- **仕様**: `docs/design/game-design.md` を正とする。未決定事項はエージェントが勝手に決めず、人間に選んでもらう。決まったら `/design-decision` で反映する。
+- **実装方法**: 複数の案があるときは、エージェントが選択肢を出して人間が選ぶ (`/choose-approach`)。決定は `docs/decisions/` に残る。
+- **ゲート**: `Tools/gate.sh` で `.meta` の抜け、Core のビルド (コメント抜けも検出)、テストを確かめる。同じものが GitHub Actions でも PR ごとに動く。
 - **フック**: 変更があるのにゲートを通していなければ、作業の終わりに自動でゲートを実行する。`main` へのコミット・push と PR のマージは止める。
+- **Issue とボード**: エージェントが節目ごとに Issue へのコメント、チェック、ボードの状態を更新する (`/issue-update`)。
+- **見た目**: `Tools/capture.sh` でシーンを撮影し、PR に貼る (`/screenshot-review`)。
 - **マージ**: PR のマージは人間が行う。
+
+### 人間がやること
+
+- Issue やボードで進み具合を見る
+- `needs-decision` の Issue や会話での質問に答える (仕様、実装方法)
+- PR の「判断してほしいこと」とスクリーンショットを見て、マージする
+
+PR は、スマホでは上から「概要 → 判断してほしいこと → スクリーンショット → CI の結果」を見れば判断できるようにしている。細かい説明は PC 向けに折りたたんでいる。
 
 ### 使い方
 
@@ -55,8 +67,10 @@ Issue を起票 → ブランチを切る → テストを書く → 実装 → 
 ### 初回のセットアップ
 
 ```bash
-Tools/setup-labels.sh   # GitHub に Issue 用のラベルを作る (済み)
-Tools/gate.sh           # ゲートが通ることを確認する
+gh auth refresh -s project   # ボードの操作に必要な権限を追加する
+Tools/setup-labels.sh        # Issue 用のラベルを作る
+Tools/setup-board.sh         # ボードを作り、リポジトリに紐づける
+Tools/gate.sh                # ゲートが通ることを確認する
 ```
 
 ## Git の運用
@@ -75,3 +89,4 @@ Tools/gate.sh           # ゲートが通ることを確認する
     - タグは `add` / `modify` / `clean` / `fix` / `hotfix` (初期設定は `init`)。
 4. 企画書などの原本 (`*.docx` など) はリポジトリの直下に置いてよいが、コミットしない。内容は `docs/design/` に転記する。
 5. エディタ用のディレクトリ (`.vscode/`, `.vs/`) は追跡しない。
+6. `review-assets` ブランチはレビュー用スクリーンショットの置き場。`Tools/publish-shots.sh` が使う。

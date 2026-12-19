@@ -209,5 +209,35 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentNullException>(() => CreateBoard().TryMove(null, Direction.Up));
         }
-    }
+    
+        [Test]
+        public void CanMove_動かせるかだけを返し盤は変えない()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
+
+            Assert.That(board.CanMove(piece, Direction.Up), Is.True);
+            Assert.That(board.CanMove(piece, Direction.Down), Is.False);
+            board.TryGetPosition(piece, out var pos);
+            Assert.That(pos, Is.EqualTo(new BoardPosition(0, 0)));
+        }
+
+        [Test]
+        public void CanMove_駒のいるマスへは動かせない()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
+            board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(1, 0));
+
+            Assert.That(board.CanMove(piece, Direction.Right), Is.False);
+        }
+
+        [Test]
+        public void CanMove_盤上にない駒は例外()
+        {
+            Assert.Throws<ArgumentException>(() => CreateBoard().CanMove(CreatePiece(), Direction.Up));
+        }
+}
 }

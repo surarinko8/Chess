@@ -90,7 +90,7 @@ namespace Chess.Core.Tests.Turns
             Assert.Throws<ArgumentNullException>(() => TurnActions.TryMove(board, null, piece, Direction.Up));
             Assert.Throws<ArgumentNullException>(() => TurnActions.TryMove(board, cost, null, Direction.Up));
         }
-    
+
         [Test]
         public void GetMovablePositions_コストが足りれば盤の一覧と同じ()
         {
@@ -118,5 +118,5 @@ namespace Chess.Core.Tests.Turns
             Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, null, piece));
             Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, cost, null));
         }
-}
+    }
 }

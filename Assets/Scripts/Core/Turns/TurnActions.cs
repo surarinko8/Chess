@@ -40,7 +40,7 @@ namespace Chess.Core.Turns
             cost.TryPay(MoveCost);
             return true;
         }
-    
+
 
         /// <summary>
         /// 駒が今動けるマスの一覧を返す。コストが MoveCost に足りなければ空、足りれば盤の一覧 (GameBoard.GetMovablePositions) を返す。

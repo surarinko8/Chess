@@ -209,7 +209,7 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentNullException>(() => CreateBoard().TryMove(null, Direction.Up));
         }
-    
+
         [Test]
         public void CanMove_動かせるかだけを返し盤は変えない()
         {
@@ -301,5 +301,5 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null));
         }
-}
+    }
 }

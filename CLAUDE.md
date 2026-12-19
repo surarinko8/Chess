@@ -94,8 +94,8 @@ Issue とボードは、ユーザーがスマホから進み具合を見る場�
 Unity の見た目は、スクリーンショットでユーザーに確認してもらう (`/screenshot-review`)。
 
 - `Tools/capture.sh [シーン...]` で撮る。エディタが開いていればエディタで、閉じていれば batchmode で撮る。
-- `Tools/publish-shots.sh <PR番号> <画像...>` で GitHub に上げ、出力された Markdown を PR に貼る。
-- ユーザーが別の端末から会話を見ているときは、SendUserFile でも画像を送る。
+- `Tools/publish-shots.sh <PR番号> <画像...>` で GitHub に上げ、出力された Markdown を PR に貼る。スマホアプリでは private リポジトリの画像が本文に表示されないので、「画像を開く」リンクを付けている。
+- 会話中は、SendUserFile でユーザーの端末にも画像を送る。
 - 撮影できるのはカメラに写るものだけ。UI は Canvas を Screen Space - Camera にする (`docs/architecture.md`)。
 
 ## PR

@@ -50,5 +50,7 @@ git -C "$worktree" push -q origin "HEAD:refs/heads/$branch" > /dev/null 2>&1
 for file in "$@"; do
   name="$(basename "$file")"
   url="https://github.com/$repo/blob/$branch/$dest/$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$name")?raw=true"
-  printf '**%s**\n\n![%s](%s)\n\n' "${name%.*}" "${name%.*}" "$url"
+  # PC のブラウザでは画像がそのまま表示される。スマホの GitHub アプリは private リポジトリの画像を
+  # 本文に表示できない (「?」になる) ため、タップすればログイン状態で開けるリンクを見出しに付ける。(docs/decisions/0002)
+  printf '**%s**（[画像を開く](%s)）\n\n![%s](%s)\n\n' "${name%.*}" "$url" "${name%.*}" "$url"
 done

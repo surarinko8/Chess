@@ -37,12 +37,9 @@ export function describeEvent(eventName, payload) {
   const action = payload?.action;
   if (eventName === "issues") {
     const issue = payload.issue;
-    const hasLabel = (issue?.labels ?? []).some((l) => l.name === DECISION_LABEL);
-    // labeled は、付いたラベルが needs-decision のときだけ。ほかのラベルの追加では通知しない
-    const target =
-      (action === "opened" && hasLabel) ||
-      (action === "labeled" && payload.label?.name === DECISION_LABEL);
-    if (!target) return null;
+    // ラベル付きで作られた Issue では、GitHub が opened に加えてラベルごとに labeled も発行する。
+    // 二重に届かないよう、labeled で付いたラベルが needs-decision のときだけ通知する (docs/decisions/0005)
+    if (action !== "labeled" || payload.label?.name !== DECISION_LABEL) return null;
     return { heading: "判断してほしいことがあります", title: issue.title, number: `Issue #${issue.number}`, url: issue.html_url, buttonTitle: "Issue を開く" };
   }
   if (eventName === "pull_request") {
@@ -72,25 +69,27 @@ export function buildCard(eventName, payload, options = {}) {
   const info = describeEvent(eventName, payload);
   if (!info) return null;
   const mentionText = `<at>${MENTION_NAME}</at>`;
+  // メンション先が分からないときに <at> だけ付けると表示が崩れるので、メンションごと外す
+  const mention = Boolean(options.upn);
   const content = {
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
     type: "AdaptiveCard",
     version: "1.4",
     body: [
-      { type: "TextBlock", text: `${mentionText} ${info.heading}`, weight: "Bolder", size: "Medium", wrap: true },
+      { type: "TextBlock", text: mention ? `${mentionText} ${info.heading}` : info.heading, weight: "Bolder", size: "Medium", wrap: true },
       { type: "TextBlock", text: sanitize(info.title), wrap: true },
       { type: "TextBlock", text: sanitize(info.number), isSubtle: true, spacing: "None" },
     ],
     actions: [{ type: "Action.OpenUrl", title: info.buttonTitle, url: info.url }],
-    msteams: {
-      entities: [{ type: "mention", text: mentionText, mentioned: { id: options.upn ?? "", name: MENTION_NAME } }],
-    },
   };
+  if (mention) {
+    content.msteams = { entities: [{ type: "mention", text: mentionText, mentioned: { id: options.upn, name: MENTION_NAME } }] };
+  }
   return { type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", content }] };
 }
 
 /**
- * Webhook にメッセージを送る。失敗したときの例外には URL を含めない (ログに出さないため)。
+ * Webhook にメッセージを送る。15 秒で打ち切る。失敗・タイムアウトの例外には URL を含めない (ログに出さないため)。
  * @param {string} url Webhook の URL
  * @param {object} message 送る JSON
  * @param {typeof fetch} fetchImpl 送信に使う関数 (テストで差し替える)
@@ -99,7 +98,7 @@ export function buildCard(eventName, payload, options = {}) {
 export async function send(url, message, fetchImpl = fetch) {
   let res;
   try {
-    res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) });
+    res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15000), body: JSON.stringify(message) });
   } catch {
     // 元の例外のメッセージに URL が入ることがあるので、内容を捨てる
     throw new Error("Teams への送信に失敗しました (接続エラー)");
@@ -110,9 +109,10 @@ export async function send(url, message, fetchImpl = fetch) {
 /**
  * 環境変数とイベントの JSON を読んで、カードを組み立てて送る。
  * @param {Record<string,string|undefined>} env 環境変数
+ * @param {typeof fetch} fetchImpl 送信に使う関数 (テストで差し替える)
  * @returns {Promise<number>} 終了コード
  */
-export async function main(env = process.env) {
+export async function main(env = process.env, fetchImpl = fetch) {
   const url = env.TEAMS_WEBHOOK_URL ?? "";
   const dryRun = env.DRY_RUN === "1";
   // fork などで Secret がないときは、何もせずに成功で終わる
@@ -126,12 +126,13 @@ export async function main(env = process.env) {
     console.log("通知の対象外のイベントです");
     return 0;
   }
+  if (!env.TEAMS_MENTION_UPN) console.warn("TEAMS_MENTION_UPN が未設定のため、メンションなしで通知します");
   if (dryRun) {
     console.log(JSON.stringify(card, null, 2));
     return 0;
   }
   try {
-    await send(url, card);
+    await send(url, card, fetchImpl);
   } catch (e) {
     console.error(e.message);
     return 1;

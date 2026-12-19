@@ -48,6 +48,11 @@ Issue とボードは、ユーザーがスマホから進み具合を見る場�
 **PR がマージされたとき**
 - `Tools/after-merge.sh <PR番号>` が、PR が閉じる Issue のボードを `Done` にし、`in-progress` ラベルを外す (GitHub の組み込みの自動化では `Done` にならなかったため)。手で直すときは `Tools/board.sh status <番号> Done`。
 
+**PR がマージされずに閉じられたとき** (`/orchestrate` の手順 7)
+- 「中断・ブロックされたとき」と同様に扱う。PR が閉じる予定だった Issue ごとに `Tools/board.sh status <番号> Waiting`
+- コメント: `**PR #<PR番号> がマージされずに閉じられました**` + ユーザーの指示 (作り直す、Issue を閉じるなど) を待つこと
+- `Waiting` の Issue は `/orchestrate` が自動で選ばない。ユーザーの指示で再開するときは `Tools/board.sh status <番号> "In Progress"` に戻す
+
 ## 注意
 
 - 実行していないこと、確認していないことを「済み」と書かない。

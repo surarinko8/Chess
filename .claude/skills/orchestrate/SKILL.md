@@ -14,7 +14,8 @@ description: オーケストレーターとして、GitHub Issue をサブエー
   - **マージ済みで後片付けが済んでいない PR**: `gh pr list --state merged --limit 20 --json number,headRefName` のうち、ローカルにブランチが残っているものは `Tools/after-merge.sh <PR番号>` で片付ける。終了コードが 0 以外なら、出力の理由をユーザーに知らせて止まる。
   - **マージ待ちの PR**: `gh pr list --state open --json number,closingIssuesReferences` に PR があり、`wait-merge.sh` が動いていなければ、手順 6 の 2 と同じくバックグラウンドで起動する。
 - 番号を指定されたらその Issue。指定がなければ `gh issue list --state open --json number,title,labels` から選ぶ。
-- 除外: `needs-decision`、`in-progress`、`size:XL`、マージ待ちの Issue (上の open の PR の `closingIssuesReferences` に含まれる Issue)
+- 除外: `needs-decision`、`in-progress`、`size:XL`、マージ待ちの Issue (上の open の PR の `closingIssuesReferences` に含まれる Issue)、ボードが `Waiting` の Issue (判断待ちや、PR がマージされずに閉じられてユーザーの指示を待っているもの)
+  - `Waiting` の Issue は `source Tools/board.env && gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 1000 --format json --jq '.items[] | select(.status == "Waiting") | .content.number'` で確かめる (`--limit` を付けないと 30 件までしか返らない)。
 - サイズのラベルがない Issue は、`/issue-estimate` で見積もってから進める。
 - 依存関係 (本文の「関連」) と、触りそうなファイルの重なりを見て、**同時に進めてよい Issue を最大3件**選ぶ。マージ待ちの Issue に依存する Issue は、そのマージを待つ。
 - 選んだ Issue とサイズ、並列か順番かをユーザーに短く伝えてから始める。
@@ -98,7 +99,10 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
 
 - **MERGED**: その PR ごとに `Tools/after-merge.sh <PR番号>` を実行する。main の更新、ブランチと worktree の片付け、PR が閉じる Issue のボードを `Done` にしてラベルを外すところまで行う。
   - 終了コードが 0 以外なら、出力の理由をユーザーに知らせて止まる。1 は未コミットの変更・detached HEAD・worktree を消せなかったなど、2 は引数の誤り、それ以外 (128 など) は git や gh の失敗。片付けてもらってから、もう一度実行する。Unity のエディタが開いていると、シーンや設定ファイルが書き換わっていて止まることがある。
-- **CLOSED** (マージされずに閉じられた): 次へ進まない。まだマージ待ちの PR が残っていれば、手順 6 の 2 と同じく `wait-merge.sh` を起動し直してから、止まってユーザーに知らせる (どの PR か、Issue は開いたままであること)。どうするか (作り直す、Issue を閉じるなど) はユーザーの指示を待つ。
+- **CLOSED** (マージされずに閉じられた): 次へ進まない。
+  1. その PR が閉じる予定だった Issue (`gh pr view <PR番号> --json closingIssuesReferences`) を、`/issue-update` の「PR がマージされずに閉じられたとき」に従って `Waiting` にし、コメントを付ける。手順 1 で `Waiting` の Issue は除外されるので、あとで別の PR がマージされても、この Issue が自動で選び直されることはない。
+  2. まだマージ待ちの PR が残っていれば、手順 6 の 2 と同じく `wait-merge.sh` を起動し直す。
+  3. 止まってユーザーに知らせる (どの PR か、Issue は開いたまま `Waiting` にしたこと)。どうするか (作り直す、Issue を閉じるなど) はユーザーの指示を待つ。
 - **`wait-merge.sh` が 0 以外で終わった** (1 は PR の確認に続けて失敗した、2 は引数の誤り): 出力の理由をユーザーに知らせて止まる。1 なら `gh auth status` の確認を頼む。
 
 MERGED と CLOSED が両方出ていたら、MERGED の後片付けをしてから、CLOSED の手順で止まる。

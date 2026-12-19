@@ -46,7 +46,8 @@ if [[ -e Temp/UnityLockfile ]] && ! ( exec 3>>Temp/UnityLockfile ) 2>/dev/null; 
   editor_open=true
 fi
 
-rm -f "$request_dir/response.json"
+response="$request_dir/response.json"
+rm -f "$response"
 
 if $editor_open; then
   echo "Unity エディタが開いているため、エディタに撮影を依頼します。"
@@ -54,10 +55,10 @@ if $editor_open; then
   printf '%s' "$request_json" > "$request_dir/request.json.tmp"
   mv "$request_dir/request.json.tmp" "$request_dir/request.json"
   for _ in $(seq 1 300); do
-    [[ -e "$request_dir/response.json" ]] && break
+    [[ -e "$response" ]] && break
     sleep 1
   done
-  if [[ ! -e "$request_dir/response.json" ]]; then
+  if [[ ! -e "$response" ]]; then
     rm -f "$request_dir/request.json"
     echo "5分待っても撮影が終わりませんでした。エディタがコンパイルエラーで止まっていないか確認してください。" >&2
     exit 1
@@ -70,13 +71,18 @@ else
     exit 1
   fi
   echo "Unity を batchmode で起動して撮影します。"
-  printf '%s' "$request_json" > "$request_dir/request.json.batch"
+  # Unity は起動時と終了時にプロジェクトの Temp/ を消すので、依頼と結果はプロジェクトの外に置く
+  batch_dir="$(mktemp -d)"
+  trap 'rm -rf "$batch_dir"' EXIT
+  printf '%s' "$request_json" > "$batch_dir/request.json"
+  response="$batch_dir/response.json"
   # -nographics を付けると描画できないので付けない。ログは Logs/review-capture.log
   "$unity" -batchmode -projectPath . \
     -executeMethod Chess.Editor.Review.ReviewCapture.CaptureFromCommandLine \
-    -reviewRequest "$request_dir/request.json.batch" \
+    -reviewRequest "$(cygpath -w "$batch_dir/request.json")" \
+    -reviewResponse "$(cygpath -w "$response")" \
     -logFile Logs/review-capture.log || true
-  if [[ ! -e "$request_dir/response.json" ]]; then
+  if [[ ! -e "$response" ]]; then
     echo "撮影に失敗しました。Logs/review-capture.log を確認してください。" >&2
     grep -E "error|Exception" Logs/review-capture.log | tail -10 >&2 || true
     exit 1
@@ -88,4 +94,4 @@ node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   if (!r.ok) { console.error("撮影に失敗しました: " + r.error); process.exit(1); }
   for (const f of r.files) console.log(f);
-' "$request_dir/response.json"
+' "$response"

@@ -72,17 +72,23 @@ namespace Chess.Editor.Review
             File.Delete(RequestPath);
 
             CaptureResponse response = Execute(ParseRequest(json), restoreOpenScenes: true);
-            WriteResponse(response);
+            WriteResponse(response, ResponsePath);
         }
 
         /// <summary>
-        /// batchmode での入口。<c>-reviewRequest &lt;path&gt;</c> で渡された依頼を撮影し、終了コードで結果を返す。
+        /// batchmode での入口。<c>-reviewRequest &lt;path&gt;</c> で渡された依頼を撮影し、
+        /// 結果を <c>-reviewResponse &lt;path&gt;</c> に書いて、終了コードでも結果を返す。
         /// </summary>
+        /// <remarks>
+        /// Unity は起動時と終了時にプロジェクトの Temp/ を消すため、batchmode では依頼と結果のファイルを
+        /// プロジェクトの外 (Tools/capture.sh が用意する OS の一時フォルダ) でやり取りする。
+        /// </remarks>
         public static void CaptureFromCommandLine()
         {
             string requestPath = GetCommandLineValue("-reviewRequest") ?? RequestPath;
+            string responsePath = GetCommandLineValue("-reviewResponse") ?? ResponsePath;
             CaptureResponse response = Execute(ParseRequest(File.ReadAllText(requestPath)), restoreOpenScenes: false);
-            WriteResponse(response);
+            WriteResponse(response, responsePath);
             EditorApplication.Exit(response.ok ? 0 : 1);
         }
 
@@ -302,15 +308,15 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 結果を response.json に書く。書きかけのファイルを読まれないよう、一時ファイルに書いてから置き換える。
+        /// 結果を <paramref name="path"/> に書く。書きかけのファイルを読まれないよう、一時ファイルに書いてから置き換える。
         /// </summary>
-        private static void WriteResponse(CaptureResponse response)
+        private static void WriteResponse(CaptureResponse response, string path)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(ResponsePath));
-            string tempPath = ResponsePath + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            string tempPath = path + ".tmp";
             File.WriteAllText(tempPath, JsonUtility.ToJson(response, true));
-            if (File.Exists(ResponsePath)) File.Delete(ResponsePath);
-            File.Move(tempPath, ResponsePath);
+            if (File.Exists(path)) File.Delete(path);
+            File.Move(tempPath, path);
         }
 
         /// <summary>コマンドライン引数から <paramref name="name"/> の次の値を取り出す。なければ null。</summary>

@@ -21,6 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
@@ -41,5 +45,5 @@ jobs:
               echo "## ❌ gate 失敗"
             fi
             echo
-            grep -E "(Passed|Failed)!|error|missing \.meta|orphan \.meta|  Failed " gate.log | sed 's/^/    /' | head -40 || true
+            grep -E "(Passed|Failed)!|^# (pass|fail)|^not ok|error|missing \.meta|orphan \.meta|  Failed " gate.log | sed 's/^/    /' | head -40 || true
           } >> "$GITHUB_STEP_SUMMARY"

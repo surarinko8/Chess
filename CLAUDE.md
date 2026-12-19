@@ -52,6 +52,8 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 
 - **Stop**: `Assets/Scripts` か `Tools` に変更があるのに、その状態でゲートを通していなければ、ゲートを実行する。失敗したら作業を続けさせる。
 - **PreToolUse**: `main` へのコミット・push、PR のマージ、force push、`git add -f` を止める。
+  - 簡易な解析なので、止められないものがある (`gh api` で直接マージする操作、変数の展開で組み立てたコマンドなど)。判定できない書き方 (`cd $dir`、`git -C ~/x` など) は commit / push を止める側に倒す。
+  - テストは `Tools/hook-tests/` にあり、ゲートで実行される。
 
 ## コードのルール
 

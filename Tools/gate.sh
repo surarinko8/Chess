@@ -2,14 +2,18 @@
 # 検証ゲート。終了コード 0 なら通過。エージェントはコミット前に必ずこれを通す。
 #   1. Assets/Scripts の .meta 抜け・取り残しの検出
 #   2. Core のビルド (UnityEngine 非依存・C# 9・警告はエラー扱い) とテスト
+#   3. フック (.claude/hooks/guard-bash.mjs) のテスト (node --test)
 # 追加の引数は dotnet test にそのまま渡す (例: Tools/gate.sh --filter BoardPosition)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "== [1/2] .meta check"
+echo "== [1/3] .meta check"
 bash ./ensure-meta.sh --check
 
-echo "== [2/2] dotnet test"
+echo "== [2/3] dotnet test"
 dotnet test Chess.Tools.slnx --nologo -v quiet "$@"
+
+echo "== [3/3] hook tests"
+node --test --test-reporter=tap hook-tests/*.test.mjs
 
 echo "== gate passed"

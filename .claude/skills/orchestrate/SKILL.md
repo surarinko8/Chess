@@ -28,6 +28,11 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
 - `isolation`: `worktree`
 - `prompt`: Issue 番号、ブランチ名 (`<タグ>/<番号>-<内容>`)、判断済みの事項
 
+`isolation: "worktree"` が失敗した場合 (セッションの起点がこのリポジトリでないときに起きる) は、次のようにする。
+
+1. あなたがプロジェクトの外に worktree を作る: `git worktree add -b <ブランチ名> ../worktrees/<番号>-<内容> origin/main`
+2. `isolation` を付けずに実装役を起動し、`prompt` で worktree のパスを渡す。ブランチは作成済みなので切らなくてよいこと、すべての Bash コマンドの先頭で `cd <worktree のパス> &&` を付けること、Read/Edit/Write は worktree 内の絶対パスを使うことを伝える。
+
 並列に進める Issue は、1つのメッセージで同時に起動する。起動したら各 Issue について次を行う。
 
 - `gh issue edit <番号> --add-label in-progress`

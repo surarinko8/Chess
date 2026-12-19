@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: オーケストレーターとして、GitHub Issue をサブエージェント (実装役・レビュー役) に振り分けて開発を進める。Issue のサイズに合わせてモデルとエフォートを変え、独立した Issue は worktree で並列に実装させる。「開発を進めて」「Issue を片付けて」「#12 をやって」「次の Issue をやって」と頼まれたときに使う。
+description: オーケストレーターとして、GitHub Issue をサブエージェント (実装役・レビュー役) に振り分けて開発を進める。Issue のサイズに合わせてモデルとエフォートを変え、独立した Issue は worktree で並列に実装させる。PR を出したらマージを待ち、マージされたら後片付けをして次の Issue に進む。「開発を進めて」「Issue を片付けて」「#12 をやって」「次の Issue をやって」と頼まれたときに使う。
 ---
 
 # オーケストレーション
@@ -10,11 +10,16 @@ description: オーケストレーターとして、GitHub Issue をサブエー
 
 ## 1. 対象の Issue を決める
 
+- 最初に、前のセッションからの続きを確かめる (Claude Code を閉じていた間のマージや、開き直したときの待ち直しのため)。
+  - **マージ済みで後片付けが済んでいない PR**: `gh pr list --state merged --limit 20 --json number,headRefName` のうち、ローカルにブランチが残っているものは `Tools/after-merge.sh <PR番号>` で片付ける。終了コードが 0 以外なら、出力の理由をユーザーに知らせて止まる。
+  - **マージ待ちの PR**: `gh pr list --state open --json number,closingIssuesReferences` に PR があり、`wait-merge.sh` が動いていなければ、手順 6 の 2 と同じくバックグラウンドで起動する。
 - 番号を指定されたらその Issue。指定がなければ `gh issue list --state open --json number,title,labels` から選ぶ。
-- 除外: `needs-decision`、`in-progress`、`size:XL`
+- 除外: `needs-decision`、`in-progress`、`size:XL`、マージ待ちの Issue (上の open の PR の `closingIssuesReferences` に含まれる Issue)、ボードが `Waiting` の Issue (判断待ちや、PR がマージされずに閉じられてユーザーの指示を待っているもの)
+  - `Waiting` の Issue は `source Tools/board.env && gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 1000 --format json --jq '.items[] | select(.status == "Waiting") | .content.number'` で確かめる (`--limit` を付けないと 30 件までしか返らない)。
 - サイズのラベルがない Issue は、`/issue-estimate` で見積もってから進める。
-- 依存関係 (本文の「関連」) と、触りそうなファイルの重なりを見て、**同時に進めてよい Issue を最大3件**選ぶ。
+- 依存関係 (本文の「関連」) と、触りそうなファイルの重なりを見て、**同時に進めてよい Issue を最大3件**選ぶ。マージ待ちの Issue に依存する Issue は、そのマージを待つ。
 - 選んだ Issue とサイズ、並列か順番かをユーザーに短く伝えてから始める。
+- 着手できる Issue がなければ、止まってユーザーに知らせる (残っている Issue と、着手できない理由)。マージ待ちの PR があれば、`wait-merge.sh` は動かしたままでよい (マージされたら手順 7 から続ける)。
 
 ## 2. 実装役を起動する
 
@@ -69,10 +74,44 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
    - 「変更の詳細」に、サイズ・使ったモデルとエフォート・レビューの回数を書く。
 3. `/issue-update` の「PR を出したとき」を行う。
 
-## 6. 報告する
+`/pr-open` の最後の「止まる」は、ここでは手順 6 に進むことに読み替える。
 
-全部終わったら、ユーザーに Issue ごとの結果 (PR の URL、判断してほしいこと) を短く伝える。
-続けて進められる Issue があれば、次に何をするかを提案する。
+## 6. 報告して、マージを待つ
+
+今回の PR を全部出したら、次を行う。
+
+1. ユーザーに Issue ごとの結果 (PR の URL、判断してほしいこと) を短く伝える。「マージすると、後片付けをして次の Issue に自動で進む」ことも伝える。
+2. Bash ツールを `run_in_background: true` にして、マージ待ちの PR をまとめて待つ。
+
+   ```bash
+   Tools/wait-merge.sh <PR番号...>
+   ```
+
+   - 前から待っている `wait-merge.sh` が動いていれば、止めてから、その PR も含めて起動し直す (待つのは常に1つにする)。
+   - 起動したらターンを終えてよい。PR のどれかがマージかクローズされるとコマンドが終わり、その通知でセッションが再開する。待っている間にユーザーと会話してもよい。
+   - Claude Code を閉じると待つのも止まる。閉じていた間にマージされた PR は、次に `/orchestrate` を使うときに手順 1 で片付ける。
+
+## 7. マージ後に次へ進む
+
+`wait-merge.sh` の終了の通知を受けたら、出力を読む。1行に1つ、`#<PR番号> MERGED` か `#<PR番号> CLOSED` が出ている。
+
+出力に出た PR は決着したので、待つ対象から外す。同じ PR を待ち直すとすぐに `MERGED` が返り、後片付けが繰り返されるため。
+
+- **MERGED**: その PR ごとに `Tools/after-merge.sh <PR番号>` を実行する。main の更新、ブランチと worktree の片付け、PR が閉じる Issue のボードを `Done` にしてラベルを外すところまで行う。
+  - 終了コードが 0 以外なら、出力の理由をユーザーに知らせて止まる。1 は未コミットの変更・detached HEAD・worktree を消せなかったなど、2 は引数の誤り、それ以外 (128 など) は git や gh の失敗。片付けてもらってから、もう一度実行する。Unity のエディタが開いていると、シーンや設定ファイルが書き換わっていて止まることがある。
+- **CLOSED** (マージされずに閉じられた): 次へ進まない。
+  1. その PR が閉じる予定だった Issue (`gh pr view <PR番号> --json closingIssuesReferences`) を、`/issue-update` の「PR がマージされずに閉じられたとき」に従って `Waiting` にし、コメントを付ける。手順 1 で `Waiting` の Issue は除外されるので、あとで別の PR がマージされても、この Issue が自動で選び直されることはない。
+  2. まだマージ待ちの PR が残っていれば、手順 6 の 2 と同じく `wait-merge.sh` を起動し直す。
+  3. 止まってユーザーに知らせる (どの PR か、Issue は開いたまま `Waiting` にしたこと)。どうするか (作り直す、Issue を閉じるなど) はユーザーの指示を待つ。
+- **`wait-merge.sh` が 0 以外で終わった** (1 は PR の確認に続けて失敗した、2 は引数の誤り): 出力の理由をユーザーに知らせて止まる。1 なら `gh auth status` の確認を頼む。
+
+MERGED と CLOSED が両方出ていたら、MERGED の後片付けをしてから、CLOSED の手順で止まる。
+
+MERGED の後片付けが終わったら、次を行う。
+
+1. まだマージ待ちの PR が残っていれば (出力に出た PR は除く)、手順 6 の 2 と同じく `wait-merge.sh` をバックグラウンドで起動し直す。
+2. 手順 1 に戻って次の Issue を選び、手順 2 から進める。着手できる Issue がなければ、止まってユーザーに知らせる。
+3. 判断が必要なところ (実装役の判断待ち、L での2回の差し戻しなど) では、今まで通り止まってユーザーに聞く。
 
 ## 注意
 

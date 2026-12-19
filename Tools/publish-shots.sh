@@ -19,7 +19,12 @@ dest="pr-$pr/$stamp"
 
 # 今の作業ツリーを汚さないよう、一時的な worktree で review-assets を扱う
 worktree="$(mktemp -d)"
-trap 'git worktree remove --force "$worktree" > /dev/null 2>&1 || true' EXIT
+# 終わったら worktree と、初回に作られるローカルの review-assets ブランチを片付ける (リモートにだけ残す)
+cleanup() {
+  git worktree remove --force "$worktree" > /dev/null 2>&1 || true
+  git branch -D "$branch" > /dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 if git fetch -q origin "$branch" 2> /dev/null; then
   git worktree add -q --detach "$worktree" FETCH_HEAD
@@ -38,7 +43,8 @@ done
 
 git -C "$worktree" add "$dest"
 git -C "$worktree" commit -q -m "[add]PR #$pr のレビュー用スクリーンショットを追加"
-git -C "$worktree" push -q origin "HEAD:refs/heads/$branch"
+# GitHub が返す「PR を作りませんか」などのメッセージが Markdown に混ざらないよう、push の出力は捨てる
+git -C "$worktree" push -q origin "HEAD:refs/heads/$branch" > /dev/null 2>&1
 
 # PR に貼る Markdown。private リポジトリでも、閲覧権限のある人には GitHub 上で表示される
 for file in "$@"; do

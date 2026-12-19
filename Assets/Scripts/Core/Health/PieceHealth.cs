@@ -5,7 +5,9 @@ namespace Chess.Core.Health
 {
     /// <summary>
     /// 駒 1 つぶんの体力。ダメージと回復を受け、0 になると戦闘不能になる。
-    /// 最大体力は GameConfig から取る (Q-02)。勝敗の判定はここでは行わない。
+    /// 最大体力と回復の上限は GameConfig から取る (Q-02、docs/decisions/0006)。勝敗の判定はここでは行わない。
+    /// 戦闘不能 (体力 0) の駒は復活せず、回復もダメージも効かない。複数の駒へ効果を一括で与える呼び出し側が
+    /// 戦闘不能の駒を除く手間を持たずに済むよう、例外にせず何もしない。
     /// </summary>
     public sealed class PieceHealth
     {
@@ -14,6 +16,9 @@ namespace Chess.Core.Health
 
         /// <summary>最大体力。</summary>
         public int Max { get; }
+
+        /// <summary>回復で最大体力を超えてよいか。</summary>
+        private readonly bool _allowOverheal;
 
         /// <summary>体力が 0 で戦闘不能か。</summary>
         public bool IsDefeated => Current == 0;
@@ -24,6 +29,7 @@ namespace Chess.Core.Health
         {
             Max = config.MaxHealth;
             Current = Max;
+            _allowOverheal = config.AllowOverheal;
         }
 
         /// <summary>ダメージを受ける。体力は 0 より小さくならない。</summary>
@@ -32,21 +38,24 @@ namespace Chess.Core.Health
         public void Damage(int amount)
         {
             RequirePositive(amount, nameof(amount));
+            // 戦闘不能の駒は何もしない (体力は 0 のまま)。
             Current = Math.Max(0, Current - amount);
         }
 
-        /// <summary>回復する。</summary>
+        /// <summary>回復する。戦闘不能なら何もしない。上限は GameConfig.AllowOverheal に従う。</summary>
         /// <param name="amount">回復量。1 以上。</param>
-        /// <param name="allowOverheal">
-        /// 最大体力を超えてよいか。超えられるかは未決定 (#5) のため、決定前は false (超えない)。
-        /// </param>
         /// <exception cref="ArgumentOutOfRangeException">amount が 0 以下のとき。</exception>
-        public void Heal(int amount, bool allowOverheal = false)
+        public void Heal(int amount)
         {
             RequirePositive(amount, nameof(amount));
+            // 戦闘不能の駒は復活しない。
+            if (IsDefeated)
+            {
+                return;
+            }
             var healed = Current + amount;
             // 超過不可のときだけ上限で切る。既に上限超過の体力は減らさない。
-            Current = allowOverheal ? healed : Math.Max(Current, Math.Min(Max, healed));
+            Current = _allowOverheal ? healed : Math.Max(Current, Math.Min(Max, healed));
         }
 
         /// <summary>値が 1 以上であることを確かめる。</summary>

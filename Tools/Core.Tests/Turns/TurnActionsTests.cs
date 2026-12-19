@@ -90,5 +90,33 @@ namespace Chess.Core.Tests.Turns
             Assert.Throws<ArgumentNullException>(() => TurnActions.TryMove(board, null, piece, Direction.Up));
             Assert.Throws<ArgumentNullException>(() => TurnActions.TryMove(board, cost, null, Direction.Up));
         }
-    }
+    
+        [Test]
+        public void GetMovablePositions_コストが足りれば盤の一覧と同じ()
+        {
+            var (board, cost, piece) = Setup(TurnActions.MoveCost);
+
+            Assert.That(TurnActions.GetMovablePositions(board, cost, piece),
+                Is.EqualTo(board.GetMovablePositions(piece)));
+            Assert.That(TurnActions.GetMovablePositions(board, cost, piece), Has.Count.EqualTo(4));
+        }
+
+        [Test]
+        public void GetMovablePositions_コストが足りなければ空()
+        {
+            var (board, cost, piece) = Setup(TurnActions.MoveCost);
+            TurnActions.TryMove(board, cost, piece, Direction.Up);
+
+            Assert.That(TurnActions.GetMovablePositions(board, cost, piece), Is.Empty);
+        }
+
+        [Test]
+        public void GetMovablePositions_nullなら例外()
+        {
+            var (board, cost, piece) = Setup(1);
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(null, cost, piece));
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, null, piece));
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, cost, null));
+        }
+}
 }

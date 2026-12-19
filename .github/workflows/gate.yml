@@ -41,5 +41,5 @@ jobs:
               echo "## ❌ gate 失敗"
             fi
             echo
-            grep -E "(Passed|Failed)!|error|missing \.meta|orphan \.meta|  Failed " gate.log | sed 's/^/    /' | head -40 || true
+            grep -E "(Passed|Failed)!|^# (pass|fail)|^not ok|error|missing \.meta|orphan \.meta|  Failed " gate.log | sed 's/^/    /' | head -40 || true
           } >> "$GITHUB_STEP_SUMMARY"

@@ -48,6 +48,7 @@ Claude Code に、決まった手順 (ハーネス) に沿って開発させる�
 - **ゲート**: `Tools/gate.sh` で `.meta` の抜け、Core のビルド (コメント抜けも検出)、テストを確かめる。同じものが GitHub Actions でも PR ごとに動く。
 - **フック**: 変更があるのにゲートを通していなければ、作業の終わりに自動でゲートを実行する。`main` へのコミット・push と PR のマージは止める。
 - **Issue とボード**: エージェントが節目ごとに Issue へのコメント、チェック、ボードの状態を更新する (`/issue-update`)。
+- **通知**: 判断待ちの Issue (`needs-decision`)・PR・gate の失敗が起きると、GitHub Actions が Teams にメンション付きで知らせる (`.github/workflows/teams-notify.yml`、[決定 0005](docs/decisions/0005-teams-mention.md))。Webhook の URL とメンション先は Secret (`TEAMS_WEBHOOK_URL`, `TEAMS_MENTION_UPN`)。
 - **見た目**: `Tools/capture.sh` でシーンを撮影し、PR に貼る (`/screenshot-review`)。
 - **マージ**: PR のマージは人間が行う。マージすると、エージェントが後片付け (main の更新、ブランチの削除、ボードを Done) をして次の Issue に自動で進む。Claude Code を起動したままにしておく必要がある。詳しくは [docs/orchestration.md](docs/orchestration.md) の「マージ後の自動進行」。
 

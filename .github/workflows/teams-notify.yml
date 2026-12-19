@@ -1,0 +1,38 @@
+# 対応が必要な出来事を Teams にメンション付きで通知する (docs/decisions/0005-teams-mention.md)。
+#   - needs-decision の Issue / 下書きでない PR / gate の失敗
+# 失敗しても、このワークフローだけが失敗する (ほかには影響しない)。
+name: teams-notify
+
+on:
+  issues:
+    # ラベル付きで作られた Issue でも labeled が発行されるので、opened は使わない (二重送信の防止)
+    types: [labeled]
+  pull_request:
+    types: [opened, ready_for_review]
+  workflow_run:
+    workflows: [gate]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 対象かどうかの細かい判定はスクリプトでも行う。ここでは無駄な起動を減らす
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'needs-decision') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
+    steps:
+      # pull_request は PR のブランチ、issues と workflow_run は既定ブランチのスクリプトで動く。
+      # fork の PR では Secret が空になり、スクリプトは何もせず成功で終わる
+      - uses: actions/checkout@v4
+
+      # タイトルなどの入力は、イベントの JSON (GITHUB_EVENT_PATH) からスクリプトが読む。run には埋め込まない
+      - name: Teams に通知
+        env:
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          TEAMS_MENTION_UPN: ${{ secrets.TEAMS_MENTION_UPN }}
+        run: node .github/scripts/teams-notify.mjs

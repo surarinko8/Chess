@@ -21,13 +21,15 @@ description: 仕様 (docs/design/game-design.md) やユーザーの依頼から�
    Tools/board.sh status <番号> Todo          # 判断用の Issue は Waiting
    ```
 
-7. 起票した Issue の番号と URL をユーザーに伝える。
+7. `/issue-estimate` でサイズを見積もり、ラベルと本文に記録する。XL なら分割する。
+8. 起票した Issue の番号・URL・サイズをユーザーに伝える。
 
 ## ラベル
 
 - 種類: `feature` / `modify` / `clean` / `fix` / `hotfix` (ブランチのタグと同じ)
 - `needs-decision`: ユーザーの判断待ち。エージェントは実装に着手しない
 - `in-progress`: エージェントが作業中
+- サイズ: `size:S` / `size:M` / `size:L` / `size:XL` (`/issue-estimate` で付ける)
 - 領域: `area:core` (dotnet test で検証) / `area:unity` (見た目はスクリーンショットで確認) / `area:harness` (CLAUDE.md、スキル、ゲート、ドキュメント)
 
 ラベルが無ければ `Tools/setup-labels.sh` で作る。

@@ -22,6 +22,15 @@ labels: ""
 
 - 
 
+## 見積もり
+
+<!-- /issue-estimate で書く。基準は docs/orchestration.md -->
+
+- サイズ: 
+- 範囲: 
+- 不確実さ: 
+- 影響: 
+
 ## 関連
 
 <!-- 仕様の節、前提の Issue、関係する未決定事項 (Q-xx) -->

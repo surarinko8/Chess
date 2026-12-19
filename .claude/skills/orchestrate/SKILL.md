@@ -26,6 +26,11 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
 - `isolation`: `worktree`
 - `prompt`: Issue 番号、ブランチ名 (`<タグ>/<番号>-<内容>`)、判断済みの事項
 
+`isolation: "worktree"` の作成に失敗したときは、`isolation` を付けずに次の手順にする (詳細は `docs/orchestration.md` の「並列実行」)。
+
+1. `git fetch -q origin` のあと、`git worktree add -b <ブランチ> ../worktrees/<番号>-<内容> origin/main` でプロジェクトの外に作業ツリーを作る。
+2. `prompt` に作業ツリーの絶対パスを加え、「各 Bash コマンドの先頭に `cd "<パス>" &&` を付ける」ことを伝える。
+
 並列に進める Issue は、1つのメッセージで同時に起動する。起動したら各 Issue について次を行う。
 
 - `gh issue edit <番号> --add-label in-progress`

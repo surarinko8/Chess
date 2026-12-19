@@ -1,0 +1,45 @@
+# PR と main への push で検証ゲート (Tools/gate.sh) を実行する。
+# 結果は PR の Checks と、ジョブの Summary (スマホの GitHub アプリでも見られる) に出る。
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Tools/gate.sh
+        run: |
+          set -o pipefail
+          bash Tools/gate.sh --logger "trx;LogFileName=gate.trx" 2>&1 | tee gate.log
+
+      # 合否とテスト件数、失敗したときはその内容を Summary に書く
+      - name: Summary
+        if: always()
+        run: |
+          {
+            if grep -q "== gate passed" gate.log; then
+              echo "## ✅ gate 通過"
+            else
+              echo "## ❌ gate 失敗"
+            fi
+            echo
+            grep -E "(Passed|Failed)!|error|missing \.meta|orphan \.meta|  Failed " gate.log | sed 's/^/    /' | head -40 || true
+          } >> "$GITHUB_STEP_SUMMARY"

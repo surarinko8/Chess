@@ -7,7 +7,7 @@ namespace Chess.Core.Tests.Board
 {
     public class GameBoardTests
     {
-        private static GameBoard CreateBoard() => new GameBoard(new GameConfig(5, 4, 10, 30));
+        private static GameBoard CreateBoard() => new GameBoard(new GameConfig(5, 4, 10, 30, false));
 
         [Test]
         public void 作成_GameConfigの幅と高さの盤になる()

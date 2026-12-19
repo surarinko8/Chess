@@ -24,8 +24,9 @@ Tools/                  Core のビルド・テスト、ゲート、撮影、ボ
 docs/design/            ゲームの仕様
 docs/decisions/         実装方法の決定記録
 docs/architecture.md    コードの構成
+docs/orchestration.md   サブエージェントへの振り分けとサイズの基準
 CLAUDE.md               Claude Code が従う開発ルール
-.claude/                Claude Code のスキル、フック、権限設定
+.claude/                Claude Code のスキル、サブエージェント、フック、権限設定
 .github/                Issue と PR のテンプレート、CI
 ```
 
@@ -36,9 +37,11 @@ CLAUDE.md               Claude Code が従う開発ルール
 Claude Code に、決まった手順 (ハーネス) に沿って開発させる。
 
 ```
-Issue を起票 → 着手 → テストを書く → 実装 → ゲート → コミット → スクショ → PR → CI
-/issue-create  /issue-start             Tools/gate.sh      /screenshot-review /pr-open
+起票 → 見積もり → 振り分け → 実装 (サブエージェント) → レビュー (サブエージェント) → スクショ → PR → CI
+/issue-create /issue-estimate /orchestrate                                   /screenshot-review /pr-open
 ```
+
+- **オーケストレーション**: メインのセッションは自分で実装せず、Issue をサブエージェントに振り分ける。Issue ごとに想定工数をサイズ (S/M/L/XL) で見積もり、サイズに合わせてモデルとエフォートを変える (S: Sonnet/low、M: Sonnet/medium、L: Opus/high、XL: 分割)。独立した Issue は最大3件まで並列に進め、実装役とは別のレビュー役が確認してから PR を出す。詳しくは [docs/orchestration.md](docs/orchestration.md)。
 
 - **仕様**: `docs/design/game-design.md` を正とする。未決定事項はエージェントが勝手に決めず、人間に選んでもらう。決まったら `/design-decision` で反映する。
 - **実装方法**: 複数の案があるときは、エージェントが選択肢を出して人間が選ぶ (`/choose-approach`)。決定は `docs/decisions/` に残る。
@@ -60,8 +63,8 @@ PR は、スマホでは上から「概要 → 判断してほしいこと → �
 
 ```text
 > /issue-create 駒の体力とダメージの仕組みを作りたい
-> /issue-start 3
-> /pr-open
+> /orchestrate          # 着手できる Issue をまとめて進める
+> /orchestrate 3        # Issue #3 だけ進める
 ```
 
 ### 初回のセットアップ

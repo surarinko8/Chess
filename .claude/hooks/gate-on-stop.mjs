@@ -1,4 +1,4 @@
-// Stop フック: Assets/Scripts か Tools に変更があり、その状態でまだゲートを通していなければ
+// Stop / SubagentStop フック: Assets/Scripts か Tools に変更があり、その状態でまだゲートを通していなければ
 // Tools/gate.sh を実行する。失敗したら終了コード 2 で Claude に作業を続けさせる。
 // 通過した状態の指紋を .claude/.gate-pass に記録し、同じ状態では再実行しない。
 import { execFileSync, spawnSync } from "node:child_process";
@@ -10,7 +10,14 @@ const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 // フックで続けさせた直後の Stop では、無限ループを避けるため再度止めない
 if (input.stop_hook_active) process.exit(0);
 
-const root = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
+// サブエージェントは worktree (別の作業ツリー) で動くことがあるので、フックが呼ばれた場所のリポジトリを対象にする
+const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+let root;
+try {
+  root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
+} catch {
+  process.exit(0); // git の管理下でなければ何もしない
+}
 const watched = ["Assets/Scripts", "Tools"];
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 

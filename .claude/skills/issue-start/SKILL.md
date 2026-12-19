@@ -5,6 +5,8 @@ description: GitHub Issue の作業を始める。Issue を読み、main から�
 
 # Issue の作業を始める
 
+通常の開発は `/orchestrate` でサブエージェントに任せる。このスキルは、ユーザーに「サブエージェントを使わずにこのセッションで直接やって」と頼まれたときに使う。
+
 引数: Issue 番号。なければ `gh issue list --state open` から、`needs-decision` と `in-progress` を除いて番号の小さい順に選び、ユーザーに確認する。
 
 1. `gh issue view <番号> --comments` で本文とコメントを読む。

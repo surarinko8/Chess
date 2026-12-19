@@ -56,6 +56,17 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate-on-stop.mjs\"",
+            "timeout": 600
+          }
+        ]
+      }
     ]
   }
 }

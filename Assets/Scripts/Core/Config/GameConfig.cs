@@ -3,11 +3,18 @@ using System;
 namespace Chess.Core.Config
 {
     /// <summary>
-    /// ゲームの設定値。盤の広さ・駒の体力・引き分けのターン数は未決定 (Q-01, Q-02, Q-04) のため、
-    /// 既定値を持たず、作るときに必ず指定する。
+    /// ゲームの設定値。標準の値は <see cref="Standard"/> にまとめ、
+    /// テストなどで別の値を使うときは作るときに指定する。1 ターンのコスト量は未決定 (Q-03) のためここには含めない。
     /// </summary>
     public sealed class GameConfig
     {
+        /// <summary>
+        /// 標準の設定。盤 8×8 (Q-01)、最大体力 20 で回復は最大体力を超えない (Q-02)、
+        /// 15 ターンで引き分けの判定 (Q-04)。値は仕様の決定ログによる。
+        /// </summary>
+        public static GameConfig Standard { get; } = new GameConfig(
+            boardWidth: 8, boardHeight: 8, maxHealth: 20, drawTurnLimit: 15, allowOverheal: false);
+
         /// <summary>盤の幅 (マス数)。</summary>
         public int BoardWidth { get; }
 
@@ -21,8 +28,8 @@ namespace Chess.Core.Config
         public int DrawTurnLimit { get; }
 
         /// <summary>
-        /// 回復で最大体力を超えてよいか。未決定 (#5) のため既定値を持たず指定させる。
-        /// 決定までは false (超えない) で使う (docs/decisions/0006)。
+        /// 回復で最大体力を超えてよいか。Q-02 で「超えない」(false) に決定済み。
+        /// 別の値はテストなどのために指定できる (docs/decisions/0006)。
         /// </summary>
         public bool AllowOverheal { get; }
 

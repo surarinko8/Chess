@@ -6,7 +6,7 @@ using Chess.Core.Pieces;
 namespace Chess.Core.Board
 {
     /// <summary>
-    /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 が未決定のため)。
+    /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 で 8×8 に決定済み。標準値は GameConfig.Standard)。
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵駒の扱いが未決定 (#11) のため、決定までは仮に失敗とする。
     /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置 (#11) もここでは扱わない。

@@ -7,6 +7,18 @@ namespace Chess.Core.Tests.Config
     public class GameConfigTests
     {
         [Test]
+        public void Standard_決定済みの標準値になる()
+        {
+            var config = GameConfig.Standard;
+
+            Assert.That(config.BoardWidth, Is.EqualTo(8));
+            Assert.That(config.BoardHeight, Is.EqualTo(8));
+            Assert.That(config.MaxHealth, Is.EqualTo(20));
+            Assert.That(config.DrawTurnLimit, Is.EqualTo(15));
+            Assert.That(config.AllowOverheal, Is.False);
+        }
+
+        [Test]
         public void 指定した値を保持する()
         {
             var config = new GameConfig(boardWidth: 5, boardHeight: 6, maxHealth: 3, drawTurnLimit: 40, allowOverheal: true);

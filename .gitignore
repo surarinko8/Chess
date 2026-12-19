@@ -115,3 +115,6 @@ Thumbs.db
 
 # ゲート通過状態のキャッシュ (Stop フック用)
 .claude/.gate-pass
+
+# レビュー用のスクリーンショット (Tools/capture.sh の出力先)
+/ReviewShots/

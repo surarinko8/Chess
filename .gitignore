@@ -103,3 +103,15 @@ InitTestScene*.unity*
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# 企画書などの原本 (内容は docs/design/ に転記して管理する)
+/*.docx
+/*.xlsx
+/*.pptx
+~$*
+
+# Claude Code の個人設定
+.claude/settings.local.json
+
+# ゲート通過状態のキャッシュ (Stop フック用)
+.claude/.gate-pass

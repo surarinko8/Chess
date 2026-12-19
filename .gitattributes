@@ -65,3 +65,5 @@
 *.a         binary
 *.pdf       binary
 *.zip       binary
+*.sh        text eol=lf
+*.mjs       text eol=lf

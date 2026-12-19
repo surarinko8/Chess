@@ -45,7 +45,8 @@ Issue とボードは、ユーザーがスマホから進み具合を見る場�
 **新しく Issue を立てたとき**
 - `Tools/board.sh status <番号> Todo`
 
-PR がマージされて Issue が閉じると、ボードの組み込みの自動化で `Done` になる。ならなかった場合は `Tools/board.sh status <番号> Done`。
+**PR がマージされたとき**
+- `Tools/after-merge.sh <PR番号>` が、PR が閉じる Issue のボードを `Done` にし、`in-progress` ラベルを外す (GitHub の組み込みの自動化では `Done` にならなかったため)。手で直すときは `Tools/board.sh status <番号> Done`。
 
 ## 注意
 

@@ -46,4 +46,4 @@ if [[ -z "$blender" || ! -x "$blender" ]]; then
   exit 1
 fi
 
-"$blender" -b --factory-startup --python Tools/blender/export_chess_models.py -- --source "$source" --out "$out"
+"$blender" -b --factory-startup --python-exit-code 1 --python Tools/blender/export_chess_models.py -- --source "$source" --out "$out"

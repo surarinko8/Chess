@@ -18,7 +18,7 @@ namespace Chess.Core.Pieces
         /// <summary>駒の持ち主。</summary>
         public PlayerSide Owner { get; }
 
-        /// <summary>駒の体力。最大体力は GameConfig から取る (Q-02)。</summary>
+        /// <summary>駒の体力。最大体力は GameConfig から取る (Q-02 で 20 に決定済み)。</summary>
         public PieceHealth Health { get; }
 
         /// <summary>最大体力で始まる駒を作る。</summary>

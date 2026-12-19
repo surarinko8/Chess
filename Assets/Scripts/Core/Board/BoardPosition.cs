@@ -4,7 +4,7 @@ namespace Chess.Core.Board
 {
     /// <summary>
     /// 盤上のマスの座標。X は右方向、Y は上方向を正とする。
-    /// 盤の広さは未決定 (docs/design/game-design.md の Q-01) のため、範囲の判定はここでは行わない。
+    /// 盤の広さは GameConfig で決まる (Q-01) ため、範囲の判定はここでは行わない。
     /// </summary>
     public readonly struct BoardPosition : IEquatable<BoardPosition>
     {

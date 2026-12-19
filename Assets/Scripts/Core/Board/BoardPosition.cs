@@ -4,13 +4,19 @@ namespace Chess.Core.Board
 {
     /// <summary>
     /// 盤上のマスの座標。X は右方向、Y は上方向を正とする。
-    /// 盤の広さは未決定 (docs/design/game-design.md の未決定事項) のため、範囲の判定はここでは行わない。
+    /// 盤の広さは未決定 (docs/design/game-design.md の Q-01) のため、範囲の判定はここでは行わない。
     /// </summary>
     public readonly struct BoardPosition : IEquatable<BoardPosition>
     {
+        /// <summary>横方向の位置。右が正。</summary>
         public int X { get; }
+
+        /// <summary>縦方向の位置。上が正。</summary>
         public int Y { get; }
 
+        /// <summary>座標を作る。</summary>
+        /// <param name="x">横方向の位置。</param>
+        /// <param name="y">縦方向の位置。</param>
         public BoardPosition(int x, int y)
         {
             X = x;
@@ -18,6 +24,8 @@ namespace Chess.Core.Board
         }
 
         /// <summary>指定した向きに1マス進んだ座標を返す。</summary>
+        /// <param name="direction">進む向き。</param>
+        /// <exception cref="ArgumentOutOfRangeException">定義されていない向きが渡されたとき。</exception>
         public BoardPosition Step(Direction direction)
         {
             switch (direction)
@@ -31,18 +39,31 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 通常移動 (上下左右1マス) で到達するのに必要な最小の手数。
+        /// 通常移動 (上下左右1マス) で <paramref name="other"/> に到達するのに必要な最小の手数。
+        /// 斜めに進めないので、縦と横の差の合計 (マンハッタン距離) になる。
         /// </summary>
+        /// <param name="other">行き先の座標。</param>
         public int StepsTo(BoardPosition other)
         {
             return Math.Abs(other.X - X) + Math.Abs(other.Y - Y);
         }
 
+        /// <summary>X と Y が両方とも等しければ同じ座標とみなす。</summary>
         public bool Equals(BoardPosition other) => X == other.X && Y == other.Y;
+
+        /// <inheritdoc cref="Equals(BoardPosition)"/>
         public override bool Equals(object obj) => obj is BoardPosition other && Equals(other);
+
+        /// <summary>Dictionary や HashSet のキーに使うためのハッシュ値。</summary>
         public override int GetHashCode() => unchecked((X * 397) ^ Y);
+
+        /// <summary>2つの座標が同じマスを指すか。</summary>
         public static bool operator ==(BoardPosition a, BoardPosition b) => a.Equals(b);
+
+        /// <summary>2つの座標が違うマスを指すか。</summary>
         public static bool operator !=(BoardPosition a, BoardPosition b) => !a.Equals(b);
+
+        /// <summary>ログやテストの失敗表示用に "(X, Y)" の形にする。</summary>
         public override string ToString() => $"({X}, {Y})";
     }
 }

@@ -12,6 +12,8 @@
     <RootNamespace>Chess.Core</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- public な型・メンバーに XML ドキュメントコメント (/// <summary>) が無いと CS1591 でビルドが失敗する -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>

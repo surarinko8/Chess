@@ -20,18 +20,26 @@ namespace Chess.Core.Config
         /// <summary>引き分けになるターン数。</summary>
         public int DrawTurnLimit { get; }
 
-        /// <summary>設定を作る。すべて 1 以上でなければならない。</summary>
+        /// <summary>
+        /// 回復で最大体力を超えてよいか。未決定 (#5) のため既定値を持たず指定させる。
+        /// 決定までは false (超えない) で使う (docs/decisions/0006)。
+        /// </summary>
+        public bool AllowOverheal { get; }
+
+        /// <summary>設定を作る。数値はすべて 1 以上でなければならない。</summary>
         /// <param name="boardWidth">盤の幅。</param>
         /// <param name="boardHeight">盤の高さ。</param>
         /// <param name="maxHealth">駒の最大体力。</param>
         /// <param name="drawTurnLimit">引き分けのターン数。</param>
+        /// <param name="allowOverheal">回復で最大体力を超えてよいか。</param>
         /// <exception cref="ArgumentOutOfRangeException">0 以下の値が渡されたとき。</exception>
-        public GameConfig(int boardWidth, int boardHeight, int maxHealth, int drawTurnLimit)
+        public GameConfig(int boardWidth, int boardHeight, int maxHealth, int drawTurnLimit, bool allowOverheal)
         {
             BoardWidth = Require(boardWidth, nameof(boardWidth));
             BoardHeight = Require(boardHeight, nameof(boardHeight));
             MaxHealth = Require(maxHealth, nameof(maxHealth));
             DrawTurnLimit = Require(drawTurnLimit, nameof(drawTurnLimit));
+            AllowOverheal = allowOverheal;
         }
 
         /// <summary>値が 1 以上であることを確かめて返す。</summary>

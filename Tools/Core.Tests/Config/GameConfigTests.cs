@@ -9,12 +9,13 @@ namespace Chess.Core.Tests.Config
         [Test]
         public void 指定した値を保持する()
         {
-            var config = new GameConfig(boardWidth: 5, boardHeight: 6, maxHealth: 3, drawTurnLimit: 40);
+            var config = new GameConfig(boardWidth: 5, boardHeight: 6, maxHealth: 3, drawTurnLimit: 40, allowOverheal: true);
 
             Assert.That(config.BoardWidth, Is.EqualTo(5));
             Assert.That(config.BoardHeight, Is.EqualTo(6));
             Assert.That(config.MaxHealth, Is.EqualTo(3));
             Assert.That(config.DrawTurnLimit, Is.EqualTo(40));
+            Assert.That(config.AllowOverheal, Is.True);
         }
 
         [TestCase(0, 1, 1, 1, "boardWidth")]
@@ -27,7 +28,7 @@ namespace Chess.Core.Tests.Config
         [TestCase(1, 1, 1, -1, "drawTurnLimit")]
         public void ゼロ以下の値は例外になり不正な項目名がわかる(int w, int h, int hp, int turns, string name)
         {
-            var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(w, h, hp, turns));
+            var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(w, h, hp, turns, false));
 
             Assert.That(ex.ParamName, Is.EqualTo(name));
             Assert.That(ex.Message, Does.Contain(name));

@@ -13,6 +13,7 @@
 - [0004 PR のマージをセッションで待ち、次の Issue の実装まで自動で進む](0004-auto-continue-on-merge.md) (2026-12-19)
 - [0005 対応が必要な出来事は GitHub Actions から Teams にメンション付きで通知する](0005-teams-mention.md) (2026-12-19)
 - [0006 回復の上限は GameConfig で渡す](0006-overheal-in-config.md) (2026-12-20)
+- [0007 駒クラスを作り、位置は盤だけが持ち、駒は参照で指す](0007-piece-class.md) (2026-12-20)
 
 ## 書式
 

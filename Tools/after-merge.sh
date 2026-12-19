@@ -3,7 +3,8 @@
 #
 #   Tools/after-merge.sh <PR番号>
 #
-# 1. 作業ツリーに未コミットの変更 (追跡していないファイルを含む) があれば、何もせずに終了コード 1
+# 1. 作業ツリーに未コミットの変更 (追跡していないファイルを含む) があるか、detached HEAD なら、
+#    何もせずに終了コード 1。そうでなければ今のブランチ名を出力する
 # 2. main に切り替えて git pull --ff-only と git fetch --prune
 # 3. PR のブランチのローカルブランチを削除する。そのブランチを使っている worktree があれば先に削除する
 #    (このスクリプトを実行している作業ツリーは消さない)。最後に git worktree prune
@@ -24,6 +25,15 @@ if [[ -n "$(git status --porcelain)" ]]; then
   git status --short >&2
   exit 1
 fi
+
+# どのブランチから main に切り替えたかを後で追えるよう、切り替える前に出力しておく。
+# detached HEAD のまま切り替えると、どのブランチからも参照されていないコミットを見失うため止める。
+current="$(git branch --show-current)"
+if [[ -z "$current" ]]; then
+  echo "detached HEAD ($(git log --oneline -1)) のため、main に切り替えずに止めます。必要ならブランチを作ってから、もう一度実行してください。" >&2
+  exit 1
+fi
+echo "今のブランチ: $current"
 
 # 1回の gh 呼び出しで、状態・ブランチ名・閉じる Issue の番号 (空白区切り) を1行ずつ受け取る
 info="$(gh pr view "$pr" --json state,headRefName,closingIssuesReferences \

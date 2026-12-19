@@ -87,8 +87,14 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 依頼されたシーンを順に開いて撮影する。例外は投げず、失敗は <see cref="CaptureResponse.error"/> に入れて返す。
+        /// 依頼されたシーンを順に撮影する。例外は投げず、失敗は <see cref="CaptureResponse.error"/> に入れて返す。
         /// </summary>
+        /// <remarks>
+        /// 既にエディタで開いているシーンは、開き直さずに今の状態 (未保存の変更を含む) のまま撮る。
+        /// 開いていないシーンだけを開いて撮り、最後に元のシーン構成に戻す。
+        /// 開いていないシーンを開くと未保存の変更が消えるため、そのときだけ未保存の変更があれば撮影をやめる。
+        /// (docs/decisions/0001)
+        /// </remarks>
         /// <param name="request">撮影の依頼。</param>
         /// <param name="restoreOpenScenes">
         /// true なら撮影前に開いていたシーンを最後に開き直す (エディタを使っている人の作業を崩さないため)。
@@ -100,27 +106,47 @@ namespace Chess.Editor.Review
 
             try
             {
-                if (restoreOpenScenes)
+                Directory.CreateDirectory(request.outDir);
+                var files = new string[request.scenes.Length];
+
+                // 1. 既に開いているシーンを、開き直さずに撮る。シーン構成を変える前に撮らないと、今の状態が失われる。
+                var notLoaded = new List<int>();
+                for (int i = 0; i < request.scenes.Length; i++)
                 {
-                    // 撮影のためにシーンを開き直すと、未保存の変更が消える。勝手に保存もしないので、撮影をやめる。
-                    string dirtyScene = FindDirtySceneName();
-                    if (dirtyScene != null)
+                    Scene loaded = SceneManager.GetSceneByPath(request.scenes[i]);
+                    if (loaded.IsValid() && loaded.isLoaded)
                     {
-                        throw new InvalidOperationException(
-                            $"シーン '{dirtyScene}' に未保存の変更があるため撮影しませんでした。保存してから再実行してください。");
+                        files[i] = CaptureLoadedScene(loaded, request);
+                    }
+                    else
+                    {
+                        notLoaded.Add(i);
+                    }
+                }
+
+                // 2. 開いていないシーンを開いて撮る。
+                if (notLoaded.Count > 0)
+                {
+                    if (restoreOpenScenes)
+                    {
+                        // 別のシーンを開くと、今開いているシーンの未保存の変更が消える。勝手に保存もしないので、撮影をやめる。
+                        string dirtyScene = FindDirtySceneName();
+                        if (dirtyScene != null)
+                        {
+                            throw new InvalidOperationException(
+                                $"シーン '{dirtyScene}' に未保存の変更があるため、別のシーンを開いて撮影できませんでした。保存してから再実行してください。");
+                        }
+
+                        originalSetup = EditorSceneManager.GetSceneManagerSetup();
                     }
 
-                    originalSetup = EditorSceneManager.GetSceneManagerSetup();
+                    foreach (int i in notLoaded)
+                    {
+                        files[i] = OpenAndCaptureScene(request.scenes[i], request);
+                    }
                 }
 
-                Directory.CreateDirectory(request.outDir);
-                var files = new List<string>();
-                foreach (string scenePath in request.scenes)
-                {
-                    files.Add(CaptureScene(scenePath, request));
-                }
-
-                response.files = files.ToArray();
+                response.files = files;
                 response.ok = true;
             }
             catch (Exception e)
@@ -141,25 +167,34 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// シーンを開き、レビュー用のカメラで描画して PNG に保存する。
+        /// シーンファイルを開いて (それまでのシーンは閉じる) 撮影する。
         /// </summary>
         /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)。</returns>
-        private static string CaptureScene(string scenePath, CaptureRequest request)
+        private static string OpenAndCaptureScene(string scenePath, CaptureRequest request)
         {
             if (!File.Exists(scenePath))
             {
                 throw new FileNotFoundException($"シーンが見つかりません: {scenePath}");
             }
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-            Camera camera = FindCamera(request.camera);
+            Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            return CaptureLoadedScene(scene, request);
+        }
+
+        /// <summary>
+        /// 読み込み済みのシーンを、そのシーンにあるカメラで描画して PNG に保存する。シーンの状態は変えない。
+        /// </summary>
+        /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)。</returns>
+        private static string CaptureLoadedScene(Scene scene, CaptureRequest request)
+        {
+            Camera camera = FindCamera(scene, request.camera);
             if (camera == null)
             {
-                throw new InvalidOperationException($"{scenePath} に撮影に使えるカメラがありません。");
+                throw new InvalidOperationException($"{scene.path} に撮影に使えるカメラがありません。");
             }
 
             byte[] png = RenderToPng(camera, request.width, request.height);
-            string outPath = Path.Combine(request.outDir, Path.GetFileNameWithoutExtension(scenePath) + ".png")
+            string outPath = Path.Combine(request.outDir, Path.GetFileNameWithoutExtension(scene.path) + ".png")
                 .Replace('\\', '/');
             File.WriteAllBytes(outPath, png);
             return outPath;
@@ -205,17 +240,21 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 撮影に使うカメラを探す。名前の指定があればその GameObject のカメラ、なければ MainCamera、それもなければ最初に見つかったカメラ。
+        /// 撮影に使うカメラを <paramref name="scene"/> の中から探す。
+        /// 名前の指定があればその GameObject のカメラ、なければ MainCamera タグのカメラ、それもなければ最初に見つかったカメラ。
         /// </summary>
-        private static Camera FindCamera(string cameraName)
+        /// <remarks>複数のシーンを開いているとき、別のシーンのカメラで撮らないよう、シーンで絞り込む。</remarks>
+        private static Camera FindCamera(Scene scene, string cameraName)
         {
-            Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Where(c => c.gameObject.scene == scene)
+                .ToArray();
             if (!string.IsNullOrEmpty(cameraName))
             {
                 return cameras.FirstOrDefault(c => c.gameObject.name == cameraName);
             }
 
-            return Camera.main != null ? Camera.main : cameras.FirstOrDefault();
+            return cameras.FirstOrDefault(c => c.CompareTag("MainCamera")) ?? cameras.FirstOrDefault();
         }
 
         /// <summary>開いているシーンのうち、未保存の変更があるものの名前を返す。なければ null。</summary>

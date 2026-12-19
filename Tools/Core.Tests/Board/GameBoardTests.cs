@@ -1,13 +1,19 @@
 using System;
 using Chess.Core.Board;
 using Chess.Core.Config;
+using Chess.Core.Pieces;
 using NUnit.Framework;
 
 namespace Chess.Core.Tests.Board
 {
     public class GameBoardTests
     {
-        private static GameBoard CreateBoard() => new GameBoard(new GameConfig(5, 4, 10, 30, false));
+        private static readonly GameConfig Config = new GameConfig(5, 4, 10, 30, false);
+
+        private static GameBoard CreateBoard() => new GameBoard(Config);
+
+        private static Piece CreatePiece(PlayerSide owner = PlayerSide.Player1, PieceKind kind = PieceKind.Pawn)
+            => new Piece(kind, owner, Config);
 
         [Test]
         public void 作成_GameConfigの幅と高さの盤になる()
@@ -40,40 +46,92 @@ namespace Chess.Core.Tests.Board
         public void Place_置いた駒の位置を取得できる()
         {
             var board = CreateBoard();
-            board.Place(1, new BoardPosition(2, 2));
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
 
-            Assert.That(board.TryGetPosition(1, out var pos), Is.True);
+            Assert.That(board.TryGetPosition(piece, out var pos), Is.True);
             Assert.That(pos, Is.EqualTo(new BoardPosition(2, 2)));
+        }
+
+        [Test]
+        public void Place_置いたマスからその駒を取得できる()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
+
+            Assert.That(board.TryGetPieceAt(new BoardPosition(2, 2), out var found), Is.True);
+            Assert.That(found, Is.SameAs(piece));
+        }
+
+        [Test]
+        public void TryGetPieceAt_駒のいないマスはfalse()
+        {
+            var board = CreateBoard();
+            board.Place(CreatePiece(), new BoardPosition(2, 2));
+
+            Assert.That(board.TryGetPieceAt(new BoardPosition(1, 1), out var found), Is.False);
+            Assert.That(found, Is.Null);
         }
 
         [Test]
         public void TryGetPosition_置いていない駒はfalse()
         {
-            Assert.That(CreateBoard().TryGetPosition(9, out _), Is.False);
+            Assert.That(CreateBoard().TryGetPosition(CreatePiece(), out _), Is.False);
+        }
+
+        [Test]
+        public void TryGetPosition_駒がnullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().TryGetPosition(null, out _));
+        }
+
+        [Test]
+        public void Place_同じ種類と持ち主でも別の駒として扱う()
+        {
+            // 駒は参照で区別する (docs/decisions/0007)。中身が同じでも別の駒。
+            var board = CreateBoard();
+            var a = CreatePiece(PlayerSide.Player1, PieceKind.Bishop);
+            var b = CreatePiece(PlayerSide.Player1, PieceKind.Bishop);
+            board.Place(a, new BoardPosition(0, 0));
+            board.Place(b, new BoardPosition(3, 3));
+
+            board.TryGetPosition(a, out var posA);
+            board.TryGetPosition(b, out var posB);
+            Assert.That(posA, Is.EqualTo(new BoardPosition(0, 0)));
+            Assert.That(posB, Is.EqualTo(new BoardPosition(3, 3)));
         }
 
         [Test]
         public void Place_盤の外には置けない()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => CreateBoard().Place(1, new BoardPosition(5, 0)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => CreateBoard().Place(CreatePiece(), new BoardPosition(5, 0)));
         }
 
         [Test]
         public void Place_同じ駒を2回置くと例外()
         {
             var board = CreateBoard();
-            board.Place(1, new BoardPosition(0, 0));
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
 
-            Assert.Throws<ArgumentException>(() => board.Place(1, new BoardPosition(1, 1)));
+            Assert.Throws<ArgumentException>(() => board.Place(piece, new BoardPosition(1, 1)));
         }
 
         [Test]
         public void Place_駒のいるマスには置けない()
         {
+            // #11 の決定までは仮に、別の駒がいるマスには置けないとする。
             var board = CreateBoard();
-            board.Place(1, new BoardPosition(0, 0));
+            board.Place(CreatePiece(PlayerSide.Player1), new BoardPosition(0, 0));
 
-            Assert.Throws<ArgumentException>(() => board.Place(2, new BoardPosition(0, 0)));
+            Assert.Throws<ArgumentException>(() => board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(0, 0)));
+        }
+
+        [Test]
+        public void Place_駒がnullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().Place(null, new BoardPosition(0, 0)));
         }
 
         [TestCase(Direction.Up, 2, 3)]
@@ -83,11 +141,26 @@ namespace Chess.Core.Tests.Board
         public void TryMove_上下左右に1マス移動できる(Direction direction, int expectedX, int expectedY)
         {
             var board = CreateBoard();
-            board.Place(1, new BoardPosition(2, 2));
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
 
-            Assert.That(board.TryMove(1, direction), Is.True);
-            board.TryGetPosition(1, out var pos);
+            Assert.That(board.TryMove(piece, direction), Is.True);
+            board.TryGetPosition(piece, out var pos);
             Assert.That(pos, Is.EqualTo(new BoardPosition(expectedX, expectedY)));
+        }
+
+        [Test]
+        public void TryMove_移動するとマスの駒も移る()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
+
+            board.TryMove(piece, Direction.Up);
+
+            Assert.That(board.TryGetPieceAt(new BoardPosition(2, 2), out _), Is.False);
+            Assert.That(board.TryGetPieceAt(new BoardPosition(2, 3), out var found), Is.True);
+            Assert.That(found, Is.SameAs(piece));
         }
 
         [TestCase(0, 0, Direction.Left)]
@@ -97,30 +170,44 @@ namespace Chess.Core.Tests.Board
         public void TryMove_盤の外へは失敗し位置は変わらない(int x, int y, Direction direction)
         {
             var board = CreateBoard();
+            var piece = CreatePiece();
             var start = new BoardPosition(x, y);
-            board.Place(1, start);
+            board.Place(piece, start);
 
-            Assert.That(board.TryMove(1, direction), Is.False);
-            board.TryGetPosition(1, out var pos);
+            Assert.That(board.TryMove(piece, direction), Is.False);
+            board.TryGetPosition(piece, out var pos);
             Assert.That(pos, Is.EqualTo(start));
+            Assert.That(board.TryGetPieceAt(start, out var found), Is.True);
+            Assert.That(found, Is.SameAs(piece));
         }
 
         [Test]
-        public void TryMove_駒のいるマスへは失敗し位置は変わらない()
+        public void TryMove_敵の駒のいるマスへは失敗し位置は変わらない()
         {
+            // #11 の決定までは仮に「入れない」とする。
             var board = CreateBoard();
-            board.Place(1, new BoardPosition(0, 0));
-            board.Place(2, new BoardPosition(1, 0));
+            var mine = CreatePiece(PlayerSide.Player1);
+            var enemy = CreatePiece(PlayerSide.Player2);
+            board.Place(mine, new BoardPosition(0, 0));
+            board.Place(enemy, new BoardPosition(1, 0));
 
-            Assert.That(board.TryMove(1, Direction.Right), Is.False);
-            board.TryGetPosition(1, out var pos);
+            Assert.That(board.TryMove(mine, Direction.Right), Is.False);
+            board.TryGetPosition(mine, out var pos);
             Assert.That(pos, Is.EqualTo(new BoardPosition(0, 0)));
+            board.TryGetPieceAt(new BoardPosition(1, 0), out var occupant);
+            Assert.That(occupant, Is.SameAs(enemy));
         }
 
         [Test]
         public void TryMove_置いていない駒は例外()
         {
-            Assert.Throws<ArgumentException>(() => CreateBoard().TryMove(9, Direction.Up));
+            Assert.Throws<ArgumentException>(() => CreateBoard().TryMove(CreatePiece(), Direction.Up));
+        }
+
+        [Test]
+        public void TryMove_駒がnullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().TryMove(null, Direction.Up));
         }
     }
 }

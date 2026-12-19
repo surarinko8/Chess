@@ -1,21 +1,26 @@
 using System;
 using System.Collections.Generic;
 using Chess.Core.Config;
+using Chess.Core.Pieces;
 
 namespace Chess.Core.Board
 {
     /// <summary>
     /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 が未決定のため)。
-    /// 駒は呼び出し側が決めた整数の ID で区別し、体力など駒の他の情報はここでは持たない。
-    /// 移動のコスト (#18)、敵駒のいるマスへの扱いと初期配置 (#11) はここでは扱わない。
+    /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
+    /// 別の駒がいるマスへの配置・移動は、敵駒の扱いが未決定 (#11) のため、決定までは仮に失敗とする。
+    /// 移動のコスト (#18) と初期配置 (#11) はここでは扱わない。
     /// </summary>
     public sealed class GameBoard
     {
-        /// <summary>駒の ID から現在位置への対応。</summary>
-        private readonly Dictionary<int, BoardPosition> _positions = new Dictionary<int, BoardPosition>();
+        /// <summary>駒から現在位置への対応。Piece は Equals を上書きしないので、参照で引く。</summary>
+        private readonly Dictionary<Piece, BoardPosition> _positions = new Dictionary<Piece, BoardPosition>();
 
-        /// <summary>駒のいるマスから駒の ID への対応。マスが埋まっているかを素早く調べるために持つ。</summary>
-        private readonly Dictionary<BoardPosition, int> _occupants = new Dictionary<BoardPosition, int>();
+        /// <summary>
+        /// 駒のいるマスから駒への対応。マスの駒を素早く引くために持つ。
+        /// _positions と同じ情報の逆引きなので、書き換えは Place と TryMove の中で両方同時に行う。
+        /// </summary>
+        private readonly Dictionary<BoardPosition, Piece> _occupants = new Dictionary<BoardPosition, Piece>();
 
         /// <summary>盤の幅 (マス数)。</summary>
         public int Width { get; }
@@ -43,53 +48,71 @@ namespace Chess.Core.Board
             return position.X >= 0 && position.X < Width && position.Y >= 0 && position.Y < Height;
         }
 
-        /// <summary>駒を盤上に置く。</summary>
-        /// <param name="pieceId">駒の ID。</param>
+        /// <summary>
+        /// 駒を盤上に置く。初期配置の手順 (#11) は呼び出し側が決める。
+        /// 置く場所の誤りは呼び出し側の誤りなので、戻り値ではなく例外にする。
+        /// </summary>
+        /// <param name="piece">置く駒。</param>
         /// <param name="position">置くマス。</param>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
         /// <exception cref="ArgumentOutOfRangeException">盤の外のとき。</exception>
         /// <exception cref="ArgumentException">その駒が既に盤上にある、またはそのマスに別の駒がいるとき。</exception>
-        public void Place(int pieceId, BoardPosition position)
+        public void Place(Piece piece, BoardPosition position)
         {
+            RequirePiece(piece);
             if (!Contains(position))
             {
                 throw new ArgumentOutOfRangeException(nameof(position), position, "盤の外には置けない。");
             }
-            if (_positions.ContainsKey(pieceId))
+            if (_positions.ContainsKey(piece))
             {
-                throw new ArgumentException("その駒は既に盤上にある。", nameof(pieceId));
+                throw new ArgumentException("その駒は既に盤上にある。", nameof(piece));
             }
             if (_occupants.ContainsKey(position))
             {
                 throw new ArgumentException("そのマスには別の駒がいる。", nameof(position));
             }
-            _positions[pieceId] = position;
-            _occupants[position] = pieceId;
+            _positions[piece] = position;
+            _occupants[position] = piece;
         }
 
         /// <summary>駒の現在位置を取得する。</summary>
-        /// <param name="pieceId">駒の ID。</param>
+        /// <param name="piece">位置を調べる駒。</param>
         /// <param name="position">見つかった位置。盤上にないときは既定値。</param>
         /// <returns>駒が盤上にあれば true。</returns>
-        public bool TryGetPosition(int pieceId, out BoardPosition position)
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        public bool TryGetPosition(Piece piece, out BoardPosition position)
         {
-            return _positions.TryGetValue(pieceId, out position);
+            RequirePiece(piece);
+            return _positions.TryGetValue(piece, out position);
+        }
+
+        /// <summary>マスにいる駒を取得する。攻撃の対象 (#21) や表示 (#24) で使う。</summary>
+        /// <param name="position">調べるマス。盤の外でもよい (駒はいないので false)。</param>
+        /// <param name="piece">見つかった駒。いないときは null。</param>
+        /// <returns>そのマスに駒がいれば true。</returns>
+        public bool TryGetPieceAt(BoardPosition position, out Piece piece)
+        {
+            return _occupants.TryGetValue(position, out piece);
         }
 
         /// <summary>
         /// 駒を指定の向きに1マス動かす。
         /// 盤の外や駒のいるマスへの移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返す。
         /// 呼び出し側 (コストの支払い、Unity の操作) は、成功したときだけ先へ進めばよい。失敗時は駒の位置を変えない。
-        /// 駒のいるマスへの移動は敵駒の扱いが未決定 (#11) のため、仮に失敗として扱う。
+        /// 別の駒 (敵の駒) がいるマスへの移動は、#11 の決定までは仮に失敗として扱う。
         /// </summary>
-        /// <param name="pieceId">動かす駒の ID。</param>
+        /// <param name="piece">動かす駒。</param>
         /// <param name="direction">進む向き。</param>
         /// <returns>動かせたら true。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
         /// <exception cref="ArgumentException">その駒が盤上にないとき (呼び出し側の誤り)。</exception>
-        public bool TryMove(int pieceId, Direction direction)
+        public bool TryMove(Piece piece, Direction direction)
         {
-            if (!_positions.TryGetValue(pieceId, out var from))
+            RequirePiece(piece);
+            if (!_positions.TryGetValue(piece, out var from))
             {
-                throw new ArgumentException("その駒は盤上にない。", nameof(pieceId));
+                throw new ArgumentException("その駒は盤上にない。", nameof(piece));
             }
             var to = from.Step(direction);
             if (!Contains(to) || _occupants.ContainsKey(to))
@@ -97,9 +120,20 @@ namespace Chess.Core.Board
                 return false;
             }
             _occupants.Remove(from);
-            _occupants[to] = pieceId;
-            _positions[pieceId] = to;
+            _occupants[to] = piece;
+            _positions[piece] = to;
             return true;
+        }
+
+        /// <summary>駒が null でないことを確かめる。</summary>
+        /// <param name="piece">確かめる駒。</param>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        private static void RequirePiece(Piece piece)
+        {
+            if (piece == null)
+            {
+                throw new ArgumentNullException(nameof(piece));
+            }
         }
     }
 }

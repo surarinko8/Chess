@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "== [1/2] .meta check"
-./ensure-meta.sh --check
+bash ./ensure-meta.sh --check
 
 echo "== [2/2] dotnet test"
 dotnet test Chess.Tools.slnx --nologo -v quiet "$@"

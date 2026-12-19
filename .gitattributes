@@ -1,0 +1,67 @@
+# 改行コードの自動判定
+* text=auto
+
+# スクリプト・テキスト
+*.cs        text diff=csharp
+*.shader    text
+*.hlsl      text
+*.cginc     text
+*.json      text
+*.md        text
+*.txt       text
+
+# Unity の YAML アセット (Smart Merge 用に merge=unityyamlmerge を指定可能)
+*.unity     text merge=unityyamlmerge eol=lf linguist-generated
+*.prefab    text merge=unityyamlmerge eol=lf linguist-generated
+*.asset     text merge=unityyamlmerge eol=lf linguist-generated
+*.mat       text merge=unityyamlmerge eol=lf linguist-generated
+*.anim      text merge=unityyamlmerge eol=lf linguist-generated
+*.controller text merge=unityyamlmerge eol=lf linguist-generated
+*.overrideController text merge=unityyamlmerge eol=lf linguist-generated
+*.physicMaterial text merge=unityyamlmerge eol=lf linguist-generated
+*.physicsMaterial2D text merge=unityyamlmerge eol=lf linguist-generated
+*.playable  text merge=unityyamlmerge eol=lf linguist-generated
+*.mask      text merge=unityyamlmerge eol=lf linguist-generated
+*.brush     text merge=unityyamlmerge eol=lf linguist-generated
+*.flare     text merge=unityyamlmerge eol=lf linguist-generated
+*.fontsettings text merge=unityyamlmerge eol=lf linguist-generated
+*.guiskin   text merge=unityyamlmerge eol=lf linguist-generated
+*.giparams  text merge=unityyamlmerge eol=lf linguist-generated
+*.renderTexture text merge=unityyamlmerge eol=lf linguist-generated
+*.spriteatlas text merge=unityyamlmerge eol=lf linguist-generated
+*.terrainlayer text merge=unityyamlmerge eol=lf linguist-generated
+*.mixer     text merge=unityyamlmerge eol=lf linguist-generated
+*.shadervariants text merge=unityyamlmerge eol=lf linguist-generated
+*.preset    text merge=unityyamlmerge eol=lf linguist-generated
+*.signal    text merge=unityyamlmerge eol=lf linguist-generated
+*.meta      text merge=unityyamlmerge eol=lf
+*.inputactions text eol=lf
+
+# バイナリ (画像・音声・モデル・フォントなど)
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.psd       binary
+*.tga       binary
+*.tif       binary
+*.tiff      binary
+*.exr       binary
+*.hdr       binary
+*.bmp       binary
+*.wav       binary
+*.mp3       binary
+*.ogg       binary
+*.aif       binary
+*.mp4       binary
+*.mov       binary
+*.fbx       binary
+*.obj       binary
+*.blend     binary
+*.ttf       binary
+*.otf       binary
+*.dll       binary
+*.so        binary
+*.a         binary
+*.pdf       binary
+*.zip       binary

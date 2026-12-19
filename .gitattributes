@@ -67,3 +67,4 @@
 *.zip       binary
 *.sh        text eol=lf
 *.mjs       text eol=lf
+*.env       text eol=lf

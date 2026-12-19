@@ -34,9 +34,13 @@ A を選んだ。
 
 - メンションする出来事は「判断を求められたとき (`needs-decision` の Issue)」「PR が出たとき (下書きを除く)」「CI が失敗したとき (gate)」の3つ。コメントごとの通知は GitHub アプリの購読でチャンネルに流す。
 - メンション先は大学の Teams アカウント。ゲストの gmail アカウントではテナント内の別人扱いになり、メンションが届かないため。メールアドレスそのものは記録に書かない (Secret `TEAMS_MENTION_UPN` にある)。
+- Issue は、ラベルが付いたとき (`labeled`) だけ通知する。ラベル付きで作られた Issue でも、GitHub は `opened` に加えてラベルごとに `labeled` を発行するため、`opened` でも通知すると2通届く。
 - Webhook の URL は Secret `TEAMS_WEBHOOK_URL` にある。Secret が空なら何もせず成功で終わる。
 
 ## 影響
+
+- 実際にいつ発火するか (特に作成時のラベル付きの Issue が1通だけ届くこと) は、マージ後に確かめる必要がある。確かめるまで未検証。
+- スクリプトは、pull_request では PR のブランチのもの、issues と workflow_run では既定ブランチのものが使われる。fork の PR では Secret が渡されず空になり、スクリプトは何もせず成功で終わる (安全)。
 
 - 通知は `.github/workflows/teams-notify.yml` と `.github/scripts/teams-notify.mjs` が担う。タイトルなどの入力は `run` に埋め込まず、スクリプトがイベントの JSON から読み、`<at>` などを無害化してカードに入れる。
 - カードの組み立てのテストは `Tools/gate.sh` から実行される。実際の送信は行わない。

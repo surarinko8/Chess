@@ -5,7 +5,8 @@ name: teams-notify
 
 on:
   issues:
-    types: [opened, labeled]
+    # ラベル付きで作られた Issue でも labeled が発行されるので、opened は使わない (二重送信の防止)
+    types: [labeled]
   pull_request:
     types: [opened, ready_for_review]
   workflow_run:
@@ -21,16 +22,13 @@ jobs:
     timeout-minutes: 5
     # 対象かどうかの細かい判定はスクリプトでも行う。ここでは無駄な起動を減らす
     if: >-
-      (github.event_name == 'issues' &&
-        (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'needs-decision') ||
-         github.event.action == 'labeled' && github.event.label.name == 'needs-decision')) ||
+      (github.event_name == 'issues' && github.event.label.name == 'needs-decision') ||
       (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
     steps:
-      # 通知のスクリプトは既定ブランチのものを使う (PR の変更で通知の処理が書き換わらないように)
+      # pull_request は PR のブランチ、issues と workflow_run は既定ブランチのスクリプトで動く。
+      # fork の PR では Secret が空になり、スクリプトは何もせず成功で終わる
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
 
       # タイトルなどの入力は、イベントの JSON (GITHUB_EVENT_PATH) からスクリプトが読む。run には埋め込まない
       - name: Teams に通知

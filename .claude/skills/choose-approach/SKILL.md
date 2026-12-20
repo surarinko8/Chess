@@ -13,6 +13,7 @@ description: 実装方法が複数考えられるときに、自分で決めず�
 - 責務の分け方、Core と Unity 側の境界
 - Unity の仕組みの選び方 (ScriptableObject / JSON / Prefab、uGUI / UI Toolkit、など)
 - パッケージや外部ライブラリの追加
+- Unity 特有の重い処理・好ましくない処理 (`[ExecuteAlways]`、`Find` 系、毎フレームの処理、操作のたびの大量の生成・破棄など) を使うかどうか。軽い代わりの案と並べる (docs/decisions/0012)
 - 後から変えるのが大変なもの (セーブデータの形式、通信の方式など)
 
 次のものは選ばせなくてよい。CLAUDE.md の規約や既存のコードに合わせて決める。

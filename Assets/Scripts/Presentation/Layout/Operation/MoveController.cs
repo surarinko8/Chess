@@ -17,6 +17,11 @@ namespace Chess.Presentation.Layout
     /// </summary>
     public sealed class MoveController
     {
+        /// <summary>
+        /// 移動の向きの一覧。Enum.GetValues は呼ぶたびに配列を作るので、移動のたびに作らないよう 1 つだけ持つ (docs/decisions/0013)。
+        /// </summary>
+        private static readonly Direction[] Directions = (Direction[])Enum.GetValues(typeof(Direction));
+
         /// <summary>動かす盤。</summary>
         private readonly GameBoard board;
 
@@ -165,7 +170,7 @@ namespace Chess.Presentation.Layout
                 return SquareSelectionResult.Cancelled;
             }
 
-            foreach (Direction direction in Enum.GetValues(typeof(Direction)))
+            foreach (Direction direction in Directions)
             {
                 if (from.Step(direction) == destination)
                 {

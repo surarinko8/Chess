@@ -20,7 +20,7 @@
 ```
 Assets/Scripts/Core/    ゲームのルール。UnityEngine に依存しない
 Assets/Scripts/Editor/  エディタ拡張 (レビュー用スクリーンショットの撮影)
-Tools/                  Core のビルド・テスト、ゲート、撮影、ボード操作、マージ待ちと後片付けのスクリプト
+Tools/                  Core のビルド・テスト、ゲート、撮影、ボード操作、マージ待ちと後片付け、レビュー用フォルダへの取り出しのスクリプト
 docs/design/            ゲームの仕様
 docs/decisions/         実装方法の決定記録
 docs/architecture.md    コードの構成

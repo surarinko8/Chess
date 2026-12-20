@@ -20,6 +20,7 @@
 - [0011 マスの選択は EventSystem で受けて interface で操作に渡し、強調表示は Okabe-Ito の青の板で見せる](0011-move-select-input.md) (2026-12-20)
 - [0012 PR の UML 図は「Mermaid + 画像」で載せ、Unity 特有の重い処理はユーザーに選んでもらう](0012-uml-in-pr-and-light-game-code.md) (2026-12-20)
 - [0013 盤の表示は使い回しと差分更新で軽く保ち、編集中のサンプル表示は Editor 専用のプレビューが行う](0013-lightweight-board-display.md) (2026-12-20)
+- [0015 コミットと push は実装役ではなくオーケストレーターが行う](0015-orchestrator-commits.md) (2026-12-20)
 
 ## 書式
 

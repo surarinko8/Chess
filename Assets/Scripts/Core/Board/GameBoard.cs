@@ -9,7 +9,7 @@ namespace Chess.Core.Board
     /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 で 8×8 に決定済み。標準値は GameConfig.Standard)。
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵の駒がいるマスには入れない (#11 で決定済み) ため、失敗とする。
-    /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置 (#11) もここでは扱わない。
+    /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)。
     /// </summary>
     public sealed class GameBoard
     {
@@ -49,7 +49,8 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒を盤上に置く。初期配置の手順 (#11) は呼び出し側が決める。
+        /// 駒を盤上の任意のマスに置く。手前の列の制限は持たない (テストや盤の組み立て用)。
+        /// ゲームの初期配置は、制限つきの TryPlaceInitial を使う。
         /// 置く場所の誤りは呼び出し側の誤りなので、戻り値ではなく例外にする。
         /// </summary>
         /// <param name="piece">置く駒。</param>
@@ -74,6 +75,28 @@ namespace Chess.Core.Board
             }
             _positions[piece] = position;
             _occupants[position] = piece;
+        }
+
+        /// <summary>
+        /// 初期配置 (#11, #39)。駒を、持ち主の手前の列 (PlayerSideExtensions.GetHomeRow) の指定の X に置く。
+        /// プレイヤーが選んだマスの失敗はゲーム中に普通に起きるので、Place と違い例外ではなく戻り値で失敗を返し、失敗時は盤を変えない。
+        /// 手前の列の外 (X が盤の外)、駒がいるマス、既に盤上にある駒は失敗。置く順番や相手の配置の見え方はここでは扱わない。
+        /// </summary>
+        /// <param name="piece">置く駒。</param>
+        /// <param name="x">置くマスの X 座標。Y は持ち主の手前の列に決まる。</param>
+        /// <returns>置けたら true。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        public bool TryPlaceInitial(Piece piece, int x)
+        {
+            RequirePiece(piece);
+            var position = new BoardPosition(x, piece.Owner.GetHomeRow(Height));
+            // Place は例外で失敗を伝えるので、先に同じ条件を戻り値で確かめる。
+            if (!Contains(position) || _positions.ContainsKey(piece) || _occupants.ContainsKey(position))
+            {
+                return false;
+            }
+            Place(piece, position);
+            return true;
         }
 
         /// <summary>駒の現在位置を取得する。</summary>

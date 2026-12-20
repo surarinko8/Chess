@@ -37,5 +37,5 @@ A を選んだ (ユーザーが会話で選択)。
 
 - 実装役 (`.claude/agents/implementer.md`) は `git commit` と `git push` をしない。ブランチはオーケストレーターが用意する。
 - `/orchestrate` の手順 3 と `docs/orchestration.md` に、「完了」を受けたあとの差分とゲートの確認、コミット、push の手順がある。レビューの指摘を直させたときも同じ。
-- ブランチをオーケストレーターが用意するので、`isolation` は使わず、手動の worktree (`git worktree add -b ...`) を常用する。`isolation: "worktree"` はこのプロジェクトで使えたことがない。
+- ブランチをオーケストレーターが用意するので、`isolation` は使わず、手動の worktree (`git worktree add -b ...`) を常用する。`isolation: "worktree"` は、セッションの起点がこのリポジトリでなく作成に失敗したため、このプロジェクトでは使えていない (docs/orchestration.md に以前そう書いていた)。
 - CLAUDE.md の「開発ループ」の 4 を新しい分担に合わせた。オーケストレーター自身が実装する `/issue-start` は、今まで通り自分でコミットする。

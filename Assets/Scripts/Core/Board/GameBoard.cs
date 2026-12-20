@@ -193,32 +193,38 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒が今の位置から1マスで動けるマスの一覧を返す。盤の外と、駒 (敵味方とも) のいるマスは含めない (#11)。
+        /// 向きの一覧。呼ぶたびに <see cref="Enum.GetValues(Type)"/> で配列を作らないよう、1つだけ持って使い回す (#58、docs/decisions/0016)。
+        /// 並びは Direction の宣言順 (上・下・左・右)。
+        /// </summary>
+        private static readonly Direction[] AllDirections = (Direction[])Enum.GetValues(typeof(Direction));
+
+        /// <summary>
+        /// 駒が今の位置から1マスで動けるマスの一覧を、呼び出し側のバッファに書く。盤の外と、駒 (敵味方とも) のいるマスは含めない (#11)。
         /// コストは見ない (盤はコストを知らない、docs/decisions/0008)。コストも含めた一覧は TurnActions.GetMovablePositions を使う。
         /// 並びは Direction の宣言順 (上・下・左・右) で、動けない向きは飛ばす。
+        /// クリックのたびに一覧を作らないよう、書き込み先は呼び出し側が持って使い回す (docs/decisions/0016)。
         /// </summary>
         /// <param name="piece">調べる駒。</param>
-        /// <returns>動けるマスの読み取り専用の一覧。動けるマスがなければ空。</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        /// <param name="results">結果の書き込み先。最初に空にしてから書く。動けるマスがなければ空のまま。</param>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> か <paramref name="results"/> が null のとき。</exception>
         /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
-        public IReadOnlyList<BoardPosition> GetMovablePositions(Piece piece)
+        public void GetMovablePositions(Piece piece, List<BoardPosition> results)
         {
+            if (results == null) throw new ArgumentNullException(nameof(results));
             RequirePiece(piece);
             if (!_positions.TryGetValue(piece, out var from))
             {
                 throw new ArgumentException("その駒は盤上にない。", nameof(piece));
             }
-            var result = new List<BoardPosition>();
-            foreach (Direction direction in Enum.GetValues(typeof(Direction)))
+            results.Clear();
+            foreach (var direction in AllDirections)
             {
                 // CanMove と同じ条件を使い、移動の可否と一覧がずれないようにする。
                 if (CanMove(piece, direction))
                 {
-                    result.Add(from.Step(direction));
+                    results.Add(from.Step(direction));
                 }
             }
-            // List のまま返すと呼び出し側が List へキャストして書き換えられるため、読み取り専用の包みにする。
-            return result.AsReadOnly();
         }
 
         /// <summary>

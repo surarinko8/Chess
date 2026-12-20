@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Config;
 using Chess.Core.Pieces;
@@ -95,10 +96,14 @@ namespace Chess.Core.Tests.Turns
         public void GetMovablePositions_コストが足りれば盤の一覧と同じ()
         {
             var (board, cost, piece) = Setup(TurnActions.MoveCost);
+            var results = new List<BoardPosition>();
+            var expected = new List<BoardPosition>();
+            board.GetMovablePositions(piece, expected);
 
-            Assert.That(TurnActions.GetMovablePositions(board, cost, piece),
-                Is.EqualTo(board.GetMovablePositions(piece)));
-            Assert.That(TurnActions.GetMovablePositions(board, cost, piece), Has.Count.EqualTo(4));
+            TurnActions.GetMovablePositions(board, cost, piece, results);
+
+            Assert.That(results, Is.EqualTo(expected));
+            Assert.That(results, Has.Count.EqualTo(4));
         }
 
         [Test]
@@ -106,17 +111,34 @@ namespace Chess.Core.Tests.Turns
         {
             var (board, cost, piece) = Setup(TurnActions.MoveCost);
             TurnActions.TryMove(board, cost, piece, Direction.Up);
+            var results = new List<BoardPosition> { new BoardPosition(0, 0) };
 
-            Assert.That(TurnActions.GetMovablePositions(board, cost, piece), Is.Empty);
+            TurnActions.GetMovablePositions(board, cost, piece, results);
+
+            Assert.That(results, Is.Empty);
+        }
+
+        [Test]
+        public void GetMovablePositions_バッファの前の中身を消してから書く()
+        {
+            var (board, cost, piece) = Setup(TurnActions.MoveCost);
+            var results = new List<BoardPosition>();
+
+            TurnActions.GetMovablePositions(board, cost, piece, results);
+            TurnActions.GetMovablePositions(board, cost, piece, results);
+
+            Assert.That(results, Has.Count.EqualTo(4));
         }
 
         [Test]
         public void GetMovablePositions_nullなら例外()
         {
             var (board, cost, piece) = Setup(1);
-            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(null, cost, piece));
-            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, null, piece));
-            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, cost, null));
+            var buffer = new List<BoardPosition>();
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, cost, piece, null));
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(null, cost, piece, buffer));
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, null, piece, buffer));
+            Assert.Throws<ArgumentNullException>(() => TurnActions.GetMovablePositions(board, cost, null, buffer));
         }
     }
 }

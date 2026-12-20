@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Chess.Core.Board;
 using Chess.Core.Config;
@@ -59,8 +60,9 @@ namespace Chess.Presentation.Layout.Tests
         {
             controller.SelectSquare(new BoardPosition(3, 0));
 
-            Assert.That(controller.MovablePositions.ToArray(),
-                Is.EqualTo(TurnActions.GetMovablePositions(board, cost, mine).ToArray()));
+            var expected = new List<BoardPosition>();
+            TurnActions.GetMovablePositions(board, cost, mine, expected);
+            Assert.That(controller.MovablePositions.ToArray(), Is.EqualTo(expected.ToArray()));
         }
 
         [Test]

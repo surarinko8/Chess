@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: 実装役が push したブランチをレビューするレビュー役。オーケストレーター (/orchestrate) から、Issue 番号・ブランチ名と、サイズに合ったモデル・エフォートを指定して起動される。コードは変更せず、判定と指摘を返す。
+description: push 済みのブランチをレビューするレビュー役。オーケストレーター (/orchestrate) から、Issue 番号・ブランチ名と、サイズに合ったモデル・エフォートを指定して起動される。コードは変更せず、判定と指摘を返す。
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

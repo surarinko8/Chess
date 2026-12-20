@@ -55,10 +55,18 @@ namespace Chess.Core.Tests.Board
         }
 
         [Test]
-        public void GetFacingYaw_1Pは回さず2Pは180度回して向かい合う()
+        public void GetFacingYaw_1PはプラスZ2PはマイナスZを向いて向かい合う()
         {
             Assert.That(BoardLayout.GetFacingYaw(PlayerSide.Player1), Is.EqualTo(0f));
             Assert.That(BoardLayout.GetFacingYaw(PlayerSide.Player2), Is.EqualTo(180f));
+        }
+
+        [Test]
+        public void GetPieceModelYaw_正面がマイナスZのモデルを1Pは180度2Pは回さずに置く()
+        {
+            Assert.That(BoardLayout.PieceModelFrontYaw, Is.EqualTo(180f));
+            Assert.That(BoardLayout.GetPieceModelYaw(PlayerSide.Player1), Is.EqualTo(180f));
+            Assert.That(BoardLayout.GetPieceModelYaw(PlayerSide.Player2), Is.EqualTo(0f));
         }
 
         [Test]

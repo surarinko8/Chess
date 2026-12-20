@@ -48,12 +48,19 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒を置くときの Y 軸まわりの回転 (度)。駒のモデルは回さなければ +Z (行が増える向き) を向く。
-        /// 両プレイヤーは向かい合う (docs/design/game-design.md の「盤と配置」) ので、1P は 0 度、2P は 180 度にする。
-        /// 1P を行 0 の側 (-Z 側) に置く前提の、表示の取り決め。
+        /// 駒のモデルを回さずに置いたときに、正面が向いている向き (Y 軸まわりの角度、度。+Z が 0 度で、上から見て時計回り)。
+        /// 書き出した FBX (docs/decisions/0009) はナイトの顔が -Z を向いているので 180 度。
+        /// モデルを書き出し直して正面の向きが変わったら、ここも合わせる。
+        /// </summary>
+        public const float PieceModelFrontYaw = 180f;
+
+        /// <summary>
+        /// 駒の正面が向く向き (Y 軸まわりの角度、度。+Z が 0 度)。
+        /// 両プレイヤーは向かい合い、前方は相手のいる向き (docs/design/game-design.md の「盤と配置」) なので、
+        /// 1P は +Z (0 度)、2P は -Z (180 度) を向く。1P を行 0 の側 (-Z 側) に置く前提の、表示の取り決め。
         /// </summary>
         /// <param name="owner">駒の持ち主。</param>
-        /// <returns>Y 軸まわりの回転 (度)。</returns>
+        /// <returns>正面が向く角度 (度)。</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="owner"/> が定義されていない値のとき。</exception>
         public static float GetFacingYaw(PlayerSide owner)
         {
@@ -63,6 +70,20 @@ namespace Chess.Core.Board
                 case PlayerSide.Player2: return 180f;
                 default: throw new ArgumentOutOfRangeException(nameof(owner), owner, "定義されていない持ち主。");
             }
+        }
+
+        /// <summary>
+        /// 駒のモデルを置くときに、Y 軸まわりに回す角度 (度、0 以上 360 未満)。
+        /// モデルの正面 (<see cref="PieceModelFrontYaw"/>) が <see cref="GetFacingYaw"/> の向きになるように回す。
+        /// </summary>
+        /// <param name="owner">駒の持ち主。</param>
+        /// <returns>モデルの回転 (度)。</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="owner"/> が定義されていない値のとき。</exception>
+        public static float GetPieceModelYaw(PlayerSide owner)
+        {
+            // 引き算の結果は負になりうる (C# の % は符号を保つ) ので、負なら 360 を足して 0〜360 に収める
+            float yaw = (GetFacingYaw(owner) - PieceModelFrontYaw) % 360f;
+            return yaw < 0f ? yaw + 360f : yaw;
         }
     }
 }

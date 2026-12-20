@@ -209,7 +209,7 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentNullException>(() => CreateBoard().TryMove(null, Direction.Up));
         }
-    
+
         [Test]
         public void CanMove_動かせるかだけを返し盤は変えない()
         {
@@ -239,5 +239,67 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentException>(() => CreateBoard().CanMove(CreatePiece(), Direction.Up));
         }
-}
+
+        [Test]
+        public void GetMovablePositions_中央の駒は上下左右の4マスをDirectionの順で返す()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
+
+            var result = board.GetMovablePositions(piece);
+
+            Assert.That(result, Is.EqualTo(new[]
+            {
+                new BoardPosition(2, 3), new BoardPosition(2, 1), new BoardPosition(1, 2), new BoardPosition(3, 2),
+            }));
+        }
+
+        [Test]
+        public void GetMovablePositions_角では盤の外を含まない()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
+
+            Assert.That(board.GetMovablePositions(piece),
+                Is.EqualTo(new[] { new BoardPosition(0, 1), new BoardPosition(1, 0) }));
+        }
+
+        [Test]
+        public void GetMovablePositions_端では盤の外を含まない()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(4, 2));
+
+            Assert.That(board.GetMovablePositions(piece),
+                Is.EqualTo(new[] { new BoardPosition(4, 3), new BoardPosition(4, 1), new BoardPosition(3, 2) }));
+        }
+
+        [Test]
+        public void GetMovablePositions_駒のいるマスは含まない()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
+            board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(2, 3));
+            board.Place(CreatePiece(PlayerSide.Player1), new BoardPosition(1, 2));
+
+            Assert.That(board.GetMovablePositions(piece),
+                Is.EqualTo(new[] { new BoardPosition(2, 1), new BoardPosition(3, 2) }));
+        }
+
+        [Test]
+        public void GetMovablePositions_盤上にない駒は例外()
+        {
+            Assert.Throws<ArgumentException>(() => CreateBoard().GetMovablePositions(CreatePiece()));
+        }
+
+        [Test]
+        public void GetMovablePositions_nullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null));
+        }
+    }
 }

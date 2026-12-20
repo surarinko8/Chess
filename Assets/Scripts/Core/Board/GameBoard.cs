@@ -117,6 +117,35 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
+        /// 駒が今の位置から1マスで動けるマスの一覧を返す。盤の外と、駒 (敵味方とも) のいるマスは含めない (#11)。
+        /// コストは見ない (盤はコストを知らない、docs/decisions/0008)。コストも含めた一覧は TurnActions.GetMovablePositions を使う。
+        /// 並びは Direction の宣言順 (上・下・左・右) で、動けない向きは飛ばす。
+        /// </summary>
+        /// <param name="piece">調べる駒。</param>
+        /// <returns>動けるマスの読み取り専用の一覧。動けるマスがなければ空。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
+        public IReadOnlyList<BoardPosition> GetMovablePositions(Piece piece)
+        {
+            RequirePiece(piece);
+            if (!_positions.TryGetValue(piece, out var from))
+            {
+                throw new ArgumentException("その駒は盤上にない。", nameof(piece));
+            }
+            var result = new List<BoardPosition>();
+            foreach (Direction direction in Enum.GetValues(typeof(Direction)))
+            {
+                // CanMove と同じ条件を使い、移動の可否と一覧がずれないようにする。
+                if (CanMove(piece, direction))
+                {
+                    result.Add(from.Step(direction));
+                }
+            }
+            // List のまま返すと呼び出し側が List へキャストして書き換えられるため、読み取り専用の包みにする。
+            return result.AsReadOnly();
+        }
+
+        /// <summary>
         /// 駒を指定の向きに1マス動かす。
         /// 盤の外や駒のいるマスへの移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返す。
         /// 呼び出し側 (コストの支払い、Unity の操作) は、成功したときだけ先へ進めばよい。失敗時は駒の位置を変えない。

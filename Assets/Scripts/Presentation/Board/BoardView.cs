@@ -56,7 +56,11 @@ namespace Chess.Presentation.Board
         private readonly Dictionary<Piece, GameObject> pieceObjects = new Dictionary<Piece, GameObject>();
 
 #if UNITY_EDITOR
-        /// <summary>OnValidate からの作り直しを予約済みか。続けて値が変わったときに何度も予約しないためのもの。</summary>
+        /// <summary>
+        /// OnValidate からの作り直しを予約済みか。続けて値が変わったときに何度も予約しないためのもの。
+        /// 実行中だけの状態なので、シーンに保存しない。
+        /// </summary>
+        [System.NonSerialized]
         private bool rebuildScheduled;
 #endif
 
@@ -92,6 +96,16 @@ namespace Chess.Presentation.Board
             // ("Cannot destroy GameObject while it is being activated or deactivated")。
             // そのときは子も一緒に非表示になるので消さずに残し、再びアクティブになったときの OnEnable で Clear が消す。
             if (!gameObject.activeInHierarchy) return;
+            Clear();
+        }
+
+        /// <summary>
+        /// 破棄されるときにも駒を消す。非アクティブの GameObject からコンポーネントを外したときは、
+        /// OnDisable が呼ばれない (既に無効) か、呼ばれても非アクティブなので消さずに戻るため、ここで消さないと駒が取り残される。
+        /// GameObject ごと破棄されるときは子も一緒に消えるので、Clear で消すものがなくても問題ない。
+        /// </summary>
+        private void OnDestroy()
+        {
             Clear();
         }
 

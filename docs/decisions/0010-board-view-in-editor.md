@@ -61,12 +61,11 @@
 ## 影響
 
 - 表示は `Assets/Scripts/Presentation/Board/BoardView.cs`。Play 中に試合の盤を表示するときは `BoardView.Show(GameBoard)` に渡す。
-- (0013 で見直し) 次の後片付けの約束は、BoardView ではなく Editor 専用のプレビュー (`Assets/Scripts/Editor/Preview/MatchScenePreview.cs`) が守る。BoardView は [ExecuteAlways] ではなくなり、駒は差分だけ直す。
-- 生成物の後片付けの約束。
-  - OnEnable で作り、OnDisable で消す。消すときは対応表だけでなく、保存しない印 (HideFlags.DontSaveInEditor) が付いた子も消す (複製などで対応表と食い違ったときのため)。
-  - OnValidate では生成・削除をせず、エディタの次の更新まで遅らせる。
-  - GameObject を非アクティブにしている最中は子を消せないので、消さずに残し、次の OnEnable で消す。
-  - HideFlags.DontSave は使わない (シーンを閉じても残るため)。
+- (0013 の 3-A で見直し) BoardView は [ExecuteAlways] ではなくなり、駒は差分だけ直す。編集中の生成物の後片付けは、Editor 専用のプレビュー (`Assets/Scripts/Editor/Preview/MatchScenePreview.cs`) が次の約束で行う。
+  - シーンを開いたとき・保存の後・Play を終えて編集に戻ったとき・スクリプトの再読み込みの後に作る。作る前に前のプレビューを消すので重ならない。
+  - 生成物には保存しない印 (HideFlags.DontSaveInEditor | DontSaveInBuild | NotEditable) を付ける。HideFlags.DontSave は使わない (シーンを閉じても残るため)。
+  - シーンの保存の前 (sceneSaving)・Play に入る前 (ExitingEditMode)・スクリプトの再読み込みの前 (beforeAssemblyReload) に消す。シーンに保存される部品 (メッセージの Canvas) は非表示に戻す。
+  - 一覧が失われたとき (異常終了など) のため、BoardView と SquareHighlightView の子に保存しない印の付いたものが残っていれば、作る前に消す。
 - 駒の色は `Assets/Materials/Pieces/PieceWhite.mat` (1P) と `PieceBlack.mat` (2P)。BoardView のインスペクターで差し替えられる。
 - サンプルの盤面 (`SampleBoard`) は見た目の確認用で、仕様ではない。
 - 表示の取り決めのうち Unity の型を使わずに計算できるものは `Assets/Scripts/Presentation/Layout` に置き、`Tools/Presentation.Layout.Tests` でテストする。依存の向きは Presentation → Presentation.Layout → Core。

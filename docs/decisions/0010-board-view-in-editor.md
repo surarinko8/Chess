@@ -70,5 +70,5 @@
 - サンプルの盤面 (`SampleBoard`) は見た目の確認用で、仕様ではない。
 - 表示の取り決めのうち Unity の型を使わずに計算できるものは `Assets/Scripts/Presentation/Layout` に置き、`Tools/Presentation.Layout.Tests` でテストする。依存の向きは Presentation → Presentation.Layout → Core。
 - 駒の向き: 1P は行 0 の側 (-Z) に置き、前方は行が増える向き (+Z)。2P はその逆 (`BoardLayout.GetFacingYaw`)。
-  - 同じ取り決めを Core に入れる #39 (`PlayerSideExtensions.GetForward`: 1P は Direction.Up、2P は Down、`GetHomeRow`: 1P は 0、2P は高さ - 1) のマージ後は、GetFacingYaw を GetForward の向きから角度を出す形に合わせる。
+  - 同じ取り決めを Core に入れる #39 (`PlayerSideExtensions.GetForward`: 1P は Direction.Up、2P は Down、`GetHomeRow`: 1P は 0、2P は高さ - 1) がマージされ、GetFacingYaw は GetForward の向きから角度を出す形に合わせた (#53)。
 - 書き出した駒の FBX は正面 (ナイトの顔) が -Z を向いている。モデルの向きは `BoardLayout.PieceModelFrontYaw` で補正する。

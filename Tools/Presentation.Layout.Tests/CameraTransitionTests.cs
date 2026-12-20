@@ -82,5 +82,28 @@ namespace Chess.Presentation.Layout.Tests
             Assert.That(CameraTransition.IsFinished(0.9f, 1f), Is.False);
             Assert.That(CameraTransition.IsFinished(1f, 1f), Is.True);
         }
+
+        [Test]
+        public void Lerp_Yawが360度をまたぐときは近いほうの回りで補間する()
+        {
+            var a = new CameraPose(0f, 0f, 0f, 0f, 350f);
+            var b = new CameraPose(0f, 0f, 0f, 0f, 10f);
+            // 350 から 10 へは、逆回り (340 度) ではなく +20 度。中間は 360 (= 0)
+            Assert.That(CameraPose.Lerp(a, b, 0.5f).Yaw, Is.EqualTo(360f).Within(1e-3f));
+            Assert.That(CameraPose.Lerp(b, a, 0.5f).Yaw, Is.EqualTo(0f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Evaluate_途中の視点から別の視点へ向かっても始点から跳ばない()
+        {
+            CameraPose mid = CameraTransition.Evaluate(From, To, 0.3f, 1f);
+            CameraPose back = CameraTransition.Evaluate(mid, From, 0f, 1f);
+            Assert.That(back, Is.EqualTo(mid));
+
+            // 始点のすぐあとも、始点から大きく離れていない
+            CameraPose next = CameraTransition.Evaluate(mid, From, 0.01f, 1f);
+            Assert.That(Math.Abs(next.Y - mid.Y), Is.LessThan(0.1f));
+            Assert.That(Math.Abs(next.Pitch - mid.Pitch), Is.LessThan(0.5f));
+        }
     }
 }

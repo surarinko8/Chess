@@ -4,7 +4,7 @@ namespace Chess.Presentation.Layout
 {
     /// <summary>
     /// カメラの位置と向き。Unity の型を使わずに補間の計算をテストするための値 (docs/decisions/0010、0014)。
-    /// 向きは X 軸まわりの角度 (Pitch、下向きが正) と Y 軸まわりの角度 (Yaw) で持つ。回転は2つの角度だけなので、補間は角度の線形補間で足りる。
+    /// 向きは X 軸まわりの角度 (Pitch、下向きが正) と Y 軸まわりの角度 (Yaw) で持つ。回転は2つの角度だけなので、補間は角度の線形補間で足りる (Yaw は近いほうの回りを選ぶ)。
     /// </summary>
     public readonly struct CameraPose : IEquatable<CameraPose>
     {
@@ -47,12 +47,15 @@ namespace Chess.Presentation.Layout
         {
             if (t <= 0f) return from;
             if (t >= 1f) return to;
+            // Yaw は 360 度で一周するので、差を -180 から 180 度にして近いほうの回りで補間する
+            float yawDelta = to.Yaw - from.Yaw;
+            yawDelta -= (float)Math.Floor((yawDelta + 180f) / 360f) * 360f;
             return new CameraPose(
                 from.X + (to.X - from.X) * t,
                 from.Y + (to.Y - from.Y) * t,
                 from.Z + (to.Z - from.Z) * t,
                 from.Pitch + (to.Pitch - from.Pitch) * t,
-                from.Yaw + (to.Yaw - from.Yaw) * t);
+                from.Yaw + yawDelta * t);
         }
 
         /// <summary>同じ位置と向きか。</summary>

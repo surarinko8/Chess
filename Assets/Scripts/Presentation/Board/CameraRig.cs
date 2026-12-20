@@ -17,7 +17,7 @@ namespace Chess.Presentation.Board
     [DisallowMultipleComponent]
     public sealed class CameraRig : MonoBehaviour
     {
-        /// <summary>斜め見下ろしのときのカメラの位置。</summary>
+        /// <summary>斜め見下ろしのときのカメラの位置。この既定値はセットアップ (CameraSwitchSetup) が盤の大きさから求めた値で上書きする。</summary>
         [SerializeField]
         private Vector3 obliquePosition = new Vector3(4.375f, 7f, -5.63f);
 
@@ -25,7 +25,7 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private float obliquePitch = CameraViewSet.ObliquePitch;
 
-        /// <summary>真上のときのカメラの位置。</summary>
+        /// <summary>真上のときのカメラの位置。この既定値もセットアップが上書きする。</summary>
         [SerializeField]
         private Vector3 topDownPosition = new Vector3(4.375f, 16f, 4.375f);
 
@@ -40,6 +40,15 @@ namespace Chess.Presentation.Board
 
         /// <summary>今の視点の種類 (切り替えの途中なら、向かっている先)。</summary>
         private CameraViewKind currentView = CameraViewKind.Oblique;
+
+        /// <summary>
+        /// 最後に Transform へ反映した視点。切り替えの始点に使う。
+        /// Transform.eulerAngles から作り直すと、Yaw の 0/360 度の誤差や、真上 (Pitch 90) 付近の表し方の揺れで始点がずれるため。
+        /// </summary>
+        private CameraPose lastPose;
+
+        /// <summary><see cref="lastPose"/> に値が入っているか (まだ一度も反映していなければ false)。</summary>
+        private bool hasLastPose;
 
         /// <summary>動いている切り替えのコルーチン。止まっているときは null。</summary>
         private Coroutine running;
@@ -68,12 +77,16 @@ namespace Chess.Presentation.Board
         /// <param name="view">切り替える先。</param>
         public void SetView(CameraViewKind view)
         {
+            // すでにその視点で静止している (または向かっている) ときは何もしない
+            if (currentView == view && (running != null || hasLastPose)) return;
+
             if (running != null) StopCoroutine(running);
             running = null;
             currentView = view;
 
             CameraPose target = GetPose(view);
-            if (transitionSeconds <= 0f || !isActiveAndEnabled)
+            // 編集中 (Play していない) はコルーチンが進まないので、すぐ切り替える (Editor のプレビュー用)
+            if (transitionSeconds <= 0f || !isActiveAndEnabled || !Application.isPlaying)
             {
                 Apply(target);
                 return;
@@ -107,7 +120,8 @@ namespace Chess.Presentation.Board
             {
                 Apply(CameraTransition.Evaluate(from, to, elapsed, transitionSeconds));
                 yield return null;
-                elapsed += Time.deltaTime;
+                // 時間の進みを止める演出 (ポーズなど、Time.timeScale = 0) でも、視点の切り替えは進めたいので unscaled を使う
+                elapsed += Time.unscaledDeltaTime;
             }
             Apply(to);
             running = null;
@@ -123,13 +137,13 @@ namespace Chess.Presentation.Board
                 : new CameraPose(obliquePosition.x, obliquePosition.y, obliquePosition.z, obliquePitch, 0f);
         }
 
-        /// <summary>カメラの今の位置と向きを視点として取り出す (切り替えの始まりに使う)。</summary>
+        /// <summary>切り替えの始点にする、今の視点を返す。一度も反映していなければ Transform から作る。</summary>
         /// <returns>今の位置と向き。</returns>
         private CameraPose CurrentPose()
         {
+            if (hasLastPose) return lastPose;
             Vector3 position = transform.position;
             Vector3 euler = transform.eulerAngles;
-            // eulerAngles は 0 から 360 度。真上 (Pitch 90) まで使う範囲では、そのまま角度として補間できる
             return new CameraPose(position.x, position.y, position.z, euler.x, euler.y);
         }
 
@@ -137,6 +151,8 @@ namespace Chess.Presentation.Board
         /// <param name="pose">反映する視点。</param>
         private void Apply(CameraPose pose)
         {
+            lastPose = pose;
+            hasLastPose = true;
             transform.SetPositionAndRotation(
                 new Vector3(pose.X, pose.Y, pose.Z),
                 Quaternion.Euler(pose.Pitch, pose.Yaw, 0f));

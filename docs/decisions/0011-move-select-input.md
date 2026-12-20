@@ -2,7 +2,7 @@
 
 - 日付: 2026-12-20
 - Issue: #25
-- 状態: 決定
+- 状態: 決定 (4-A の板の作り方、7-A のメッセージの作り方、編集中のプレビューの仕組みは 0013 で見直した)
 
 ## 問題
 
@@ -53,6 +53,7 @@
 
 - よい点: Play していなくても出せる (撮影で確認できる)。盤は 1 つのモデルなので、マスごとにマテリアルを変える方法より簡単。生成と後片付けは BoardView と同じ約束 (0010) で扱える。
 - 気になる点: 板が増える (移動先は最大 4 枚と選択中の 1 枚)。
+- (0013 で見直し) 板は選ぶたびに作らず、Prefab から盤のマスの数だけ最初に作り、表示・非表示とマテリアルだけ切り替える。
 
 ### 4-B. マテリアルの差し替え / Decal (選ばなかった)
 
@@ -77,7 +78,8 @@
 
 ### 7-A. コスト不足は、Screen Space - Camera の Canvas に TextMeshPro で出す (選択)
 
-- 内容: 駒を選んだときにコストが足りなければ、移動モードに入らず、板も出さず、「コストが不足していて、移動できません」を数秒出す。Canvas と文字は `MessageView` が生成する (シーンには保存しない)。
+- 内容: 駒を選んだときにコストが足りなければ、移動モードに入らず、板も出さず、「コストが不足していて、移動できません」を数秒出す。
+  (0013 で見直し) Canvas と文字はシーンに置き、`MessageView` は文字と表示・非表示だけを切り替える。
 - よい点: docs/architecture.md の UI の方針 (Screen Space - Camera) どおりで、撮影に写る。TextMeshPro は uGUI (com.unity.ugui 2.0.0、既に入っている) に含まれ、パッケージの追加は要らない。
 
 ## フォント
@@ -103,6 +105,5 @@ TextMeshPro の必須リソース (`Assets/TextMesh Pro`) も取り込んだ (Te
 - 新しい入力 (CPU・オンライン・開発用の交互操作) は `ISquareSelectionHandler` を呼ぶ。新しい操作 (#26 のカードの範囲指定) は、`MatchSession` が受け取った選択を、その操作の状態に渡す。
 - `Presentation/Layout` に置いたもの: `BoardLayout.TryGetSquareAt` (逆変換)、`ISquareSelectionHandler`、`MoveController`、`SquareSelectionResult`。置き場所は 0010 の「表示の計算を同じ場所に置く」の範囲とした。
   操作の状態は Unity に依存しないので、同じ asmdef に置いてゲートでテストできる。
-- Play していない状態で確認できるよう、`MatchSession.editorPreview` でプレビューの状態を選べる。`Assets/Scenes/Board.unity` は移動モード中、`Assets/Scenes/Review/BoardInsufficientCost.unity` はコスト不足のメッセージを出す
+- Play していない状態で確認できるよう、Editor 専用のプレビュー (`Assets/Scripts/Editor/Preview/MatchScenePreview.cs`、0013) がシーンのパスで状態を選ぶ。`Assets/Scenes/Board.unity` は移動モード中、`Assets/Scenes/Review/BoardInsufficientCost.unity` はコスト不足のメッセージを出す
   (後者は撮影用に Board.unity を複製したもの。シーンは `Assets/Scripts/Editor/Setup/MoveSelectSetup.cs` で作った。Board.unity を変えたら、このメニューで作り直す)。
-- 生成する板とメッセージの後片付けは、BoardView と同じ約束 (0010) を `GeneratedObjects` にまとめて守る。BoardView は変えていない (整理は別の機会に)。

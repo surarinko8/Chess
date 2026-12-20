@@ -2,7 +2,7 @@
 
 - 日付: 2026-12-20
 - Issue: #24
-- 状態: 決定
+- 状態: 決定 (1-A は 0013 で見直した。ゲームのスクリプトは [ExecuteAlways] にせず、編集中の表示は Editor 専用のプレビューが行う)
 
 ## 問題
 
@@ -14,7 +14,7 @@
 
 ## 選択肢
 
-### 1-A. 表示用スクリプトを [ExecuteAlways] にし、エディタでも Core のサンプル盤面から駒を生成する (選択)
+### 1-A. 表示用スクリプトを [ExecuteAlways] にし、エディタでも Core のサンプル盤面から駒を生成する (選択。0013 で見直した)
 
 - 内容: 表示用スクリプト (BoardView) が、有効になったときに Core の盤の駒を生成する。試合の状態がなければサンプルの盤面を使う。生成物は HideFlags でシーンに保存しない。
 - よい点: Play 中とエディタで同じコードが同じ表示を作るので、見た目が食い違わない。シーンファイルに駒が入らず、差分が小さい。
@@ -61,7 +61,8 @@
 ## 影響
 
 - 表示は `Assets/Scripts/Presentation/Board/BoardView.cs`。Play 中に試合の盤を表示するときは `BoardView.Show(GameBoard)` に渡す。
-- 生成物の後片付けの約束 (BoardView のコメントに理由を書いてある)。
+- (0013 で見直し) 次の後片付けの約束は、BoardView ではなく Editor 専用のプレビュー (`Assets/Scripts/Editor/Preview/MatchScenePreview.cs`) が守る。BoardView は [ExecuteAlways] ではなくなり、駒は差分だけ直す。
+- 生成物の後片付けの約束。
   - OnEnable で作り、OnDisable で消す。消すときは対応表だけでなく、保存しない印 (HideFlags.DontSaveInEditor) が付いた子も消す (複製などで対応表と食い違ったときのため)。
   - OnValidate では生成・削除をせず、エディタの次の更新まで遅らせる。
   - GameObject を非アクティブにしている最中は子を消せないので、消さずに残し、次の OnEnable で消す。

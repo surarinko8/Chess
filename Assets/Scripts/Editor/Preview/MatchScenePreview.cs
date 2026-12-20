@@ -51,7 +51,7 @@ namespace Chess.Editor.Preview
 
         /// <summary>
         /// シーンのパスごとの、見せる状態。ここにないシーンは <see cref="PreviewState.None"/>。
-        /// 撮影用のシーンは Assets/Scripts/Editor/Setup/MoveSelectSetup.cs が Board.unity を複製して作る。複製を足したらここにも足す。
+        /// 撮影用のシーン (Assets/Scenes/Review) は、Board.unity と同じく Prefab を置いたシーン (docs/decisions/0017)。シーンを足したらここにも足す。
         /// </summary>
         private static readonly Dictionary<string, PreviewState> StatesByScene = new Dictionary<string, PreviewState>
         {

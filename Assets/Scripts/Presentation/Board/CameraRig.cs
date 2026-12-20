@@ -17,7 +17,7 @@ namespace Chess.Presentation.Board
     [DisallowMultipleComponent]
     public sealed class CameraRig : MonoBehaviour
     {
-        /// <summary>斜め見下ろしのときのカメラの位置。この既定値はセットアップ (CameraSwitchSetup) が盤の大きさから求めた値で上書きする。</summary>
+        /// <summary>斜め見下ろしのときのカメラの位置。Prefab (Assets/Prefabs/Camera/MainCamera.prefab) には、盤の大きさから求めた値が保存されている。</summary>
         [SerializeField]
         private Vector3 obliquePosition = new Vector3(4.375f, 7f, -5.63f);
 

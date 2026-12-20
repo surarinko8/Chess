@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Config;
 using Chess.Core.Pieces;
@@ -247,7 +248,7 @@ namespace Chess.Core.Tests.Board
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(2, 2));
 
-            var result = board.GetMovablePositions(piece);
+            var result = Movable(board, piece);
 
             Assert.That(result, Is.EqualTo(new[]
             {
@@ -262,7 +263,7 @@ namespace Chess.Core.Tests.Board
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(0, 0));
 
-            Assert.That(board.GetMovablePositions(piece),
+            Assert.That(Movable(board, piece),
                 Is.EqualTo(new[] { new BoardPosition(0, 1), new BoardPosition(1, 0) }));
         }
 
@@ -273,7 +274,7 @@ namespace Chess.Core.Tests.Board
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(4, 2));
 
-            Assert.That(board.GetMovablePositions(piece),
+            Assert.That(Movable(board, piece),
                 Is.EqualTo(new[] { new BoardPosition(4, 3), new BoardPosition(4, 1), new BoardPosition(3, 2) }));
         }
 
@@ -286,20 +287,51 @@ namespace Chess.Core.Tests.Board
             board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(2, 3));
             board.Place(CreatePiece(PlayerSide.Player1), new BoardPosition(1, 2));
 
-            Assert.That(board.GetMovablePositions(piece),
+            Assert.That(Movable(board, piece),
                 Is.EqualTo(new[] { new BoardPosition(2, 1), new BoardPosition(3, 2) }));
+        }
+
+        /// <summary>バッファを新しく作って盤の移動先を取る。</summary>
+        private static List<BoardPosition> Movable(GameBoard board, Piece piece)
+        {
+            var results = new List<BoardPosition>();
+            board.GetMovablePositions(piece, results);
+            return results;
+        }
+
+        [Test]
+        public void GetMovablePositions_バッファの前の中身を消してから書く()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
+            var results = new List<BoardPosition> { new BoardPosition(4, 4), new BoardPosition(3, 3), new BoardPosition(2, 2) };
+
+            board.GetMovablePositions(piece, results);
+
+            Assert.That(results, Is.EqualTo(new[] { new BoardPosition(0, 1), new BoardPosition(1, 0) }));
+        }
+
+        [Test]
+        public void GetMovablePositions_バッファがnullなら例外()
+        {
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(2, 2));
+
+            Assert.Throws<ArgumentNullException>(() => board.GetMovablePositions(piece, null));
         }
 
         [Test]
         public void GetMovablePositions_盤上にない駒は例外()
         {
-            Assert.Throws<ArgumentException>(() => CreateBoard().GetMovablePositions(CreatePiece()));
+            Assert.Throws<ArgumentException>(() => CreateBoard().GetMovablePositions(CreatePiece(), new List<BoardPosition>()));
         }
 
         [Test]
         public void GetMovablePositions_nullなら例外()
         {
-            Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null));
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null, new List<BoardPosition>()));
         }
 
         [Test]

@@ -22,19 +22,17 @@ namespace Chess.Presentation.Layout
         /// </summary>
         private static readonly Direction[] Directions = (Direction[])Enum.GetValues(typeof(Direction));
 
-        /// <summary>
-        /// 移動モードでないときの、空の移動先の一覧。読み取り専用で書き換えられないので、抜けるたびに作らず 1 つだけ持って使い回す (docs/decisions/0013)。
-        /// </summary>
-        private static readonly IReadOnlyList<BoardPosition> NoPositions = Array.AsReadOnly(Array.Empty<BoardPosition>());
-
         /// <summary>動かす盤。</summary>
         private readonly GameBoard board;
 
         /// <summary>コストの残り。</summary>
         private readonly TurnCost cost;
 
-        /// <summary>移動できるマスの一覧。移動モードでないときは空。</summary>
-        private IReadOnlyList<BoardPosition> movablePositions = NoPositions;
+        /// <summary>Core が移動先を書き込むバッファ。クリックのたびに作らず使い回す (docs/decisions/0016)。移動モードでないときは空。</summary>
+        private readonly List<BoardPosition> movablePositions = new List<BoardPosition>();
+
+        /// <summary>バッファの読み取り専用の包み。外へ出す用に 1 つだけ作り、バッファの変更がそのまま見える。</summary>
+        private readonly IReadOnlyList<BoardPosition> movablePositionsView;
 
         /// <summary>操作するプレイヤー。</summary>
         private PlayerSide activePlayer;
@@ -49,7 +47,7 @@ namespace Chess.Presentation.Layout
         public bool IsMoveMode => SelectedPiece != null;
 
         /// <summary>移動できるマスの一覧 (Core の <see cref="TurnActions.GetMovablePositions"/> の結果)。移動モードでなければ空。</summary>
-        public IReadOnlyList<BoardPosition> MovablePositions => movablePositions;
+        public IReadOnlyList<BoardPosition> MovablePositions => movablePositionsView;
 
         /// <summary>
         /// 操作するプレイヤー。自分の駒だけが選べる。
@@ -77,6 +75,7 @@ namespace Chess.Presentation.Layout
             this.board = board ?? throw new ArgumentNullException(nameof(board));
             this.cost = cost ?? throw new ArgumentNullException(nameof(cost));
             this.activePlayer = activePlayer;
+            movablePositionsView = movablePositions.AsReadOnly();
         }
 
         /// <summary>
@@ -123,7 +122,7 @@ namespace Chess.Presentation.Layout
         {
             SelectedPiece = null;
             SelectedPosition = default;
-            movablePositions = NoPositions;
+            movablePositions.Clear();
         }
 
         /// <summary>
@@ -141,8 +140,8 @@ namespace Chess.Presentation.Layout
                 Cancel();
                 return SquareSelectionResult.Cancelled;
             }
-            IReadOnlyList<BoardPosition> positions = TurnActions.GetMovablePositions(board, cost, piece);
-            if (positions.Count == 0)
+            TurnActions.GetMovablePositions(board, cost, piece, movablePositions);
+            if (movablePositions.Count == 0)
             {
                 // 切り替えのときに前の選択を残さない
                 Cancel();
@@ -152,7 +151,6 @@ namespace Chess.Presentation.Layout
             }
             SelectedPiece = piece;
             SelectedPosition = position;
-            movablePositions = positions;
             return SquareSelectionResult.EnteredMoveMode;
         }
 

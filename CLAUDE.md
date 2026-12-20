@@ -72,7 +72,7 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
   - UI はシーンか Prefab に置き、実行時はコードで組み立てない。
   - すぐに直せない軽量化は、Issue に起票して後で直す。
 - `Assets` 配下にファイルやフォルダを追加・移動・削除したら `Tools/ensure-meta.sh` を実行し、`.meta` も一緒にコミットする。
-- `.unity` や `.prefab` などのシーン・アセットは、ユーザーの指示がない限り手で書き換えない。
+- `.unity` や `.prefab` などのシーン・アセットは、ユーザーの指示がない限り手で書き換えない。正は Prefab とシーンで、スクリプトで組み立て直さない。Prefab の作成・修正は、Editor スクリプト (`PrefabUtility`) を Unity の batchmode `-executeMethod` で1回実行して行い、スクリプトは残さない (docs/decisions/0017)。
 - テスト名は日本語で、何を確かめるかがわかるように書く (例: `Step_上下左右に1マス進む`)。
 
 ### コメント

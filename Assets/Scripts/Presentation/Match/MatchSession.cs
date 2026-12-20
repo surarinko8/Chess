@@ -51,6 +51,14 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private MessageView messageView;
 
+        /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
+        [SerializeField]
+        private CameraRig cameraRig;
+
+        /// <summary>移動モードの間、真上の視点にするか (Issue #41、docs/decisions/0014)。既定は有効。</summary>
+        [SerializeField]
+        private bool topDownInMoveMode = true;
+
         /// <summary>
         /// 1ターンのコストの量。仮の値で、仕様では未決定 (Q-03)。決まったら GameConfig か ICostSupply の実装から渡す。
         /// 移動は 1 コストなので、動作確認では 1 以上にする。
@@ -120,6 +128,7 @@ namespace Chess.Presentation.Match
                 highlightView.Hide();
             }
             if (messageView != null) messageView.Hide();
+            if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
@@ -139,6 +148,7 @@ namespace Chess.Presentation.Match
             controller.Cancel();
             if (messageView != null) messageView.Hide();
             RefreshHighlight();
+            RefreshCamera();
         }
 
         /// <summary>操作の結果を表示に反映する。</summary>
@@ -165,6 +175,17 @@ namespace Chess.Presentation.Match
                     break;
             }
             RefreshHighlight();
+            RefreshCamera();
+        }
+
+        /// <summary>
+        /// 移動モードなら真上、そうでなければ斜め見下ろしにする。移動モードの状態から決めるので、
+        /// コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)。
+        /// </summary>
+        private void RefreshCamera()
+        {
+            if (cameraRig == null || !topDownInMoveMode) return;
+            cameraRig.SetView(controller.IsMoveMode ? CameraViewKind.TopDown : CameraViewKind.Oblique);
         }
 
         /// <summary>移動モードなら強調表示を出し、そうでなければ消す。</summary>

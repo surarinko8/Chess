@@ -3,6 +3,7 @@ using Chess.Core.Board;
 using Chess.Core.Config;
 using Chess.Core.Pieces;
 using Chess.Presentation.Board;
+using Chess.Presentation.Layout;
 using Chess.Presentation.Match;
 using Chess.Presentation.Ui;
 using UnityEditor;
@@ -23,7 +24,7 @@ namespace Chess.Editor.Preview
     /// </para>
     /// <para>
     /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す。
-    /// シーンに保存されている部品 (メッセージの Canvas) は、保存の前に保存されている状態 (非表示) に戻し、保存の後に出し直す。
+    /// シーンに保存されている部品 (メッセージの Canvas) は、保存の前に保存されている状態 (非表示。カメラは斜め見下ろし) に戻し、保存の後に出し直す。
     /// </para>
     /// </summary>
     [InitializeOnLoad]
@@ -56,6 +57,7 @@ namespace Chess.Editor.Preview
         {
             { "Assets/Scenes/Board.unity", PreviewState.MoveMode },
             { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
+            { "Assets/Scenes/Review/BoardOblique.unity", PreviewState.None },
         };
 
         /// <summary>
@@ -200,6 +202,12 @@ namespace Chess.Editor.Preview
             foreach (MessageView message in FindInScene<MessageView>(scene))
             {
                 message.Hide();
+            }
+
+            // 移動モードのプレビューで真上に動いたカメラを、保存されている状態 (斜め見下ろし) に戻す
+            foreach (CameraRig rig in FindInScene<CameraRig>(scene))
+            {
+                rig.SnapTo(CameraViewKind.Oblique);
             }
         }
 

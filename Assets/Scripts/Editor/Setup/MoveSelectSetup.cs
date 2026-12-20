@@ -34,7 +34,7 @@ namespace Chess.Editor.Setup
         /// コスト不足の表示を撮影するためのシーン。Board.unity の複製。
         /// 見せる状態 (コスト不足) は、シーンのパスから Editor のプレビュー (Assets/Scripts/Editor/Preview/MatchScenePreview.cs) が決める。
         /// </summary>
-        private const string CostScenePath = "Assets/Scenes/Review/BoardInsufficientCost.unity";
+        internal const string CostScenePath = "Assets/Scenes/Review/BoardInsufficientCost.unity";
 
         /// <summary>日本語の文字を含むフォントの元 (docs/decisions/0011)。</summary>
         private const string FontSourcePath = "Assets/Fonts/NotoSansJP-Regular-Subset.ttf";

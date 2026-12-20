@@ -42,18 +42,22 @@ main_abs="$(canon "$main_wt")"
 [[ "$target" != "$main_abs" ]] || { echo "メインの作業ツリーは対象にできません: $target" >&2; exit 1; }
 
 # ---- 安全確認 (取り出す前。fetch もしない)
+# 登録されている worktree のパスを 1 行ずつ出す。日本語などが引用符と 8 進エスケープにならないよう -z で取る
+list_worktrees() { git -C "$main_wt" worktree list --porcelain -z | tr '\000' '\n' | sed -n 's/^worktree //p'; }
+
 # target が git worktree list に載っているか
 is_listed() {
   local p
   while read -r p; do
     [[ -n "$p" && "$(canon "$p" 2>/dev/null)" == "$target" ]] && return 0
-  done < <(git -C "$main_wt" worktree list --porcelain | sed -n 's/^worktree //p')
+  done < <(list_worktrees)
   return 1
 }
 
 if [[ ! -e "$target" ]]; then
   # 登録だけ残って実体が無い (フォルダを手で消した) ときは、自動では片付けず案内する
-  if git -C "$main_wt" worktree list --porcelain | grep -qiF "worktree $target"; then
+  # 部分一致だと review が review-24 に当たるので、1 行ずつ完全一致で比べる
+  if list_worktrees | grep -qixF -- "$target"; then
     echo "worktree として登録されていますが、フォルダがありません。git worktree prune を実行してからもう一度実行してください: $target" >&2; exit 1
   fi
 else

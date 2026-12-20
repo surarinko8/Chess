@@ -93,3 +93,21 @@ test("登録だけ残ってフォルダが無いと prune を案内して止ま�
   assert.match(r.stderr, /prune/);
   git(mainDir, "worktree", "prune");
 });
+
+test("同じ親に review-24 があり review が未作成なら、prune を案内せず新規作成に進む (日本語パス)", () => {
+  const parent = join(root, "親 フォルダ");
+  mkdirSync(parent);
+  git(mainDir, "worktree", "add", "-q", "--detach", join(parent, "review-24"));
+  const d = join(parent, "review");
+  // fetch できない一時リポジトリなので失敗するが、prune 案内や安全確認の拒否で止まっていないことを確かめる
+  const r = run(["main"], d);
+  assert.doesNotMatch(r.stderr, /prune|登録されていますが|ありません。何も|開いています/);
+  // 新規作成は破壊的でないので、実際に作れることも確かめる (origin を用意して fetch を通す)
+  git(mainDir, "remote", "add", "origin", mainDir);
+  git(mainDir, "fetch", "-q", "origin");
+  const r2 = run(["main"], d);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(existsSync(join(d, "a.txt")), true);
+  git(mainDir, "worktree", "remove", "--force", d);
+  git(mainDir, "worktree", "remove", "--force", join(parent, "review-24"));
+});

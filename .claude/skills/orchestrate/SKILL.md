@@ -28,12 +28,11 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
 - `subagent_type`: `implementer`
 - `model`: サイズに合わせる (S/M: `sonnet`、L: `opus`)
 - `effort`: サイズに合わせる (S: `low`、M: `medium`、L: `high`)
-- `isolation`: `worktree`
-- `prompt`: Issue 番号、ブランチ名 (`<タグ>/<番号>-<内容>`)、判断済みの事項
+- `prompt`: Issue 番号、ブランチ名 (`<タグ>/<番号>-<内容>`)、作業ツリーの絶対パス、判断済みの事項
 
-`isolation: "worktree"` の作成に失敗したときは、`isolation` を付けずに次の手順にする (詳細は `docs/orchestration.md` の「並列実行」)。
+`isolation` は使わない。コミットと push はオーケストレーターが行うので、起動の前に次の手順で作業ツリーとブランチを用意する (詳細は `docs/orchestration.md` の「並列実行」)。
 
-1. `git fetch -q origin` のあと、`git worktree add -b <ブランチ> ../worktrees/<番号>-<内容> origin/main` でプロジェクトの外に作業ツリーを作る。
+1. `git fetch -q origin` のあと、`git worktree add -b <ブランチ> ../worktrees/<番号>-<内容> origin/main` でプロジェクトの外に作業ツリーとブランチを作る。
 2. `prompt` に作業ツリーの絶対パスを加え、「各 Bash コマンドの先頭に `cd "<パス>" &&` を付ける」ことを伝える。
 
 並列に進める Issue は、1つのメッセージで同時に起動する。起動したら各 Issue について次を行う。
@@ -49,7 +48,13 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
   - 会話中なら AskUserQuestion で聞く。不在なら `needs-decision` の Issue を立て、ボードを `Waiting` にする (`/issue-update`)。
   - 決まったら、SendMessage で同じ実装役に決定を伝えて再開させる。
 - **中断**: 理由を Issue にコメントし、ユーザーに伝える。サイズの見直しが必要なら `/issue-estimate`。
-- **完了**: 4 に進む。
+- **完了**: 実装役は変更を `git add` した状態で返す (git commit / push はしない。docs/decisions/0015)。オーケストレーターが次を行ってから、4 に進む。レビューの指摘を直させて「完了」が返ったときも同じ。
+  1. 作業ツリーで `git diff --cached` を読み、受け入れ条件と報告に合う差分か確かめる。`Tools/gate.sh` を実行して通ることも確かめる。合わなければ SendMessage で直させる。
+  2. 報告の「コミットの分け方」に沿って、意図ごとに次を**単独のコマンドで1つずつ**実行する (`&&` や `;` でつながない)。メッセージは CLAUDE.md の「コミット」の形式で、ファイルに書いておく。
+     - `git reset -q` (ほかの組を外す。最初の1回)
+     - `git add <パス...>`
+     - `git commit -F <メッセージのファイル>`
+  3. 残りの組も同じようにコミットし、`git status` で取り残しがないことを確かめてから `git push -u origin HEAD` する。
 
 ## 4. レビュー役を起動する
 
@@ -59,7 +64,7 @@ Issue ごとに、`docs/orchestration.md` の「サイズごとの割り当て�
 
 判定が「修正が必要」なら、`[必須]` の指摘を SendMessage で実装役に渡して直させ、もう一度レビューする。
 
-- 同じサイズの割り当てで2回差し戻されたら、1段上の割り当て (S → M → L) で実装役を起動し直す (ブランチは引き継ぐ)。
+- 同じサイズの割り当てで2回差し戻されたら、1段上の割り当て (S → M → L) で実装役を起動し直す (ブランチと同じ作業ツリーのパスを渡して引き継ぐ)。
 - L で2回差し戻されたら、止めてユーザーに相談する。
 
 `[推奨]` の指摘は、直すかどうかを PR の「補足」に書いて、ユーザーに任せる。
@@ -116,5 +121,5 @@ MERGED の後片付けが終わったら、次を行う。
 
 ## 注意
 
-- 実装役とレビュー役の報告は、そのまま信じず、ゲートの結果やコミットを確認する (`git log origin/<ブランチ>`、CI)。
+- 実装役とレビュー役の報告は、そのまま信じず、差分とゲートの結果を確認する (`git diff --cached`、`Tools/gate.sh`、push 後は `git log origin/<ブランチ>`、CI)。
 - サブエージェントにユーザーの判断を代行させない。判断はすべてあなたがユーザーに聞く。

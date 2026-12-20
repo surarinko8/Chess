@@ -91,19 +91,39 @@ namespace Chess.Presentation.Layout
         /// 駒の正面が向く向き (Y 軸まわりの角度、度。+Z が 0 度)。
         /// 両プレイヤーは向かい合い、前方は相手のいる向き (docs/design/game-design.md の「盤と配置」) なので、
         /// 1P は +Z (0 度)、2P は -Z (180 度) を向く。1P を行 0 の側 (-Z 側) に置き、前方を行が増える向き (+Z) とする前提の、表示の取り決め。
-        /// 同じ取り決めを Core に入れる #39 (PlayerSideExtensions.GetForward: 1P は Direction.Up、2P は Down) のマージ後は、
-        /// 持ち主から直接決めず、GetForward の向きから角度を出す形に合わせる。
+        /// 持ち主から直接決めず、Core の前方 (PlayerSideExtensions.GetForward: 1P は Direction.Up、2P は Down) の向きから
+        /// <see cref="GetYawOf"/> で角度を出すので、前方の取り決めは Core の1か所にある。
         /// </summary>
         /// <param name="owner">駒の持ち主。</param>
         /// <returns>正面が向く角度 (度)。</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="owner"/> が定義されていない値のとき。</exception>
         public static float GetFacingYaw(PlayerSide owner)
         {
-            switch (owner)
+            // GetForward は定義されていない値でも Down を返すので、先に持ち主を検査して例外にする
+            if (owner != PlayerSide.Player1 && owner != PlayerSide.Player2)
             {
-                case PlayerSide.Player1: return 0f;
-                case PlayerSide.Player2: return 180f;
-                default: throw new ArgumentOutOfRangeException(nameof(owner), owner, "定義されていない持ち主。");
+                throw new ArgumentOutOfRangeException(nameof(owner), owner, "定義されていない持ち主。");
+            }
+
+            return GetYawOf(owner.GetForward());
+        }
+
+        /// <summary>
+        /// 盤上の向きを、表示の Y 軸まわりの角度 (度。+Z が 0 度で、上から見て時計回り) にする。
+        /// 盤の行 (Y) が増える向きが +Z、列 (X) が増える向きが +X (docs/decisions/0009)。
+        /// </summary>
+        /// <param name="direction">盤上の向き。</param>
+        /// <returns>角度 (度)。Up は 0、Right は 90、Down は 180、Left は 270。</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="direction"/> が定義されていない値のとき。</exception>
+        public static float GetYawOf(Direction direction)
+        {
+            switch (direction)
+            {
+                case Direction.Up: return 0f;
+                case Direction.Right: return 90f;
+                case Direction.Down: return 180f;
+                case Direction.Left: return 270f;
+                default: throw new ArgumentOutOfRangeException(nameof(direction), direction, "定義されていない向き。");
             }
         }
 

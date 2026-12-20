@@ -62,6 +62,21 @@ namespace Chess.Presentation.Layout.Tests
             Assert.That(BoardLayout.GetFacingYaw(PlayerSide.Player2), Is.EqualTo(180f));
         }
 
+        [TestCase(Direction.Up, 0f)]
+        [TestCase(Direction.Right, 90f)]
+        [TestCase(Direction.Down, 180f)]
+        [TestCase(Direction.Left, 270f)]
+        public void GetYawOf_向きごとの角度(Direction direction, float expected)
+        {
+            Assert.That(BoardLayout.GetYawOf(direction), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void GetYawOf_定義されていない向きなら例外()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => BoardLayout.GetYawOf((Direction)99));
+        }
+
         [Test]
         public void GetPieceModelYaw_正面がマイナスZのモデルを1Pは180度2Pは回さずに置く()
         {

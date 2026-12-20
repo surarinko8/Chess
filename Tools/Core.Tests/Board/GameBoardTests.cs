@@ -301,5 +301,40 @@ namespace Chess.Core.Tests.Board
         {
             Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null));
         }
+
+        [Test]
+        public void Pieces_置いた駒と動かした後の位置を返す()
+        {
+            var board = CreateBoard();
+            var a = CreatePiece();
+            var b = CreatePiece(PlayerSide.Player2);
+            board.Place(a, new BoardPosition(1, 1));
+            board.Place(b, new BoardPosition(3, 2));
+            board.TryMove(a, Direction.Up);
+
+            var pieces = board.Pieces;
+
+            Assert.That(pieces.Count, Is.EqualTo(2));
+            Assert.That(pieces[a], Is.EqualTo(new BoardPosition(1, 2)));
+            Assert.That(pieces[b], Is.EqualTo(new BoardPosition(3, 2)));
+        }
+
+        [Test]
+        public void Pieces_空の盤では空()
+        {
+            Assert.That(CreateBoard().Pieces.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Pieces_同じ一覧が盤の変化に追従し_書き換え用の型へは変換できない()
+        {
+            var board = CreateBoard();
+            var view = board.Pieces;
+            board.Place(CreatePiece(), new BoardPosition(0, 0));
+
+            Assert.That(view.Count, Is.EqualTo(1));
+            Assert.That(board.Pieces, Is.SameAs(view));
+            Assert.That(view is System.Collections.Generic.IDictionary<Piece, BoardPosition>, Is.False);
+        }
     }
 }

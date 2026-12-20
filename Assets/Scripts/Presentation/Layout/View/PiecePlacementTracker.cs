@@ -34,6 +34,16 @@ namespace Chess.Presentation.Layout
         /// </summary>
         private readonly List<Piece> removedBuffer = new List<Piece>();
 
+        /// <summary>盤の駒の一覧を並べ替えるための入れ物。同期のたびに新しく作らないよう使い回す。</summary>
+        private readonly List<KeyValuePair<Piece, BoardPosition>> sortedBuffer = new List<KeyValuePair<Piece, BoardPosition>>();
+
+        /// <summary>行 (Y) の小さい順、同じ行では列 (X) の小さい順に並べる比較。デリゲートを毎回作らないよう 1 つだけ持つ。</summary>
+        private static readonly Comparison<KeyValuePair<Piece, BoardPosition>> CompareByRowThenColumn = (l, r) =>
+        {
+            int byRow = l.Value.Y.CompareTo(r.Value.Y);
+            return byRow != 0 ? byRow : l.Value.X.CompareTo(r.Value.X);
+        };
+
         /// <summary>今の同期の番号。同期のたびに 1 増やし、駒ごとに「どの同期で見つけたか」と比べる。</summary>
         private int syncNumber;
 
@@ -51,29 +61,35 @@ namespace Chess.Presentation.Layout
 
             syncNumber++;
 
-            // GameBoard は駒の一覧を公開していないので、すべてのマスを調べる。
-            // 同期するのは盤が変わったときだけ (毎フレームではない) で、8×8 なら 64 回の辞書の検索で済む
-            for (int y = 0; y < board.Height; y++)
+            // 盤の駒の一覧 (駒の数だけ) を使い、全マスは調べない。
+            // 一覧の順番は決まっていないので、通知の順番 (行の小さい順、同じ行では列の小さい順) を保つために並べ替える。
+            // 並べ替えの費用は駒の数 n に対して O(n log n)。入れ物と比較関数は使い回す。ただし board.Pieces を foreach すると、Dictionary の構造体の列挙子がインターフェース経由で同期のたびに 1 回ボックス化される。
+            // 同期は盤が変わったときだけ (毎フレームではない) なので、この小さな確保は許容する。
+            sortedBuffer.Clear();
+            foreach (KeyValuePair<Piece, BoardPosition> pair in board.Pieces)
             {
-                for (int x = 0; x < board.Width; x++)
-                {
-                    var position = new BoardPosition(x, y);
-                    if (!board.TryGetPieceAt(position, out Piece piece)) continue;
+                sortedBuffer.Add(pair);
+            }
+            sortedBuffer.Sort(CompareByRowThenColumn);
 
-                    if (entries.TryGetValue(piece, out Entry entry))
-                    {
-                        entry.SeenSyncNumber = syncNumber;
-                        if (entry.Position == position) continue;
-                        entry.Position = position;
-                        listener.OnPieceMoved(piece, position);
-                    }
-                    else
-                    {
-                        entries.Add(piece, new Entry { Position = position, SeenSyncNumber = syncNumber });
-                        listener.OnPieceAppeared(piece, position);
-                    }
+            foreach (KeyValuePair<Piece, BoardPosition> pair in sortedBuffer)
+            {
+                Piece piece = pair.Key;
+                BoardPosition position = pair.Value;
+                if (entries.TryGetValue(piece, out Entry entry))
+                {
+                    entry.SeenSyncNumber = syncNumber;
+                    if (entry.Position == position) continue;
+                    entry.Position = position;
+                    listener.OnPieceMoved(piece, position);
+                }
+                else
+                {
+                    entries.Add(piece, new Entry { Position = position, SeenSyncNumber = syncNumber });
+                    listener.OnPieceAppeared(piece, position);
                 }
             }
+            sortedBuffer.Clear();
 
             removedBuffer.Clear();
             foreach (KeyValuePair<Piece, Entry> pair in entries)

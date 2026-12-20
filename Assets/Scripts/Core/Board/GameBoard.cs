@@ -22,6 +22,13 @@ namespace Chess.Core.Board
         /// </summary>
         private readonly Dictionary<BoardPosition, Piece> _occupants = new Dictionary<BoardPosition, Piece>();
 
+        /// <summary>
+        /// 盤上の駒と位置の読み取り専用の一覧 (#57)。_positions を読み取り専用の包みで包んだもので、コンストラクターで 1 回だけ作る。
+        /// 呼ぶたびにコピーや包みを作らないので、表示の差分更新 (docs/decisions/0013) が盤の変化のたびに呼んでも重くならない。
+        /// 包んだ元は盤の変化にそのまま追従する。
+        /// </summary>
+        public IReadOnlyDictionary<Piece, BoardPosition> Pieces { get; }
+
         /// <summary>盤の幅 (マス数)。</summary>
         public int Width { get; }
 
@@ -39,6 +46,52 @@ namespace Chess.Core.Board
             }
             Width = config.BoardWidth;
             Height = config.BoardHeight;
+            // Dictionary は IReadOnlyDictionary を実装するが、そのまま返すと呼び出し側が Dictionary へキャストして書き換えられるため包む。
+            Pieces = new ReadOnlyPieceView(_positions);
+        }
+
+        /// <summary>
+        /// 駒→位置の辞書を、読み取りだけの形で見せる包み。値のコピーは持たず、読み取りは元の辞書へ素通しする。
+        /// </summary>
+        private sealed class ReadOnlyPieceView : IReadOnlyDictionary<Piece, BoardPosition>
+        {
+            /// <summary>包んでいる元の辞書。</summary>
+            private readonly Dictionary<Piece, BoardPosition> source;
+
+            /// <summary>元の辞書を包む。</summary>
+            /// <param name="source">包む辞書。</param>
+            public ReadOnlyPieceView(Dictionary<Piece, BoardPosition> source)
+            {
+                this.source = source;
+            }
+
+            /// <summary>駒の数。</summary>
+            public int Count => source.Count;
+
+            /// <summary>盤上の駒の並び。</summary>
+            public IEnumerable<Piece> Keys => source.Keys;
+
+            /// <summary>駒の位置の並び。</summary>
+            public IEnumerable<BoardPosition> Values => source.Values;
+
+            /// <summary>駒から位置を引く。盤上にない駒は KeyNotFoundException。</summary>
+            /// <param name="key">駒。</param>
+            public BoardPosition this[Piece key] => source[key];
+
+            /// <summary>駒が盤上にあるか。</summary>
+            /// <param name="key">駒。</param>
+            public bool ContainsKey(Piece key) => source.ContainsKey(key);
+
+            /// <summary>駒の位置を取得する。</summary>
+            /// <param name="key">駒。</param>
+            /// <param name="value">見つかった位置。</param>
+            public bool TryGetValue(Piece key, out BoardPosition value) => source.TryGetValue(key, out value);
+
+            /// <summary>駒と位置の組を列挙する。Dictionary の構造体の列挙子を、型を変えずにそのまま返す (箱詰めはインターフェース経由で列挙したときだけ)。</summary>
+            public IEnumerator<KeyValuePair<Piece, BoardPosition>> GetEnumerator() => source.GetEnumerator();
+
+            /// <summary>非ジェネリックの列挙子。</summary>
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => source.GetEnumerator();
         }
 
         /// <summary>座標が盤の範囲内か。左下 (0, 0) から (Width-1, Height-1) まで。</summary>

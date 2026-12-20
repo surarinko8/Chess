@@ -14,10 +14,10 @@ Assets/Scripts/
 │   ├── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
 │   └── Setup/       シーン・マテリアル・Prefab・フォントを作るスクリプト (シーンは手で書き換えない)
 └── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
-    ├── Board/       盤と駒の表示 (BoardView。差分だけ直す, docs/decisions/0013)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView。板を使い回す)
+    ├── Board/       盤と駒の表示 (BoardView。差分だけ直す, docs/decisions/0013)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView。板を使い回す)、視点の切り替え (CameraRig。切り替え中だけコルーチン, docs/decisions/0014)
     ├── Match/       試合の状態の仮の持ち主と、選ばれたマスの受け渡し (MatchSession, docs/decisions/0011)
     ├── Ui/          画面のメッセージ (MessageView。シーンに置いた Screen Space - Camera の Canvas と TextMeshPro の表示を切り替える)
-    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker) と、マス選択の操作の状態 (MoveController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
+    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker、視点の補間 CameraTransition) と、マス選択の操作の状態 (MoveController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 
 Tools/
 ├── Chess.Tools.slnx

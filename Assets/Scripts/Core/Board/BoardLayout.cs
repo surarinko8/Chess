@@ -1,0 +1,68 @@
+using System;
+using Chess.Core.Pieces;
+
+namespace Chess.Core.Board
+{
+    /// <summary>
+    /// 盤のマス (<see cref="BoardPosition"/>) と、表示 (Unity) の空間での位置・向きの対応。
+    /// ゲームのルールではなく、盤のモデル (Assets/Models/Board.fbx) の座標の取り決め (docs/decisions/0009) を表す。
+    /// Unity の型を使わずに数値だけで計算し、Unity を起動せずにテストできるようにするため Core に置く。
+    /// <para>
+    /// 0009 の取り決め: マス (列, 行) の中心は (列 × 1マスの大きさ, 0, 行 × 1マスの大きさ)。
+    /// 列 (<see cref="BoardPosition.X"/>) が +X、行 (<see cref="BoardPosition.Y"/>) が +Z、マスの上面が Y=0。
+    /// </para>
+    /// </summary>
+    public sealed class BoardLayout
+    {
+        /// <summary>
+        /// 書き出した盤のモデルに合わせた配置。1マスの大きさは 1.25 (docs/decisions/0009)。
+        /// Tools/blender/export_chess_models.py の SQUARE_SIZE を変えて書き出し直したら、ここも合わせる。
+        /// </summary>
+        public static BoardLayout Standard { get; } = new BoardLayout(1.25f);
+
+        /// <summary>1マスの一辺の長さ (Unity の単位、1 = 1 m)。隣のマスの中心どうしの距離でもある。</summary>
+        public float SquareSize { get; }
+
+        /// <summary>1マスの大きさを指定して配置を作る。</summary>
+        /// <param name="squareSize">1マスの一辺の長さ。正の有限値。</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="squareSize"/> が 0 以下、NaN、無限大のとき。</exception>
+        public BoardLayout(float squareSize)
+        {
+            // NaN は比較がすべて false になるので、「0 より大きい」を満たさないことで弾く
+            if (!(squareSize > 0f) || float.IsInfinity(squareSize))
+            {
+                throw new ArgumentOutOfRangeException(nameof(squareSize), squareSize, "1マスの大きさは正の有限値でなければならない。");
+            }
+            SquareSize = squareSize;
+        }
+
+        /// <summary>
+        /// マスの中心の位置を返す。高さ (Y) はマスの上面で、常に 0。
+        /// 盤の範囲の判定はしない (範囲は GameBoard が持つ)。
+        /// </summary>
+        /// <param name="position">マスの座標。</param>
+        /// <returns>中心の X (列の向き) と Z (行の向き)。</returns>
+        public (float X, float Z) GetSquareCenter(BoardPosition position)
+        {
+            return (position.X * SquareSize, position.Y * SquareSize);
+        }
+
+        /// <summary>
+        /// 駒を置くときの Y 軸まわりの回転 (度)。駒のモデルは回さなければ +Z (行が増える向き) を向く。
+        /// 両プレイヤーは向かい合う (docs/design/game-design.md の「盤と配置」) ので、1P は 0 度、2P は 180 度にする。
+        /// 1P を行 0 の側 (-Z 側) に置く前提の、表示の取り決め。
+        /// </summary>
+        /// <param name="owner">駒の持ち主。</param>
+        /// <returns>Y 軸まわりの回転 (度)。</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="owner"/> が定義されていない値のとき。</exception>
+        public static float GetFacingYaw(PlayerSide owner)
+        {
+            switch (owner)
+            {
+                case PlayerSide.Player1: return 0f;
+                case PlayerSide.Player2: return 180f;
+                default: throw new ArgumentOutOfRangeException(nameof(owner), owner, "定義されていない持ち主。");
+            }
+        }
+    }
+}

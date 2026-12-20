@@ -16,6 +16,13 @@ Closes #
 
 <!-- Unity の見た目が変わるときだけ。Tools/capture.sh で撮り、Tools/publish-shots.sh の出力を貼る。なければ節ごと消す -->
 
+## 構造とフロー (UML)
+
+<!-- コードの構造が変わるならクラス図、処理の流れが変わるならシーケンス図か状態遷移図。変わらなければ「なし」。
+     Mermaid のブロックを書き、Tools/render-diagrams.sh で画像にして Tools/publish-shots.sh で上げ、「画像を開く」リンクを付ける (スマホアプリでは Mermaid が表示されないことがあるため) -->
+
+- なし
+
 ## 追加パッケージ
 
 <!-- この変更で使ったライブラリ・パッケージ (Unity パッケージ、NuGet、GitHub Actions のアクションなど)。

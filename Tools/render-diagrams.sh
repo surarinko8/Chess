@@ -39,10 +39,15 @@ const blocks = input.endsWith(".mmd")
   ? [text]
   : [...text.matchAll(/^```mermaid[ \t]*\n([\s\S]*?)^```/gm)].map(m => m[1]);
 if (blocks.length === 0) { console.error("Mermaid の図が見つかりません: " + input); process.exit(3); }
+const used = new Map();
 blocks.forEach((b, i) => {
   const m = b.match(/^%%\s*name:\s*(.+)$/m);
   // ファイル名に使えない文字は _ にする
-  const name = (m ? m[1].trim() : base + "-" + (i + 1)).replace(/[\/:*?"<>|]/g, "_");
+  let name = (m ? m[1].trim() : base + "-" + (i + 1)).replace(/[\/:*?"<>|]/g, "_");
+  // 同じ名前の図が複数あると後の図が前の図を上書きするので、2つ目からは連番を付ける
+  const n = (used.get(name) || 0) + 1;
+  used.set(name, n);
+  if (n > 1) name = name + "-" + n;
   fs.writeFileSync(require("path").join(work, name + ".mmd"), b);
 });
 ' "$input" "$work"

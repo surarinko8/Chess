@@ -3,7 +3,9 @@
     "rootNamespace": "Chess.Presentation",
     "references": [
         "Chess.Core",
-        "Chess.Presentation.Layout"
+        "Chess.Presentation.Layout",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

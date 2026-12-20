@@ -173,11 +173,12 @@ namespace Chess.Presentation.Match
             Apply(controller.SelectSquare(position));
         }
 
-        /// <summary>盤の外が選ばれたとき。移動モードを抜ける。</summary>
+        /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
         public void OnSelectionCleared()
         {
             if (controller == null) return;
             controller.Cancel();
+            messageView?.Hide();
             RefreshHighlight();
         }
 

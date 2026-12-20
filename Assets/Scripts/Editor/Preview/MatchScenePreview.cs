@@ -1,0 +1,292 @@
+using System.Collections.Generic;
+using Chess.Core.Board;
+using Chess.Core.Config;
+using Chess.Core.Pieces;
+using Chess.Presentation.Board;
+using Chess.Presentation.Match;
+using Chess.Presentation.Ui;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Chess.Editor.Preview
+{
+    /// <summary>
+    /// Play していないとき (シーンを開いただけのとき) に、盤のシーンへサンプルの試合の表示を出す。
+    /// レビューのスクリーンショット (Tools/capture.sh) はシーンを開いた状態で撮るため、その見た目を作る (docs/architecture.md の「Unity 側のルール」)。
+    /// <para>
+    /// docs/decisions/0013 により、ゲームのスクリプト (BoardView、SquareHighlightView、MessageView、MatchSession) は [ExecuteAlways] にせず、
+    /// 編集中の表示はこの Editor 専用のクラスだけが行う (Editor の asmdef にあるので、ビルドには入らない)。
+    /// 表示は、ゲームのスクリプトの公開の操作 (<see cref="MatchSession.StartSession(int)"/>、<see cref="MatchSession.OnSquareSelected"/>) を
+    /// 呼んで作るので、Play 中の実際の操作と同じ見た目になる。
+    /// </para>
+    /// <para>
+    /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す。
+    /// シーンに保存されている部品 (メッセージの Canvas) は、保存の前に保存されている状態 (非表示) に戻し、保存の後に出し直す。
+    /// </para>
+    /// </summary>
+    [InitializeOnLoad]
+    internal static class MatchScenePreview
+    {
+        /// <summary>シーンごとに見せる状態。</summary>
+        private enum PreviewState
+        {
+            /// <summary>何も選んでいない普通の状態 (駒だけ)。</summary>
+            None,
+
+            /// <summary>操作するプレイヤーの駒を選んだ移動モード (移動先の板が出る)。</summary>
+            MoveMode,
+
+            /// <summary>コストが 0 のときに駒を選んだ状態 (コスト不足のメッセージが出る)。</summary>
+            InsufficientCost
+        }
+
+        /// <summary>
+        /// プレビューで生成したオブジェクトに付ける HideFlags。シーンにもビルドにも保存せず、インスペクターでも編集させない。
+        /// HideFlags.DontSave は使わない。DontUnloadUnusedAsset が含まれ、シーンを閉じても残る (取り残される) ため (docs/decisions/0010)。
+        /// </summary>
+        private const HideFlags PreviewFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild | HideFlags.NotEditable;
+
+        /// <summary>
+        /// シーンのパスごとの、見せる状態。ここにないシーンは <see cref="PreviewState.None"/>。
+        /// 撮影用のシーンは Assets/Scripts/Editor/Setup/MoveSelectSetup.cs が Board.unity を複製して作る。複製を足したらここにも足す。
+        /// </summary>
+        private static readonly Dictionary<string, PreviewState> StatesByScene = new Dictionary<string, PreviewState>
+        {
+            { "Assets/Scenes/Board.unity", PreviewState.MoveMode },
+            { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
+        };
+
+        /// <summary>
+        /// プレビューで生成したオブジェクト。片付けのときにこれを消す。
+        /// スクリプトの再読み込みで空に戻るが、その前に <see cref="ClearAll"/> で消している。
+        /// </summary>
+        private static readonly List<GameObject> generated = new List<GameObject>();
+
+        /// <summary>
+        /// エディタの起動時とスクリプトの再読み込みの後に呼ばれ、シーンの開閉・保存・Play の切り替えを見張り始める。
+        /// </summary>
+        static MatchScenePreview()
+        {
+            EditorSceneManager.sceneOpened += (scene, _) => Apply(scene);
+            EditorSceneManager.sceneSaving += (scene, _) => Clear(scene);
+            EditorSceneManager.sceneSaved += Apply;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            AssemblyReloadEvents.beforeAssemblyReload += ClearAll;
+
+            // スクリプトの再読み込みの後は、開いているシーンにプレビューがない (再読み込みの前に消した) ので出し直す。
+            // 起動の直後はシーンの読み込みが終わっていないことがあるので、エディタの次の更新まで遅らせる
+            EditorApplication.delayCall += ApplyAll;
+        }
+
+        /// <summary>Play を始める前にプレビューを消し、Play を終えて編集に戻ったら出し直す。</summary>
+        /// <param name="change">Play の状態の変化。</param>
+        private static void OnPlayModeStateChanged(PlayModeStateChange change)
+        {
+            // Play 中にプレビューが残ると、試合の表示と重なる。Play に入る前 (シーンが Play 用に複製される前) に消す
+            if (change == PlayModeStateChange.ExitingEditMode) ClearAll();
+            else if (change == PlayModeStateChange.EnteredEditMode) ApplyAll();
+        }
+
+        /// <summary>開いているすべてのシーンにプレビューを出す。</summary>
+        private static void ApplyAll()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Apply(SceneManager.GetSceneAt(i));
+            }
+        }
+
+        /// <summary>開いているすべてのシーンのプレビューを消す。</summary>
+        private static void ClearAll()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Clear(SceneManager.GetSceneAt(i));
+            }
+            generated.Clear();
+        }
+
+        /// <summary>
+        /// シーンにプレビューを出す。前のプレビューは消してから作るので、何度呼んでも重ならない。
+        /// 試合の持ち主 (<see cref="MatchSession"/>) があればサンプルの試合を始めてシーンごとの状態にし、
+        /// なければ駒の表示 (<see cref="BoardView"/>) にサンプルの盤面だけを出す。
+        /// </summary>
+        /// <param name="scene">出すシーン。</param>
+        private static void Apply(Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+
+            Clear(scene);
+
+            // 生成したものを見分けるため、作る前にシーンにあったオブジェクトを覚えておく
+            HashSet<GameObject> before = CollectObjects(scene);
+
+            List<MatchSession> sessions = FindInScene<MatchSession>(scene);
+            if (sessions.Count > 0)
+            {
+                PreviewState state = StatesByScene.TryGetValue(scene.path, out PreviewState found) ? found : PreviewState.None;
+                foreach (MatchSession session in sessions)
+                {
+                    if (!session.enabled || !session.gameObject.activeInHierarchy) continue;
+                    ApplyState(session, state);
+                }
+            }
+            else
+            {
+                foreach (BoardView view in FindInScene<BoardView>(scene))
+                {
+                    if (!view.enabled || !view.gameObject.activeInHierarchy) continue;
+                    view.Show(SampleBoard.Create(GameConfig.Standard));
+                }
+            }
+
+            MarkGenerated(scene, before);
+        }
+
+        /// <summary>
+        /// サンプルの試合を始め、見せる状態にする。実際の操作 (駒のマスを選ぶ) と同じ経路を通す。
+        /// </summary>
+        /// <param name="session">試合の持ち主。</param>
+        /// <param name="state">見せる状態。</param>
+        private static void ApplyState(MatchSession session, PreviewState state)
+        {
+            // コスト不足は、コストが 0 のターンで駒を選んで作る
+            if (state == PreviewState.InsufficientCost) session.StartSession(0);
+            else session.StartSession();
+
+            if (state == PreviewState.None) return;
+            if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
+            {
+                session.OnSquareSelected(position);
+            }
+        }
+
+        /// <summary>
+        /// シーンのプレビューを消し、保存されている状態に戻す。生成したオブジェクトを消し、メッセージを非表示にする。
+        /// </summary>
+        /// <param name="scene">消すシーン。</param>
+        private static void Clear(Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return;
+
+            for (int i = generated.Count - 1; i >= 0; i--)
+            {
+                GameObject obj = generated[i];
+                // 親と一緒に既に消えたもの (Unity の null) は外すだけ
+                if (obj == null)
+                {
+                    generated.RemoveAt(i);
+                    continue;
+                }
+                if (obj.scene != scene) continue;
+                Object.DestroyImmediate(obj);
+                generated.RemoveAt(i);
+            }
+
+            // 一覧が失われた (Unity の異常終了などで再読み込みの前の片付けが動かなかった) ときのため、
+            // 生成先の表示の子に、保存しない印が付いたものが残っていれば消す
+            DestroyMarkedChildren(FindInScene<BoardView>(scene));
+            DestroyMarkedChildren(FindInScene<SquareHighlightView>(scene));
+
+            foreach (MessageView message in FindInScene<MessageView>(scene))
+            {
+                message.Hide();
+            }
+        }
+
+        /// <summary>
+        /// プレビューの前になかったオブジェクトに、保存しない印を付け、片付けの一覧に入れる。
+        /// 子だけがシーンに保存されて取り残されないよう、生成したものの子すべてに付ける。
+        /// </summary>
+        /// <param name="scene">調べるシーン。</param>
+        /// <param name="before">プレビューの前にあったオブジェクト。</param>
+        private static void MarkGenerated(Scene scene, HashSet<GameObject> before)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    GameObject obj = t.gameObject;
+                    if (before.Contains(obj)) continue;
+                    obj.hideFlags |= PreviewFlags;
+                    // 一覧には生成したものの一番上だけを入れる (親を消せば子も消える)
+                    if (t.parent == null || before.Contains(t.parent.gameObject)) generated.Add(obj);
+                }
+            }
+        }
+
+        /// <summary>表示の子のうち、保存しない印が付いたものを消す。</summary>
+        /// <typeparam name="T">表示の型。</typeparam>
+        /// <param name="views">表示。</param>
+        private static void DestroyMarkedChildren<T>(List<T> views) where T : Component
+        {
+            foreach (T view in views)
+            {
+                Transform parent = view.transform;
+                // 消すと子の並びが詰まるので、後ろから調べる
+                for (int i = parent.childCount - 1; i >= 0; i--)
+                {
+                    GameObject child = parent.GetChild(i).gameObject;
+                    if ((child.hideFlags & HideFlags.DontSaveInEditor) != 0) Object.DestroyImmediate(child);
+                }
+            }
+        }
+
+        /// <summary>シーンにあるすべてのオブジェクト (非アクティブも含む) を集める。</summary>
+        /// <param name="scene">調べるシーン。</param>
+        /// <returns>オブジェクトの集合。</returns>
+        private static HashSet<GameObject> CollectObjects(Scene scene)
+        {
+            var result = new HashSet<GameObject>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    result.Add(t.gameObject);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>シーンにあるコンポーネントを集める (非アクティブのものも含む)。複数のシーンを開いているときに、別のシーンのものを含めない。</summary>
+        /// <typeparam name="T">コンポーネントの型。</typeparam>
+        /// <param name="scene">調べるシーン。</param>
+        /// <returns>見つかったコンポーネント。</returns>
+        private static List<T> FindInScene<T>(Scene scene) where T : Component
+        {
+            var result = new List<T>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                result.AddRange(root.GetComponentsInChildren<T>(true));
+            }
+            return result;
+        }
+
+        /// <summary>盤から、指定のプレイヤーの駒を1つ探す (行の小さい順、同じ行では列の小さい順で最初のもの)。</summary>
+        /// <param name="board">盤。null なら見つからない。</param>
+        /// <param name="owner">プレイヤー。</param>
+        /// <param name="position">見つかった駒のマス。</param>
+        /// <returns>見つかったら true。</returns>
+        private static bool TryFindPieceOf(GameBoard board, PlayerSide owner, out BoardPosition position)
+        {
+            position = default;
+            if (board == null) return false;
+            for (int y = 0; y < board.Height; y++)
+            {
+                for (int x = 0; x < board.Width; x++)
+                {
+                    var candidate = new BoardPosition(x, y);
+                    if (board.TryGetPieceAt(candidate, out Piece piece) && piece.Owner == owner)
+                    {
+                        position = candidate;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+}

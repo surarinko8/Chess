@@ -12,7 +12,7 @@ namespace Chess.Presentation.Match
     /// <summary>
     /// 試合の状態 (盤とコスト) の仮の持ち主で、選ばれたマスを移動モード (<see cref="MoveController"/>) に渡し、結果を表示に反映する (Issue #25)。
     /// <para>
-    /// 仮のもの: ターンの進行・先攻後攻・初期配置・コストの量は未実装または未決定 (#23、#39、Q-03) のため、
+    /// 仮のもの: ターンの進行・先攻後攻・初期配置・コストの量は未実装または未決定 (#23、Q-03) のため、
     /// ここでサンプルの盤面 (<see cref="SampleBoard"/>) と固定のコストで始める。#23 でターン進行ができたら、
     /// 試合の状態はそちらが持ち、このクラスは表示と操作の橋渡しだけにする (docs/decisions/0011)。
     /// </para>
@@ -20,26 +20,15 @@ namespace Chess.Presentation.Match
     /// 入力の方法は知らない。<see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
     /// CPU・オンライン・開発用の交互操作も同じ流れに乗せられる。
     /// </para>
+    /// <para>
+    /// Play していないときのサンプルの表示 (撮影用) は、Editor 専用のプレビュー (Assets/Scripts/Editor/Preview) が
+    /// <see cref="StartSession(int)"/> と <see cref="OnSquareSelected"/> を呼んで、実際の操作と同じ経路で作る (docs/decisions/0013)。
+    /// このクラスは編集中には動かない ([ExecuteAlways] にしない)。
+    /// </para>
     /// </summary>
-    [ExecuteAlways]
     [DisallowMultipleComponent]
     public sealed class MatchSession : MonoBehaviour, ISquareSelectionHandler
     {
-        /// <summary>
-        /// Play していないとき (スクリーンショット用) に見せる状態。Play 中は無視して、実際の操作で表示する。
-        /// </summary>
-        public enum PreviewState
-        {
-            /// <summary>何も選んでいない普通の状態。</summary>
-            None,
-
-            /// <summary>操作するプレイヤーの駒を選んだ移動モード (移動先の板が出る)。</summary>
-            MoveMode,
-
-            /// <summary>コストが 0 のときに駒を選んだ状態 (コスト不足のメッセージが出る)。</summary>
-            InsufficientCost
-        }
-
         /// <summary>コスト不足のときに出すメッセージ (Issue #25 でユーザーが指定した文言)。</summary>
         private const string InsufficientCostMessage = "コストが不足していて、移動できません";
 
@@ -75,26 +64,28 @@ namespace Chess.Presentation.Match
         [Min(0.5f)]
         private float messageSeconds = 3f;
 
-        /// <summary>Play していないときに見せる状態。スクリーンショットで確認するためのもの。</summary>
-        [SerializeField]
-        private PreviewState editorPreview;
-
-        /// <summary>今の盤。</summary>
+        /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
         private GameBoard board;
 
-        /// <summary>移動モードの状態。</summary>
+        /// <summary>移動モードの状態。<see cref="StartSession()"/> の前は null。</summary>
         private MoveController controller;
 
-#if UNITY_EDITOR
-        /// <summary>OnValidate からの作り直しを予約済みか (BoardView と同じ。続けて値が変わっても何度も予約しないため)。</summary>
-        [System.NonSerialized]
-        private bool restartScheduled;
-#endif
+        /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
+        public GameBoard Board => board;
 
-        /// <summary>有効になったときに、サンプルの盤面で試合の状態を作り直す。</summary>
-        private void OnEnable()
+        /// <summary>操作するプレイヤー。<see cref="StartSession()"/> の前は 1P。</summary>
+        public PlayerSide ActivePlayer => controller != null ? controller.ActivePlayer : PlayerSide.Player1;
+
+        /// <summary>Play の開始時に、インスペクターのコストで試合を始める。</summary>
+        private void Start()
         {
             StartSession();
+        }
+
+        /// <summary>有効に戻ったときに、入力の届け先を戻す (最初の有効化では Start の前なので、まだ試合がなく何もしない)。</summary>
+        private void OnEnable()
+        {
+            if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
         /// <summary>無効になったときに、入力の届け先を外す (無効な状態の操作を受けないため)。</summary>
@@ -103,66 +94,34 @@ namespace Chess.Presentation.Match
             if (boardInput != null) boardInput.Configure(null, 0, 0);
         }
 
-#if UNITY_EDITOR
-        /// <summary>インスペクターで値を変えたときに作り直す。OnValidate の中では生成・削除ができないので、エディタの次の更新まで遅らせる。</summary>
-        private void OnValidate()
+        /// <summary>インスペクターで設定した 1 ターンのコストで、試合を始める。</summary>
+        public void StartSession()
         {
-            if (restartScheduled) return;
-            restartScheduled = true;
-            UnityEditor.EditorApplication.delayCall += RestartAfterValidate;
+            StartSession(costPerTurn);
         }
-
-        /// <summary>OnValidate で予約した作り直しを行う。予約の間に自分が消えたり無効になったりしていないか確かめる。</summary>
-        private void RestartAfterValidate()
-        {
-            restartScheduled = false;
-            if (this == null || !isActiveAndEnabled) return;
-            StartSession();
-        }
-#endif
 
         /// <summary>
-        /// サンプルの盤面とコストで試合の状態を作り、表示と入力に渡す。
-        /// 編集中は、<see cref="editorPreview"/> の状態も作る。
+        /// サンプルの盤面と、指定のコストで試合の状態を作り、表示と入力に渡す。
+        /// 表示の部品 (駒、強調表示の板) はここで1回だけ作り、以降の操作では作らない (docs/decisions/0013)。
         /// </summary>
-        private void StartSession()
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        public void StartSession(int costForTurn)
         {
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config);
-            var cost = new TurnCost(new FixedCostSupply(costPerTurn));
+            var cost = new TurnCost(new FixedCostSupply(costForTurn));
             cost.StartTurn(1);
             controller = new MoveController(board, cost, PlayerSide.Player1);
 
-            if (highlightView != null) highlightView.Hide();
+            if (highlightView != null)
+            {
+                highlightView.Build(board.Width, board.Height);
+                highlightView.Hide();
+            }
             if (messageView != null) messageView.Hide();
             if (boardView != null) boardView.Show(board);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
-
-            if (!Application.isPlaying) ApplyPreview(cost);
-        }
-
-        /// <summary>
-        /// 編集中に見せる状態を作る。実際の操作 (駒のマスを選ぶ) と同じ経路を通すので、見た目が実際の操作の結果と食い違わない。
-        /// </summary>
-        /// <param name="cost">コストの残り。コスト不足の状態を作るときに使い切る。</param>
-        private void ApplyPreview(TurnCost cost)
-        {
-            if (editorPreview == PreviewState.None) return;
-            if (editorPreview == PreviewState.InsufficientCost) cost.TryPay(cost.Remaining);
-
-            // 操作するプレイヤーの駒を1つ探して、そのマスを選ぶ
-            for (int y = 0; y < board.Height; y++)
-            {
-                for (int x = 0; x < board.Width; x++)
-                {
-                    var position = new BoardPosition(x, y);
-                    if (board.TryGetPieceAt(position, out Piece piece) && piece.Owner == controller.ActivePlayer)
-                    {
-                        OnSquareSelected(position);
-                        return;
-                    }
-                }
-            }
         }
 
         /// <summary>マスが選ばれたとき。移動モードの遷移を Core の判定で行い、結果を表示に反映する。</summary>
@@ -178,7 +137,7 @@ namespace Chess.Presentation.Match
         {
             if (controller == null) return;
             controller.Cancel();
-            messageView?.Hide();
+            if (messageView != null) messageView.Hide();
             RefreshHighlight();
         }
 
@@ -189,20 +148,20 @@ namespace Chess.Presentation.Match
             switch (result)
             {
                 case SquareSelectionResult.Moved:
-                    // 駒の位置が変わったので、駒の表示を作り直す
+                    // 駒の位置が変わったので、駒の表示を直す (動いた駒の位置だけが変わる)
                     if (boardView != null) boardView.Show(board);
-                    messageView?.Hide();
+                    if (messageView != null) messageView.Hide();
                     break;
                 case SquareSelectionResult.InsufficientCost:
                     // 移動モードに入らず、板も出さずに、理由を出す
-                    messageView?.Show(InsufficientCostMessage, messageSeconds);
+                    if (messageView != null) messageView.Show(InsufficientCostMessage, messageSeconds);
                     break;
                 case SquareSelectionResult.NoDestination:
-                    messageView?.Show(NoDestinationMessage, messageSeconds);
+                    if (messageView != null) messageView.Show(NoDestinationMessage, messageSeconds);
                     break;
                 case SquareSelectionResult.EnteredMoveMode:
                 case SquareSelectionResult.Cancelled:
-                    messageView?.Hide();
+                    if (messageView != null) messageView.Hide();
                     break;
             }
             RefreshHighlight();

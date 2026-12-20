@@ -5,6 +5,7 @@
         "Chess.Core",
         "Chess.Presentation.Layout",
         "Chess.Presentation",
+        "UnityEngine.UI",
         "Unity.TextMeshPro",
         "Unity.InputSystem",
         "Unity.RenderPipelines.HighDefinition.Runtime",

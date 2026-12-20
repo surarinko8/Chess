@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
 
 namespace Chess.Editor.Setup
 {
@@ -29,7 +30,10 @@ namespace Chess.Editor.Setup
         /// <summary>盤のシーン。</summary>
         private const string BoardScenePath = "Assets/Scenes/Board.unity";
 
-        /// <summary>コスト不足の表示を撮影するためのシーン。Board.unity の複製で、プレビューの状態だけが違う。</summary>
+        /// <summary>
+        /// コスト不足の表示を撮影するためのシーン。Board.unity の複製。
+        /// 見せる状態 (コスト不足) は、シーンのパスから Editor のプレビュー (Assets/Scripts/Editor/Preview/MatchScenePreview.cs) が決める。
+        /// </summary>
         private const string CostScenePath = "Assets/Scenes/Review/BoardInsufficientCost.unity";
 
         /// <summary>日本語の文字を含むフォントの元 (docs/decisions/0011)。</summary>
@@ -40,6 +44,9 @@ namespace Chess.Editor.Setup
 
         /// <summary>強調表示のマテリアルを置くフォルダ。</summary>
         private const string MaterialFolder = "Assets/Materials/Highlight";
+
+        /// <summary>強調表示の板の Prefab (docs/decisions/0013)。</summary>
+        private const string HighlightPrefabPath = "Assets/Prefabs/Board/SquareHighlight.prefab";
 
         /// <summary>
         /// 移動できるマスの板の色。Okabe-Ito の Sky Blue (#56B4E9) を半透明にしたもの。
@@ -67,8 +74,9 @@ namespace Chess.Editor.Setup
             TMP_FontAsset font = EnsureFontAsset();
             Material movable = EnsureHighlightMaterial("MovableSquare", MovableColor);
             Material selected = EnsureHighlightMaterial("SelectedSquare", SelectedColor);
+            MeshRenderer panel = EnsureHighlightPrefab(movable);
 
-            SetUpBoardScene(font, movable, selected);
+            SetUpBoardScene(font, movable, selected, panel);
             CreateCostScene();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -137,12 +145,42 @@ namespace Chess.Editor.Setup
         }
 
         /// <summary>
+        /// 強調表示の板の Prefab を作る (docs/decisions/0013)。上を向いた Quad で、Collider は付けない (盤のクリックを板が奪わないため)。
+        /// 影を落とさず受けない (薄い板の影は見た目のノイズになる)。位置と大きさは SquareHighlightView が盤の取り決めから決める。
+        /// 毎回作り直して上書きする (同じパスへの保存なので、GUID は変わらず、参照は切れない)。
+        /// </summary>
+        /// <param name="material">板の既定のマテリアル (移動先)。表示のときに SquareHighlightView が差し替える。</param>
+        /// <returns>Prefab の MeshRenderer。</returns>
+        private static MeshRenderer EnsureHighlightPrefab(Material material)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(HighlightPrefabPath));
+            var panel = new GameObject("SquareHighlight", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                // 組み込みの Quad は -Z を向いているので、X 軸まわりに 90 度回して上 (+Y) に向ける
+                panel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                panel.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                var meshRenderer = panel.GetComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = material;
+                meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+                GameObject prefab = PrefabUtility.SaveAsPrefabAsset(panel, HighlightPrefabPath);
+                return prefab.GetComponent<MeshRenderer>();
+            }
+            finally
+            {
+                Object.DestroyImmediate(panel);
+            }
+        }
+
+        /// <summary>
         /// 盤のシーンに、入力 (EventSystem・Physics Raycaster・盤の Collider)・強調表示・メッセージ・試合の状態を置く。
         /// </summary>
         /// <param name="font">メッセージのフォント。</param>
         /// <param name="movable">移動先の板のマテリアル。</param>
         /// <param name="selected">選択中の板のマテリアル。</param>
-        private static void SetUpBoardScene(TMP_FontAsset font, Material movable, Material selected)
+        /// <param name="panel">強調表示の板の Prefab。</param>
+        private static void SetUpBoardScene(TMP_FontAsset font, Material movable, Material selected, MeshRenderer panel)
         {
             var scene = EditorSceneManager.OpenScene(BoardScenePath, OpenSceneMode.Single);
 
@@ -159,15 +197,13 @@ namespace Chess.Editor.Setup
 
             BoardInput boardInput = EnsureBoardInput(boardView);
             SquareHighlightView highlight = EnsureChild<SquareHighlightView>(boardView.transform, "Highlight");
-            SetReferences(highlight, ("movableMaterial", movable), ("selectedMaterial", selected));
+            SetReferences(highlight, ("panelPrefab", panel), ("movableMaterial", movable), ("selectedMaterial", selected));
 
             var matchObject = EnsureRoot("Match");
             var session = EnsureComponent<MatchSession>(matchObject);
-            MessageView message = EnsureChild<MessageView>(matchObject.transform, "Message");
-            SetReferences(message, ("uiCamera", camera), ("font", font));
+            MessageView message = EnsureMessageUi(matchObject.transform, camera, font);
             SetReferences(session,
                 ("boardView", boardView), ("boardInput", boardInput), ("highlightView", highlight), ("messageView", message));
-            SetEnum(session, "editorPreview", (int)MatchSession.PreviewState.MoveMode);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -199,19 +235,84 @@ namespace Chess.Editor.Setup
             return input;
         }
 
-        /// <summary>コスト不足の撮影用に、盤のシーンを複製してプレビューの状態だけ変える。</summary>
+        /// <summary>
+        /// メッセージの UI (Screen Space - Camera の Canvas、暗い帯、TextMeshPro の文字) をシーンに置く (docs/decisions/0013)。
+        /// Canvas は無効にして保存し、MessageView が出すときだけ有効にする。文字は空にしておく。
+        /// 前の作り方 (MessageView が実行時に Canvas を組み立てていたとき) の、Canvas を持たない "Message" があれば作り直す。
+        /// </summary>
+        /// <param name="parent">置く先 (試合の持ち主)。</param>
+        /// <param name="camera">Canvas を映すカメラ。</param>
+        /// <param name="font">日本語を含むフォント。</param>
+        /// <returns>メッセージの表示。</returns>
+        private static MessageView EnsureMessageUi(Transform parent, Camera camera, TMP_FontAsset font)
+        {
+            Transform existing = parent.Find("Message");
+            if (existing != null && existing.GetComponent<Canvas>() == null)
+            {
+                Object.DestroyImmediate(existing.gameObject);
+            }
+
+            int uiLayer = LayerMask.NameToLayer("UI");
+            Canvas canvas = EnsureChild<Canvas>(parent, "Message");
+            canvas.gameObject.layer = uiLayer;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            // 盤や駒より手前にして、隠れないようにする (カメラから 1 m)
+            canvas.planeDistance = 1f;
+            canvas.enabled = false;
+
+            // 画面の大きさが変わっても、文字の大きさが同じ割合になるようにする (基準は 1920x1080)
+            var scaler = EnsureComponent<CanvasScaler>(canvas.gameObject);
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            // 盤の上でも読めるよう、暗い半透明の帯を文字の下に敷く
+            Image background = EnsureChild<Image>(canvas.transform, "Background");
+            background.gameObject.layer = uiLayer;
+            background.color = new Color(0f, 0f, 0f, 0.75f);
+            // 画面のクリックを邪魔しない (盤のクリックは Physics Raycaster で受けているので、UI が奪わないようにする)
+            background.raycastTarget = false;
+            var backgroundRect = (RectTransform)background.transform;
+            backgroundRect.anchorMin = backgroundRect.anchorMax = new Vector2(0.5f, 0.12f);
+            backgroundRect.pivot = new Vector2(0.5f, 0.5f);
+            backgroundRect.anchoredPosition = Vector2.zero;
+            backgroundRect.sizeDelta = new Vector2(1000f, 120f);
+
+            TextMeshProUGUI text = EnsureChild<TextMeshProUGUI>(background.transform, "Text");
+            text.gameObject.layer = uiLayer;
+            text.font = font;
+            text.text = string.Empty;
+            text.fontSize = 48f;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = Color.white;
+            text.raycastTarget = false;
+            var textRect = (RectTransform)text.transform;
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = textRect.offsetMax = Vector2.zero;
+
+            var message = EnsureComponent<MessageView>(canvas.gameObject);
+            SetReferences(message, ("canvas", canvas), ("text", text));
+            return message;
+        }
+
+        /// <summary>
+        /// コスト不足の撮影用に、盤のシーンを複製する。見せる状態はシーンのパスで決まるので (MatchScenePreview)、中身は Board.unity と同じ。
+        /// </summary>
         private static void CreateCostScene()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CostScenePath));
-            AssetDatabase.DeleteAsset(CostScenePath);
-            AssetDatabase.CopyAsset(BoardScenePath, CostScenePath);
-
-            var scene = EditorSceneManager.OpenScene(CostScenePath, OpenSceneMode.Single);
-            SetEnum(Object.FindFirstObjectByType<MatchSession>(), "editorPreview", (int)MatchSession.PreviewState.InsufficientCost);
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-
-            EditorSceneManager.OpenScene(BoardScenePath, OpenSceneMode.Single);
+            if (File.Exists(CostScenePath))
+            {
+                // 消してから複製し直すと GUID が変わる (.meta の差分が出る) ので、中身だけを上書きする
+                File.Copy(BoardScenePath, CostScenePath, true);
+                AssetDatabase.ImportAsset(CostScenePath);
+            }
+            else
+            {
+                AssetDatabase.CopyAsset(BoardScenePath, CostScenePath);
+            }
         }
 
         /// <summary>ルートに同名のオブジェクトがあればそれを、なければ作って返す。</summary>
@@ -262,15 +363,5 @@ namespace Chess.Editor.Setup
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>private な [SerializeField] の列挙型の値を、名前を指定して設定する。</summary>
-        /// <param name="target">設定する先。</param>
-        /// <param name="name">フィールド名。</param>
-        /// <param name="value">列挙型の値の整数。</param>
-        private static void SetEnum(Object target, string name, int value)
-        {
-            var serialized = new SerializedObject(target);
-            serialized.FindProperty(name).enumValueIndex = value;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
     }
 }

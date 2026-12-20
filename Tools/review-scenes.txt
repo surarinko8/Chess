@@ -2,3 +2,4 @@
 # 盤やカードの画面ができたら、ここに追加する。
 Assets/OutdoorsScene.unity
 Assets/Scenes/Board.unity
+Assets/Scenes/Review/BoardInsufficientCost.unity

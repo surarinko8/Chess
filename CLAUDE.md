@@ -104,6 +104,8 @@ Unity の見た目は、スクリーンショットでユーザーに確認し�
 - `Tools/capture.sh [シーン...]` で撮る。エディタが開いていればエディタで、閉じていれば batchmode で撮る。
 - `Tools/publish-shots.sh <PR番号> <画像...>` で GitHub に上げ、出力された Markdown を PR に貼る。スマホアプリでは private リポジトリの画像が本文に表示されないので、「画像を開く」リンクを付けている。
 - 会話中は、SendUserFile でユーザーの端末にも画像を送る。
+- ユーザーのレビュー (見た目、エディタでの動作確認) が必要な PR は、PR を出したあと `Tools/review-checkout.sh <PR番号>` で固定の確認用フォルダ (`../worktrees/review`) に取り出し、パスをユーザーに伝える。
+- 確認用フォルダはレビュー専用で、取り出すたびに Unity が書き換えたファイルを捨てる (Library は残す)。Unity で開いている間は止まるので、閉じてもらう。
 - 撮影できるのはカメラに写るものだけ。UI は Canvas を Screen Space - Camera にする (`docs/architecture.md`)。
 
 ## PR

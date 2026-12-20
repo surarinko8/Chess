@@ -63,7 +63,8 @@ namespace Chess.Presentation.Layout
 
             // 盤の駒の一覧 (駒の数だけ) を使い、全マスは調べない。
             // 一覧の順番は決まっていないので、通知の順番 (行の小さい順、同じ行では列の小さい順) を保つために並べ替える。
-            // 並べ替えの費用は駒の数 n に対して O(n log n)。入れ物と比較関数は使い回すので、同期のたびに確保はしない。
+            // 並べ替えの費用は駒の数 n に対して O(n log n)。入れ物と比較関数は使い回す。ただし board.Pieces を foreach すると、Dictionary の構造体の列挙子がインターフェース経由で同期のたびに 1 回ボックス化される。
+            // 同期は盤が変わったときだけ (毎フレームではない) なので、この小さな確保は許容する。
             sortedBuffer.Clear();
             foreach (KeyValuePair<Piece, BoardPosition> pair in board.Pieces)
             {

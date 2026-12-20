@@ -103,6 +103,27 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
+        public void 駒が動いたり増えたりした後でも行の小さい順_同じ行では列の小さい順に通知する()
+        {
+            tracker.Sync(board, listener);
+            listener.Events.Clear();
+            // 盤の内部の並び (騎士, クイーン, ルーク) と通知の並びが違うようにする
+            var rook = new Piece(PieceKind.Rook, PlayerSide.Player1, config);
+            board.Place(rook, new BoardPosition(0, 0));
+            board.TryMove(knight, Direction.Left);
+            board.TryMove(queen, Direction.Down);
+
+            tracker.Sync(board, listener);
+
+            Assert.That(listener.Events, Is.EqualTo(new[]
+            {
+                $"Appeared {rook} {new BoardPosition(0, 0)}",
+                $"Moved {knight} {new BoardPosition(2, 0)}",
+                $"Moved {queen} {new BoardPosition(4, 6)}",
+            }));
+        }
+
+        [Test]
         public void 後から盤に置かれた駒は現れたと通知する()
         {
             tracker.Sync(board, listener);

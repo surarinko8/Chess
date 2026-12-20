@@ -524,6 +524,8 @@ MonoBehaviour:
   boardInput: {fileID: 1191053268}
   highlightView: {fileID: 1290819496}
   messageView: {fileID: 1382055753}
+  cameraRig: {fileID: 1823688470}
+  topDownInMoveMode: 1
   costPerTurn: 3
   messageSeconds: 3
 --- !u!4 &300842010

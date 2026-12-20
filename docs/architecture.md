@@ -10,10 +10,14 @@ Assets/Scripts/
 │   ├── Board/       盤・座標・移動
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
-│   └── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
+│   ├── Preview/     Play していないときのサンプルの表示 (MatchScenePreview。撮影用, docs/decisions/0013)
+│   ├── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
+│   └── Setup/       シーン・マテリアル・Prefab・フォントを作るスクリプト (シーンは手で書き換えない)
 └── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
-    ├── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)
-    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
+    ├── Board/       盤と駒の表示 (BoardView。差分だけ直す, docs/decisions/0013)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView。板を使い回す)
+    ├── Match/       試合の状態の仮の持ち主と、選ばれたマスの受け渡し (MatchSession, docs/decisions/0011)
+    ├── Ui/          画面のメッセージ (MessageView。シーンに置いた Screen Space - Camera の Canvas と TextMeshPro の表示を切り替える)
+    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker) と、マス選択の操作の状態 (MoveController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 
 Tools/
 ├── Chess.Tools.slnx
@@ -44,8 +48,10 @@ Tools/
 ## Unity 側のルール
 
 - ルールの判定を Unity 側に書かない。必要なら Core に追加してテストを書く。
+- 表示の部品は試合の始めに作って使い回し、操作のたびに生成・破棄しない。盤が変わったら差分だけ直し、表示していないあいだは毎フレームの処理 (Update) をしない (docs/decisions/0013)。
 - 見た目は `Tools/capture.sh` のスクリーンショットでレビューする。撮影はシーンのカメラを RenderTexture に描画して行うので、次を守る。
-  - レビューしたい画面は、シーンを開いた状態 (Play しない状態) で見た目がわかるようにする。Play 中にしか出ない表示は、エディタ上でも確認できる仕組み (サンプルの盤面を置くなど) を用意する。
+  - レビューしたい画面は、シーンを開いた状態 (Play しない状態) で見た目がわかるようにする。Play 中にしか出ない表示は、エディタ上でも確認できる仕組みを用意する。
+    その仕組みは Editor 専用のプレビュー (`Assets/Scripts/Editor/Preview`) に書き、ゲームのスクリプトを `[ExecuteAlways]` にしない (docs/decisions/0013)。
   - UI の Canvas は Screen Space - Camera にする。Screen Space - Overlay はカメラの描画に含まれず、写らない。
   - 撮影に使うカメラは MainCamera タグを付けるか、`Tools/capture.sh -c <名前>` で指定する。
 - 撮影するシーンの一覧は `Tools/review-scenes.txt`。

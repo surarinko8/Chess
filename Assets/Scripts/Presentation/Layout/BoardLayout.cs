@@ -50,6 +50,37 @@ namespace Chess.Presentation.Layout
         }
 
         /// <summary>
+        /// 盤の上の位置 (盤のローカル座標の X と Z) から、そこにあるマスを求める。<see cref="GetSquareCenter"/> の逆変換。
+        /// クリックした点をマスに直すのに使う (Issue #25、docs/decisions/0011)。
+        /// <para>
+        /// 各マスは中心から ±(1マスの大きさ / 2) の正方形で、隣のマスとは境界で接する。
+        /// 境界ちょうどの点は、座標が大きい側のマスに入れる (どのマスにも入らない・2つに入る、をなくすため、各マスを下限を含み上限を含まない範囲にする)。
+        /// </para>
+        /// </summary>
+        /// <param name="x">盤のローカル座標の X (列の向き)。</param>
+        /// <param name="z">盤のローカル座標の Z (行の向き)。</param>
+        /// <param name="boardWidth">盤の列の数。</param>
+        /// <param name="boardHeight">盤の行の数。</param>
+        /// <param name="position">見つかったマス。見つからないときは既定値。</param>
+        /// <returns>盤の中のマスなら true。盤の外、NaN・無限大、盤の広さが 0 以下のときは false。</returns>
+        public bool TryGetSquareAt(float x, float z, int boardWidth, int boardHeight, out BoardPosition position)
+        {
+            position = default;
+            if (boardWidth <= 0 || boardHeight <= 0) return false;
+
+            // マスの中心が格子点なので、0.5 マス足してから切り捨てると、中心から ±0.5 マスの範囲が同じ整数になる。
+            // float のまま int にキャストすると、非常に大きな値や NaN で結果が不定になるため、double で範囲を確かめてからキャストする。
+            double column = Math.Floor(x / (double)SquareSize + 0.5);
+            double row = Math.Floor(z / (double)SquareSize + 0.5);
+
+            // NaN は比較がすべて false になるので、「範囲の中」を満たさないことで弾く
+            if (!(column >= 0 && column < boardWidth && row >= 0 && row < boardHeight)) return false;
+
+            position = new BoardPosition((int)column, (int)row);
+            return true;
+        }
+
+        /// <summary>
         /// 駒のモデルを回さずに置いたときに、正面が向いている向き (Y 軸まわりの角度、度。+Z が 0 度で、上から見て時計回り)。
         /// 書き出した FBX (docs/decisions/0009) はナイトの顔が -Z を向いているので 180 度。
         /// モデルを書き出し直して正面の向きが変わったら、ここも合わせる。

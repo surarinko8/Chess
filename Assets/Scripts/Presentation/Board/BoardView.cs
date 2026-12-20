@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Chess.Core.Board;
-using Chess.Core.Config;
 using Chess.Core.Pieces;
 using Chess.Presentation.Layout;
 using UnityEngine;
@@ -11,26 +10,22 @@ namespace Chess.Presentation.Board
     /// Core の盤 (<see cref="GameBoard"/>) の駒を 3D で表示する (Issue #24)。
     /// 盤のモデル (Board.fbx) はこのオブジェクトの子としてシーンに置き、駒のモデルはここで生成して子に並べる。
     /// <para>
-    /// docs/decisions/0010 により、Play していないときも表示するため [ExecuteAlways] にし、
-    /// 試合の状態が渡されていなければサンプルの盤面 (<see cref="SampleBoard"/>) を表示する。
-    /// 生成した駒はシーンに保存しない (HideFlags で保存から外す)。
+    /// docs/decisions/0013 により、表示は差分だけ直す。駒のオブジェクトは試合の始め (初めての盤を渡されたとき) に1回だけ作り、
+    /// その後は <see cref="PiecePlacementTracker"/> が求めた差分に合わせて、動いた駒の位置を変え、盤から消えた駒を非表示にする。
+    /// 盤が変わるたびに全部消して作り直すことはしない。
+    /// </para>
+    /// <para>
+    /// Play していないときのサンプルの表示は、このクラスではなく Editor 専用のプレビュー (Assets/Scripts/Editor/Preview) が
+    /// <see cref="Show"/> を呼んで行う (0013 で 0010 の [ExecuteAlways] を見直した)。
     /// </para>
     /// <para>
     /// 位置と向きは <see cref="BoardLayout"/> (docs/decisions/0009 の座標の取り決め) で決める。
     /// 駒のモデルは PieceKind と同じ名前のものを使い (docs/decisions/0007)、持ち主で白と黒のマテリアルに差し替える (0010)。
     /// </para>
     /// </summary>
-    [ExecuteAlways]
     [DisallowMultipleComponent]
-    public sealed class BoardView : MonoBehaviour
+    public sealed class BoardView : MonoBehaviour, IPiecePlacementListener
     {
-        /// <summary>
-        /// 生成した駒に付ける HideFlags。シーンにもビルドにも保存せず、インスペクターでも編集させない
-        /// (作り直すたびに消えるので、手で動かしても意味がない)。
-        /// HideFlags.DontSave は使わない。DontUnloadUnusedAsset が含まれ、シーンを閉じても残る (取り残される) ため。
-        /// </summary>
-        private const HideFlags GeneratedFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild | HideFlags.NotEditable;
-
         /// <summary>
         /// 駒のモデル (Assets/Models/Pieces の FBX)。PieceKind と同じ名前のモデルを使う (docs/decisions/0007)。
         /// </summary>
@@ -46,125 +41,101 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private Material player2Material;
 
-        /// <summary>表示する盤。<see cref="Show"/> で渡されるまでは null で、そのあいだはサンプルの盤面を表示する。</summary>
-        private GameBoard board;
+        /// <summary>前回表示したときの駒の位置を覚えておき、変わった駒だけを伝える。</summary>
+        private readonly PiecePlacementTracker tracker = new PiecePlacementTracker();
 
         /// <summary>
         /// 生成した駒のオブジェクト。Core の駒と参照で対応付ける (docs/decisions/0007)。
-        /// シリアライズしないので、ドメインリロードで空に戻る。そのときの取り残しは <see cref="Clear"/> が子を調べて消す。
+        /// 盤から消えた駒のオブジェクトも、非表示にして残す (盤に戻ったときに作り直さないため)。
         /// </summary>
         private readonly Dictionary<Piece, GameObject> pieceObjects = new Dictionary<Piece, GameObject>();
 
-#if UNITY_EDITOR
-        /// <summary>
-        /// OnValidate からの作り直しを予約済みか。続けて値が変わったときに何度も予約しないためのもの。
-        /// 実行中だけの状態なので、シーンに保存しない。
-        /// </summary>
-        [System.NonSerialized]
-        private bool rebuildScheduled;
-#endif
+        /// <summary>名前で引ける駒のモデル。初めて駒を作るときに1回だけ作り、<see cref="Clear"/> で捨てる。</summary>
+        private Dictionary<string, GameObject> prefabsByName;
+
+        /// <summary>今表示している盤。まだ何も表示していなければ null。</summary>
+        private GameBoard board;
 
         /// <summary>
-        /// 盤の状態を表示する。今の表示は消して作り直す。
+        /// 盤の状態を表示する。前回と同じ盤なら、変わった駒だけを直す。
+        /// 前回と違う盤 (新しい試合) なら、前の駒を片付けてから、すべての駒を作る。
         /// </summary>
         /// <param name="gameBoard">表示する盤。</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="gameBoard"/> が null のとき。</exception>
         public void Show(GameBoard gameBoard)
         {
-            board = gameBoard ?? throw new System.ArgumentNullException(nameof(gameBoard));
-            if (isActiveAndEnabled)
+            if (gameBoard == null) throw new System.ArgumentNullException(nameof(gameBoard));
+            if (!ReferenceEquals(board, gameBoard))
             {
-                Rebuild();
+                Clear();
+                board = gameBoard;
+            }
+            tracker.Sync(board, this);
+        }
+
+        /// <summary>
+        /// 生成した駒をすべて消し、何も表示していない状態に戻す。新しい試合を始めるときだけ使う (操作のたびには呼ばない)。
+        /// </summary>
+        public void Clear()
+        {
+            foreach (GameObject obj in pieceObjects.Values)
+            {
+                // 外から先に消されていることがある (Editor のプレビューの片付けなど)。消えたものは飛ばす
+                if (obj == null) continue;
+                // 編集中 (Editor のプレビュー) は Destroy が使えないので DestroyImmediate を使う
+                if (Application.isPlaying) Destroy(obj);
+                else DestroyImmediate(obj);
+            }
+            pieceObjects.Clear();
+            tracker.Reset();
+            prefabsByName = null;
+            board = null;
+        }
+
+        /// <summary>駒が盤に現れたとき。オブジェクトがあれば表示し直し、なければ作る。</summary>
+        /// <param name="piece">現れた駒。</param>
+        /// <param name="position">駒のいるマス。</param>
+        void IPiecePlacementListener.OnPieceAppeared(Piece piece, BoardPosition position)
+        {
+            if (pieceObjects.TryGetValue(piece, out GameObject existing) && existing != null)
+            {
+                PlaceAt(existing.transform, position);
+                existing.SetActive(true);
+                return;
+            }
+            Spawn(piece, position);
+        }
+
+        /// <summary>駒が動いたとき。位置だけを変える。</summary>
+        /// <param name="piece">動いた駒。</param>
+        /// <param name="position">新しいマス。</param>
+        void IPiecePlacementListener.OnPieceMoved(Piece piece, BoardPosition position)
+        {
+            if (pieceObjects.TryGetValue(piece, out GameObject obj) && obj != null)
+            {
+                PlaceAt(obj.transform, position);
             }
         }
 
-        /// <summary>
-        /// 有効になったときに駒を生成する。[ExecuteAlways] なので、シーンを開いたとき・ドメインリロードの後・Play の開始時に呼ばれる。
-        /// </summary>
-        private void OnEnable()
+        /// <summary>駒が盤から消えたとき。オブジェクトは消さずに非表示にする。</summary>
+        /// <param name="piece">消えた駒。</param>
+        void IPiecePlacementListener.OnPieceRemoved(Piece piece)
         {
-            Rebuild();
-        }
-
-        /// <summary>
-        /// 無効になったときに駒を消す。コンポーネントを無効にしたとき・シーンを閉じるとき・ドメインリロードの前・
-        /// Play の開始と終了の前に呼ばれる。ここで消しておくと、次の OnEnable で作り直したときに重複しない。
-        /// </summary>
-        private void OnDisable()
-        {
-            // GameObject (または親) を非アクティブにしている最中は、子を消すと Unity がエラーにする
-            // ("Cannot destroy GameObject while it is being activated or deactivated")。
-            // そのときは子も一緒に非表示になるので消さずに残し、再びアクティブになったときの OnEnable で Clear が消す。
-            if (!gameObject.activeInHierarchy) return;
-            Clear();
-        }
-
-        /// <summary>
-        /// 破棄されるときにも駒を消す。非アクティブの GameObject からコンポーネントを外したときは、
-        /// OnDisable が呼ばれない (既に無効) か、呼ばれても非アクティブなので消さずに戻るため、ここで消さないと駒が取り残される。
-        /// GameObject ごと破棄されるときは子も一緒に消えるので、Clear で消すものがなくても問題ない。
-        /// </summary>
-        private void OnDestroy()
-        {
-            Clear();
-        }
-
-#if UNITY_EDITOR
-        /// <summary>
-        /// インスペクターでモデルやマテリアルを変えたときに表示を作り直す。
-        /// OnValidate の中ではオブジェクトの生成・削除ができない (Unity が警告を出す) ため、エディタの次の更新まで遅らせる。
-        /// </summary>
-        private void OnValidate()
-        {
-            if (rebuildScheduled) return;
-            rebuildScheduled = true;
-            UnityEditor.EditorApplication.delayCall += RebuildAfterValidate;
-        }
-
-        /// <summary>
-        /// OnValidate で予約した作り直しを行う。予約から実行までの間に、
-        /// シーンを閉じたりコンポーネントを外したりして自分が消えている、または無効になっていることがあるので確かめる。
-        /// </summary>
-        private void RebuildAfterValidate()
-        {
-            rebuildScheduled = false;
-            // 破棄済みの UnityEngine.Object は == null が true になる (C# の参照は残っている)
-            if (this == null || !isActiveAndEnabled) return;
-            Rebuild();
-        }
-#endif
-
-        /// <summary>今の表示を消し、盤 (なければサンプル) の駒を生成し直す。</summary>
-        private void Rebuild()
-        {
-            Clear();
-
-            GameBoard shown = board ?? SampleBoard.Create(GameConfig.Standard);
-            Dictionary<string, GameObject> prefabsByName = CollectPrefabsByName();
-
-            // GameBoard は駒の一覧を公開していないので、すべてのマスを調べて駒を探す (8×8 なので十分軽い)
-            for (int y = 0; y < shown.Height; y++)
+            if (pieceObjects.TryGetValue(piece, out GameObject obj) && obj != null)
             {
-                for (int x = 0; x < shown.Width; x++)
-                {
-                    var position = new BoardPosition(x, y);
-                    if (shown.TryGetPieceAt(position, out Piece piece))
-                    {
-                        Spawn(piece, position, prefabsByName);
-                    }
-                }
+                obj.SetActive(false);
             }
         }
 
         /// <summary>
         /// 駒のモデルを生成し、マスの中心に、持ち主の向きと色で置く。
-        /// モデルが見つからないときは警告を出してその駒だけ表示しない (編集中に例外でエディタを止めないため)。
+        /// モデルが見つからないときは警告を出してその駒だけ表示しない (表示の設定漏れで試合を止めないため)。
         /// </summary>
         /// <param name="piece">表示する駒。</param>
         /// <param name="position">駒のいるマス。</param>
-        /// <param name="prefabsByName">名前で引ける駒のモデル。</param>
-        private void Spawn(Piece piece, BoardPosition position, Dictionary<string, GameObject> prefabsByName)
+        private void Spawn(Piece piece, BoardPosition position)
         {
+            if (prefabsByName == null) prefabsByName = CollectPrefabsByName();
             if (!prefabsByName.TryGetValue(piece.Kind.ToString(), out GameObject prefab))
             {
                 Debug.LogWarning($"{piece.Kind} のモデルが {nameof(BoardView)} に設定されていないため、{piece} を表示しません。", this);
@@ -173,20 +144,28 @@ namespace Chess.Presentation.Board
 
             GameObject instance = Instantiate(prefab, transform);
             instance.name = piece.ToString();
-
-            // 駒のモデルは台座の底面の中心が原点なので (0009)、マスの中心 (上面 Y=0) にそのまま置けば盤の上に立つ
-            (float x, float z) = BoardLayout.Standard.GetSquareCenter(position);
-            instance.transform.localPosition = new Vector3(x, 0f, z);
+            PlaceAt(instance.transform, position);
             instance.transform.localRotation = Quaternion.Euler(0f, BoardLayout.GetPieceModelYaw(piece.Owner), 0f);
 
             ApplyOwnerMaterial(instance, piece.Owner);
-            MarkGenerated(instance);
             pieceObjects[piece] = instance;
         }
 
         /// <summary>
+        /// 駒をマスの中心に置く。駒のモデルは台座の底面の中心が原点なので (0009)、マスの中心 (上面 Y=0) にそのまま置けば盤の上に立つ。
+        /// </summary>
+        /// <param name="pieceTransform">駒の Transform。</param>
+        /// <param name="position">置くマス。</param>
+        private static void PlaceAt(Transform pieceTransform, BoardPosition position)
+        {
+            (float x, float z) = BoardLayout.Standard.GetSquareCenter(position);
+            pieceTransform.localPosition = new Vector3(x, 0f, z);
+        }
+
+        /// <summary>
         /// 駒のすべてのレンダラーのマテリアルを、持ち主のマテリアルに差し替える (docs/decisions/0010)。
-        /// 生成したインスタンスの sharedMaterials を差し替えるだけなので、モデルのアセットは変わらない。
+        /// 生成したインスタンスの sharedMaterials を差し替えるだけなので、モデルのアセットは変わらず、マテリアルの複製も作らない。
+        /// 駒を作るときに1回だけ行う。
         /// </summary>
         /// <param name="instance">生成した駒。</param>
         /// <param name="owner">駒の持ち主。</param>
@@ -207,63 +186,6 @@ namespace Chess.Presentation.Board
                     materials[i] = material;
                 }
                 renderer.sharedMaterials = materials;
-            }
-        }
-
-        /// <summary>
-        /// 生成したオブジェクトとその子すべてに <see cref="GeneratedFlags"/> を付ける。
-        /// 子に付けないと、子だけがシーンに保存されて取り残されることがあるので、ルートだけでなく全部に付ける。
-        /// </summary>
-        /// <param name="instance">生成したオブジェクト。</param>
-        private static void MarkGenerated(GameObject instance)
-        {
-            foreach (Transform t in instance.GetComponentsInChildren<Transform>(true))
-            {
-                t.gameObject.hideFlags = GeneratedFlags;
-            }
-        }
-
-        /// <summary>
-        /// 生成した駒をすべて消す。
-        /// 対応表にあるものに加えて、子のうち保存しない印 (DontSaveInEditor) が付いたものも消す。
-        /// 対応表が空でも生成物が残っている場合 (エディタでこのオブジェクトを複製した、ドメインリロードの前に消せなかった) に
-        /// 重複して表示しないため。盤のモデルなど、シーンに保存される子は消さない。
-        /// </summary>
-        private void Clear()
-        {
-            foreach (GameObject obj in pieceObjects.Values)
-            {
-                DestroyGenerated(obj);
-            }
-            pieceObjects.Clear();
-
-            // 消すと子の並びが詰まるので、後ろから調べる
-            for (int i = transform.childCount - 1; i >= 0; i--)
-            {
-                GameObject child = transform.GetChild(i).gameObject;
-                if ((child.hideFlags & HideFlags.DontSaveInEditor) != 0)
-                {
-                    DestroyGenerated(child);
-                }
-            }
-        }
-
-        /// <summary>
-        /// 生成物を消す。Play 中は Destroy (フレームの終わりに消える) を使い、編集中は Destroy が使えないので DestroyImmediate を使う。
-        /// Play 中に Destroy したものは今のフレームのあいだ子に残り、<see cref="Clear"/> の子の確認で再び Destroy されることがあるが、
-        /// 消える予定のものへの Destroy は何も起こさないので問題ない。
-        /// </summary>
-        /// <param name="obj">消すオブジェクト。既に消えていれば何もしない。</param>
-        private static void DestroyGenerated(GameObject obj)
-        {
-            if (obj == null) return;
-            if (Application.isPlaying)
-            {
-                Destroy(obj);
-            }
-            else
-            {
-                DestroyImmediate(obj);
             }
         }
 

@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="Core/Chess.Core.csproj" />
   <Project Path="Core.Tests/Chess.Core.Tests.csproj" />
+  <Project Path="Presentation.Layout/Chess.Presentation.Layout.csproj" />
+  <Project Path="Presentation.Layout.Tests/Chess.Presentation.Layout.Tests.csproj" />
 </Solution>

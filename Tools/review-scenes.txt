@@ -1,3 +1,4 @@
 # Tools/capture.sh でシーンを指定しなかったときに撮影するシーン (1行に1つ、# はコメント)
 # 盤やカードの画面ができたら、ここに追加する。
 Assets/OutdoorsScene.unity
+Assets/Scenes/Board.unity

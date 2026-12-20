@@ -1,0 +1,16 @@
+{
+    "name": "Chess.Presentation.Layout",
+    "rootNamespace": "Chess.Presentation.Layout",
+    "references": [
+        "Chess.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

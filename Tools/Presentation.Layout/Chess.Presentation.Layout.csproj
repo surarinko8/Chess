@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Assets/Scripts/Presentation/Layout (表示の取り決めのうち、Unity に依存しない計算) を Unity の外でビルドするためのプロジェクト。
+    Tools/Core と同じく、Unity 6 (C# 9) と同じ言語仕様・API 範囲に合わせている (docs/decisions/0010)。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Chess.Presentation.Layout</AssemblyName>
+    <RootNamespace>Chess.Presentation.Layout</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- public な型・メンバーに XML ドキュメントコメント (/// <summary>) が無いと CS1591 でビルドが失敗する -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Assets\Scripts\Presentation\Layout\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Unity の asmdef (Chess.Presentation.Layout → Chess.Core) と同じ参照にする -->
+    <ProjectReference Include="..\Core\Chess.Core.csproj" />
+  </ItemGroup>
+
+</Project>

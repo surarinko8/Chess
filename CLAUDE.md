@@ -41,7 +41,7 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 ```
 
 1. `Assets/Scripts` の `.meta` 抜け・取り残しの検出 (`Tools/ensure-meta.sh --check`)
-2. `Tools/Chess.Tools.slnx` のビルドとテスト。Core を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` の参照、新しすぎる構文、public なメンバーの `<summary>` 抜けで失敗する。
+2. `Tools/Chess.Tools.slnx` のビルドとテスト。Core (`Assets/Scripts/Core`) と表示用の計算 (`Assets/Scripts/Presentation/Layout`) を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` の参照、新しすぎる構文、public なメンバーの `<summary>` 抜けで失敗する。
 
 同じゲートが GitHub Actions (`.github/workflows/gate.yml`) でも PR ごとに動き、結果が PR の Checks に出る。
 
@@ -61,6 +61,7 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 ## コードのルール
 
 - ルール (盤、コスト、カード、デッキ、ターン、勝敗) は `Assets/Scripts/Core` に書く。`UnityEngine` を参照しない。
+- 表示の取り決めのうち Unity の型を使わずに計算できるもの (盤のマスと位置・向きの対応など) は `Assets/Scripts/Presentation/Layout` に書く。Core と同じく `UnityEngine` を参照しない (docs/decisions/0010)。
 - Core に入れる値のうち仕様で決まっていないもの (盤の広さ、体力、コスト量、引き分けのターン数) は、設定として外から渡す。勝手な値を定数に埋め込まない。
 - 乱数は注入する。テストではシードや決まった並びで固定する。
 - `Assets` 配下にファイルやフォルダを追加・移動・削除したら `Tools/ensure-meta.sh` を実行し、`.meta` も一緒にコミットする。

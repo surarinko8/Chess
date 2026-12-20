@@ -56,6 +56,7 @@ namespace Chess.Editor.Preview
         {
             { "Assets/Scenes/Board.unity", PreviewState.MoveMode },
             { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
+            { "Assets/Scenes/Review/BoardTopDown.unity", PreviewState.MoveMode },
         };
 
         /// <summary>

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Config;
 using Chess.Core.Pieces;
+using Chess.Presentation.Layout;
 using UnityEngine;
 
 namespace Chess.Presentation.Board

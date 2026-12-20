@@ -1,12 +1,14 @@
 using System;
+using Chess.Core.Board;
 using Chess.Core.Pieces;
 
-namespace Chess.Core.Board
+namespace Chess.Presentation.Layout
 {
     /// <summary>
     /// 盤のマス (<see cref="BoardPosition"/>) と、表示 (Unity) の空間での位置・向きの対応。
     /// ゲームのルールではなく、盤のモデル (Assets/Models/Board.fbx) の座標の取り決め (docs/decisions/0009) を表す。
-    /// Unity の型を使わずに数値だけで計算し、Unity を起動せずにテストできるようにするため Core に置く。
+    /// docs/decisions/0010 により、Core には置かず、UnityEngine を参照しない表示用の asmdef (Chess.Presentation.Layout) に置く。
+    /// Unity の型を使わずに数値だけで計算するので、Tools/Presentation.Layout.Tests で Unity を起動せずにテストできる。
     /// <para>
     /// 0009 の取り決め: マス (列, 行) の中心は (列 × 1マスの大きさ, 0, 行 × 1マスの大きさ)。
     /// 列 (<see cref="BoardPosition.X"/>) が +X、行 (<see cref="BoardPosition.Y"/>) が +Z、マスの上面が Y=0。
@@ -57,7 +59,9 @@ namespace Chess.Core.Board
         /// <summary>
         /// 駒の正面が向く向き (Y 軸まわりの角度、度。+Z が 0 度)。
         /// 両プレイヤーは向かい合い、前方は相手のいる向き (docs/design/game-design.md の「盤と配置」) なので、
-        /// 1P は +Z (0 度)、2P は -Z (180 度) を向く。1P を行 0 の側 (-Z 側) に置く前提の、表示の取り決め。
+        /// 1P は +Z (0 度)、2P は -Z (180 度) を向く。1P を行 0 の側 (-Z 側) に置き、前方を行が増える向き (+Z) とする前提の、表示の取り決め。
+        /// 同じ取り決めを Core に入れる #39 (PlayerSideExtensions.GetForward: 1P は Direction.Up、2P は Down) のマージ後は、
+        /// 持ち主から直接決めず、GetForward の向きから角度を出す形に合わせる。
         /// </summary>
         /// <param name="owner">駒の持ち主。</param>
         /// <returns>正面が向く角度 (度)。</returns>

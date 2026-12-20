@@ -2,7 +2,8 @@
     "name": "Chess.Presentation",
     "rootNamespace": "Chess.Presentation",
     "references": [
-        "Chess.Core"
+        "Chess.Core",
+        "Chess.Presentation.Layout"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,9 +1,10 @@
 using System;
 using Chess.Core.Board;
 using Chess.Core.Pieces;
+using Chess.Presentation.Layout;
 using NUnit.Framework;
 
-namespace Chess.Core.Tests.Board
+namespace Chess.Presentation.Layout.Tests
 {
     public class BoardLayoutTests
     {

@@ -11,7 +11,7 @@ namespace Chess.Presentation.Board
     /// <remarks>
     /// 仕様の初期配置 (各自が自分から見て一番手前の1列に駒を1つ置く。docs/design/game-design.md の「盤と配置」) に沿った一例。
     /// どの駒をどの列に置くかは見た目の確認用に選んだだけで、仕様ではない。
-    /// 1P を行 0 の側に置くのは <see cref="BoardLayout.GetFacingYaw"/> の表示の取り決めに合わせている。
+    /// 1P を行 0 の側に置くのは <see cref="Chess.Presentation.Layout.BoardLayout.GetFacingYaw"/> の表示の取り決めに合わせている。
     /// </remarks>
     public static class SampleBoard
     {

@@ -126,12 +126,72 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
-        public void 盤の外を選ぶ操作で移動モードを抜ける()
+        public void Cancelを呼ぶと移動モードを抜ける()
         {
             controller.SelectSquare(new BoardPosition(3, 0));
 
             controller.Cancel();
 
+            Assert.That(controller.IsMoveMode, Is.False);
+        }
+
+        [Test]
+        public void 移動モード中に駒が外から動かされたら古い移動先を選んでも誤ったマスへ動かない()
+        {
+            controller.SelectSquare(new BoardPosition(3, 0));
+            board.TryMove(mine, Direction.Up); // (3,0) → (3,1)。選んだときの位置が古くなる
+
+            // 古い位置 (3,0) から見て左の (2,0) を選ぶ。今の位置 (3,1) から左の (2,1) へ動いてはいけない
+            var result = controller.SelectSquare(new BoardPosition(2, 0));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.Cancelled));
+            board.TryGetPosition(mine, out var position);
+            Assert.That(position, Is.EqualTo(new BoardPosition(3, 1)));
+            Assert.That(cost.Remaining, Is.EqualTo(2));
+            Assert.That(controller.IsMoveMode, Is.False);
+        }
+
+        [Test]
+        public void 移動モード中にコストを使い切ったら移動先を選んでも移動しない()
+        {
+            controller.SelectSquare(new BoardPosition(3, 0));
+            cost.TryPay(2);
+
+            var result = controller.SelectSquare(new BoardPosition(3, 1));
+
+            Assert.That(result, Is.Not.EqualTo(SquareSelectionResult.Moved));
+            board.TryGetPosition(mine, out var position);
+            Assert.That(position, Is.EqualTo(new BoardPosition(3, 0)));
+            Assert.That(controller.IsMoveMode, Is.False);
+        }
+
+        [Test]
+        public void 移動モード中に動けない自分の駒へ切り替えるとNoDestinationで移動モードを抜ける()
+        {
+            var corner = new Piece(PieceKind.Pawn, PlayerSide.Player1, config);
+            board.Place(corner, new BoardPosition(0, 7));
+            board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player2, config), new BoardPosition(1, 7));
+            board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player2, config), new BoardPosition(0, 6));
+            controller.SelectSquare(new BoardPosition(3, 0));
+
+            var result = controller.SelectSquare(new BoardPosition(0, 7));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.NoDestination));
+            Assert.That(controller.IsMoveMode, Is.False);
+            Assert.That(controller.SelectedPiece, Is.Null);
+        }
+
+        [Test]
+        public void 移動モード中にコスト不足で別の自分の駒へ切り替えるとInsufficientCostで移動モードを抜ける()
+        {
+            var other = new Piece(PieceKind.Pawn, PlayerSide.Player1, config);
+            board.Place(other, new BoardPosition(0, 5));
+            controller.SelectSquare(new BoardPosition(3, 0));
+            cost.TryPay(2);
+
+            var result = controller.SelectSquare(new BoardPosition(0, 5));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
             Assert.That(controller.IsMoveMode, Is.False);
         }
 

@@ -125,6 +125,12 @@ namespace Chess.Presentation.Layout
         /// <returns>入れたら <see cref="SquareSelectionResult.EnteredMoveMode"/>。入れなければ理由。</returns>
         private SquareSelectionResult TryEnterMoveMode(Piece piece, BoardPosition position)
         {
+            // 駒が盤上にいないときは、Core が例外を投げる (呼び出し側の誤り)。操作の側では例外にせず、選択を取り消す
+            if (!board.TryGetPosition(piece, out _))
+            {
+                Cancel();
+                return SquareSelectionResult.Cancelled;
+            }
             IReadOnlyList<BoardPosition> positions = TurnActions.GetMovablePositions(board, cost, piece);
             if (positions.Count == 0)
             {
@@ -142,15 +148,22 @@ namespace Chess.Presentation.Layout
 
         /// <summary>
         /// 選んでいる駒を移動先へ動かし、移動モードを抜ける。向きは、選んでいる駒のマスと移動先の差から求める。
-        /// 動かせたかは Core (<see cref="TurnActions.TryMove"/>) の結果で決め、動かせなかったら Cancelled を返す。
+        /// 動かせたかは Core (<see cref="TurnActions.TryMove"/>) の結果で決め、動かせなかったとき (コストが尽きた、駒の位置が変わったなど) は Cancelled を返す。
         /// </summary>
         /// <param name="destination">移動先のマス (一覧に含まれるもの)。</param>
         /// <returns>動かせたら Moved、動かせなかったら Cancelled。</returns>
         private SquareSelectionResult MoveSelectedPiece(BoardPosition destination)
         {
             Piece piece = SelectedPiece;
-            BoardPosition from = SelectedPosition;
+            BoardPosition cachedFrom = SelectedPosition;
             Cancel();
+
+            // 選んでから今までの間に、駒が外から動かされることがある (別の操作、CPU、オンライン)。
+            // 覚えている位置から向きを求めると、今の位置から別のマスへ動かしてしまうので、動かす直前に今の位置を取り直し、違えば取り消す
+            if (!board.TryGetPosition(piece, out BoardPosition from) || from != cachedFrom)
+            {
+                return SquareSelectionResult.Cancelled;
+            }
 
             foreach (Direction direction in Enum.GetValues(typeof(Direction)))
             {

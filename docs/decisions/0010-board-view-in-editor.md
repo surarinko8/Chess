@@ -1,4 +1,4 @@
-# 0010 盤面の表示はエディタでもスクリプトが生成し、駒は白と黒のマテリアルで塗り分ける
+# 0010 盤面の表示はエディタでもスクリプトが生成し、駒は白と黒のマテリアルで塗り分け、表示の取り決めは別の asmdef に置く
 
 - 日付: 2026-12-20
 - Issue: #24
@@ -6,10 +6,11 @@
 
 ## 問題
 
-盤と駒を表示するシーン (#24) を作るにあたり、次の2つを決める必要があった。
+盤と駒を表示するシーン (#24) を作るにあたり、次の3つを決める必要があった。
 
 - レビューのスクリーンショットはシーンを開いた状態 (Play しない状態) で撮る (docs/architecture.md) ため、Play していないときにも盤面を出す方法。
 - 1P と 2P の駒の色分けの方法。駒のモデル (#44 の FBX) は1組しかない。
+- 表示の取り決め (盤のマスと Unity の位置・向きの対応。BoardLayout) を置く場所。0009 の座標の取り決めに沿っているかを、ゲートと CI で確かめたい。
 
 ## 選択肢
 
@@ -38,9 +39,24 @@
 
 - 気になる点: モデルが2倍になり、直すたびに両方を書き出し直す必要がある。
 
+### 3-A. Presentation の下に UnityEngine を参照しない別の asmdef を作る (選択)
+
+- 内容: `Assets/Scripts/Presentation/Layout/Chess.Presentation.Layout.asmdef` (noEngineReferences: true、Chess.Core を参照)。Tools に Core と同じ条件 (netstandard2.1 / C# 9 / 警告はエラー / ドキュメント必須) でビルドする csproj とテストを作り、`Tools/Chess.Tools.slnx` に入れる。
+- よい点: Core にゲームのルールだけを残せる。ゲートと CI でテストできる。今後の表示の計算 (クリックした位置からマスを求めるなど) も同じ場所に置ける。
+- 気になる点: asmdef と Tools のプロジェクトが1組増える。
+
+### 3-B. Core に置く (選ばなかった)
+
+- よい点: 既存の Tools/Core と Core.Tests でそのままテストできる。
+- 気になる点: ルールを置く Core に、表示の値 (1マスの大きさ、モデルの向き) が混ざる。
+
+### 3-C. Presentation (Unity 側) に置き、EditMode テストで確かめる (選ばなかった)
+
+- 気になる点: ゲートと CI は Unity を起動しないので、テストが実行されない。
+
 ## 決定
 
-1-A と 2-A を選んだ。
+1-A、2-A、3-A を選んだ。
 
 ## 影響
 
@@ -52,3 +68,7 @@
   - HideFlags.DontSave は使わない (シーンを閉じても残るため)。
 - 駒の色は `Assets/Materials/Pieces/PieceWhite.mat` (1P) と `PieceBlack.mat` (2P)。BoardView のインスペクターで差し替えられる。
 - サンプルの盤面 (`SampleBoard`) は見た目の確認用で、仕様ではない。
+- 表示の取り決めのうち Unity の型を使わずに計算できるものは `Assets/Scripts/Presentation/Layout` に置き、`Tools/Presentation.Layout.Tests` でテストする。依存の向きは Presentation → Presentation.Layout → Core。
+- 駒の向き: 1P は行 0 の側 (-Z) に置き、前方は行が増える向き (+Z)。2P はその逆 (`BoardLayout.GetFacingYaw`)。
+  - 同じ取り決めを Core に入れる #39 (`PlayerSideExtensions.GetForward`: 1P は Direction.Up、2P は Down、`GetHomeRow`: 1P は 0、2P は高さ - 1) のマージ後は、GetFacingYaw を GetForward の向きから角度を出す形に合わせる。
+- 書き出した駒の FBX は正面 (ナイトの顔) が -Z を向いている。モデルの向きは `BoardLayout.PieceModelFrontYaw` で補正する。

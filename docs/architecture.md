@@ -12,12 +12,15 @@ Assets/Scripts/
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
 │   └── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
 └── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
-    └── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)
+    ├── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)
+    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 
 Tools/
 ├── Chess.Tools.slnx
 ├── Core/            Assets/Scripts/Core/**/*.cs を netstandard2.1 / C# 9 でビルドする csproj
 ├── Core.Tests/      NUnit のテスト (net9.0)
+├── Presentation.Layout/        Assets/Scripts/Presentation/Layout/**/*.cs を Core と同じ条件でビルドする csproj
+├── Presentation.Layout.Tests/  その NUnit のテスト (net9.0)
 ├── gate.sh          検証ゲート (CI でも同じものを実行する)
 ├── ensure-meta.sh   .meta の作成・検査
 ├── capture.sh       シーンのスクリーンショット撮影
@@ -27,7 +30,7 @@ Tools/
 └── setup-*.sh       ラベルとボードの初期設定
 ```
 
-依存の向きは `Presentation → Core` の一方向のみ。Core から Unity 側を参照しない。
+依存の向きは `Presentation → Presentation.Layout → Core` の一方向のみ (Presentation は Core も直接参照する)。Core から Unity 側を参照しない。
 
 ## Core のルール
 
@@ -45,7 +48,10 @@ Tools/
   - UI の Canvas は Screen Space - Camera にする。Screen Space - Overlay はカメラの描画に含まれず、写らない。
   - 撮影に使うカメラは MainCamera タグを付けるか、`Tools/capture.sh -c <名前>` で指定する。
 - 撮影するシーンの一覧は `Tools/review-scenes.txt`。
-- 盤のマスと Unity の位置・向きの対応 (docs/decisions/0009 の取り決め) は、Unity を起動せずにテストできるよう Core の `BoardLayout` に置いている。Unity 側で位置を計算し直さない。
+- 表示の取り決めのうち Unity の型を使わずに計算できるもの (盤のマスと位置・向きの対応 `BoardLayout` など。docs/decisions/0009) は `Presentation/Layout` に置き、`Tools/Presentation.Layout.Tests` でテストする (docs/decisions/0010)。
+  - Core にはゲームのルールだけを置き、表示の値を混ぜない。
+  - `Presentation/Layout` も Core と同じく `UnityEngine` を参照せず、C# 9 と netstandard2.1 の範囲で書く (asmdef の `noEngineReferences: true` と Tools の csproj で検出される)。
+  - Unity 側で位置を計算し直さない。
 
 ## 新しいファイルを Assets に追加するとき
 

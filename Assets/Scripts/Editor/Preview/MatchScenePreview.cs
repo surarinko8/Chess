@@ -124,26 +124,32 @@ namespace Chess.Editor.Preview
             // 生成したものを見分けるため、作る前にシーンにあったオブジェクトを覚えておく
             HashSet<GameObject> before = CollectObjects(scene);
 
-            List<MatchSession> sessions = FindInScene<MatchSession>(scene);
-            if (sessions.Count > 0)
+            // 途中で例外が出ても、それまでに生成したものに保存しない印を付けて片付けの一覧に入れる (シーンに保存されて取り残されないため)
+            try
             {
-                PreviewState state = StatesByScene.TryGetValue(scene.path, out PreviewState found) ? found : PreviewState.None;
-                foreach (MatchSession session in sessions)
+                List<MatchSession> sessions = FindInScene<MatchSession>(scene);
+                if (sessions.Count > 0)
                 {
-                    if (!session.enabled || !session.gameObject.activeInHierarchy) continue;
-                    ApplyState(session, state);
+                    PreviewState state = StatesByScene.TryGetValue(scene.path, out PreviewState found) ? found : PreviewState.None;
+                    foreach (MatchSession session in sessions)
+                    {
+                        if (!session.enabled || !session.gameObject.activeInHierarchy) continue;
+                        ApplyState(session, state);
+                    }
+                }
+                else
+                {
+                    foreach (BoardView view in FindInScene<BoardView>(scene))
+                    {
+                        if (!view.enabled || !view.gameObject.activeInHierarchy) continue;
+                        view.Show(SampleBoard.Create(GameConfig.Standard));
+                    }
                 }
             }
-            else
+            finally
             {
-                foreach (BoardView view in FindInScene<BoardView>(scene))
-                {
-                    if (!view.enabled || !view.gameObject.activeInHierarchy) continue;
-                    view.Show(SampleBoard.Create(GameConfig.Standard));
-                }
+                MarkGenerated(scene, before);
             }
-
-            MarkGenerated(scene, before);
         }
 
         /// <summary>

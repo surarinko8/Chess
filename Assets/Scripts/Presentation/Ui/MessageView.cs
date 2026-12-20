@@ -84,10 +84,12 @@ namespace Chess.Presentation.Ui
 
         /// <summary>
         /// 無効になったとき。コルーチンは Unity が止めるので、覚えている参照も捨てる (次の表示で止めようとしないため)。
+        /// 表示中にこのコンポーネントだけが無効になると、時間で消す処理が止まってメッセージが出たまま残るので、Canvas も止めて消す。
         /// </summary>
         private void OnDisable()
         {
             hideRoutine = null;
+            if (canvas != null) canvas.enabled = false;
         }
     }
 }

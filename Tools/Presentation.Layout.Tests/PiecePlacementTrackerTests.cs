@@ -60,6 +60,26 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
+        public void 盤の端の駒も見つかり同じ行では列の小さい順に現れる()
+        {
+            // 角 (7,7) と左端 (0,7) に置き、最後の行・最後の列まで調べることと、同じ行の並び順を確かめる
+            var corner = new Piece(PieceKind.Rook, PlayerSide.Player2, config);
+            var left = new Piece(PieceKind.Pawn, PlayerSide.Player2, config);
+            board.Place(corner, new BoardPosition(7, 7));
+            board.Place(left, new BoardPosition(0, 7));
+
+            tracker.Sync(board, listener);
+
+            Assert.That(listener.Events, Is.EqualTo(new[]
+            {
+                $"Appeared {knight} {new BoardPosition(3, 0)}",
+                $"Appeared {left} {new BoardPosition(0, 7)}",
+                $"Appeared {queen} {new BoardPosition(4, 7)}",
+                $"Appeared {corner} {new BoardPosition(7, 7)}",
+            }));
+        }
+
+        [Test]
         public void 盤が変わっていなければ何も通知しない()
         {
             tracker.Sync(board, listener);

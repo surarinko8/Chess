@@ -22,6 +22,11 @@ namespace Chess.Presentation.Layout
         /// </summary>
         private static readonly Direction[] Directions = (Direction[])Enum.GetValues(typeof(Direction));
 
+        /// <summary>
+        /// 移動モードでないときの、空の移動先の一覧。読み取り専用で書き換えられないので、抜けるたびに作らず 1 つだけ持って使い回す (docs/decisions/0013)。
+        /// </summary>
+        private static readonly IReadOnlyList<BoardPosition> NoPositions = Array.AsReadOnly(Array.Empty<BoardPosition>());
+
         /// <summary>動かす盤。</summary>
         private readonly GameBoard board;
 
@@ -29,7 +34,7 @@ namespace Chess.Presentation.Layout
         private readonly TurnCost cost;
 
         /// <summary>移動できるマスの一覧。移動モードでないときは空。</summary>
-        private IReadOnlyList<BoardPosition> movablePositions = Array.AsReadOnly(Array.Empty<BoardPosition>());
+        private IReadOnlyList<BoardPosition> movablePositions = NoPositions;
 
         /// <summary>操作するプレイヤー。</summary>
         private PlayerSide activePlayer;
@@ -118,7 +123,7 @@ namespace Chess.Presentation.Layout
         {
             SelectedPiece = null;
             SelectedPosition = default;
-            movablePositions = Array.AsReadOnly(Array.Empty<BoardPosition>());
+            movablePositions = NoPositions;
         }
 
         /// <summary>

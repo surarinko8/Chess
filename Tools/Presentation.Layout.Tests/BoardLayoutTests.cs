@@ -75,5 +75,11 @@ namespace Chess.Presentation.Layout.Tests
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => BoardLayout.GetFacingYaw((PlayerSide)99));
         }
+
+        [Test]
+        public void GetPieceModelYaw_定義されていない持ち主なら例外()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => BoardLayout.GetPieceModelYaw((PlayerSide)99));
+        }
     }
 }

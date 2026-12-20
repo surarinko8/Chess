@@ -77,5 +77,44 @@ namespace Chess.Core.Tests.Board
             board.TryGetPosition(piece, out var pos);
             Assert.That(pos, Is.EqualTo(new BoardPosition(1, 0)));
         }
+
+        [TestCase(-1)]
+        [TestCase(5)]
+        public void TryPlaceInitial_Player2も列の外のXには置けず盤は変わらない(int x)
+        {
+            var board = new GameBoard(Config);
+            var piece = CreatePiece(PlayerSide.Player2);
+
+            Assert.That(board.TryPlaceInitial(piece, x), Is.False);
+            Assert.That(board.TryGetPosition(piece, out _), Is.False);
+        }
+
+        [Test]
+        public void TryPlaceInitial_Player2の手前の列で駒がいるマスには置けない()
+        {
+            var board = new GameBoard(Config);
+            var first = CreatePiece(PlayerSide.Player2);
+            var second = CreatePiece(PlayerSide.Player2);
+            board.TryPlaceInitial(first, 3);
+
+            Assert.That(board.TryPlaceInitial(second, 3), Is.False);
+            Assert.That(board.TryGetPosition(second, out _), Is.False);
+            board.TryGetPieceAt(new BoardPosition(3, 3), out var at);
+            Assert.That(at, Is.SameAs(first));
+        }
+
+        [TestCase(PlayerSide.Player1, 0, 0)]
+        [TestCase(PlayerSide.Player1, 4, 0)]
+        [TestCase(PlayerSide.Player2, 0, 3)]
+        [TestCase(PlayerSide.Player2, 4, 3)]
+        public void TryPlaceInitial_列の両端のXにも置ける(PlayerSide side, int x, int y)
+        {
+            var board = new GameBoard(Config);
+            var piece = CreatePiece(side);
+
+            Assert.That(board.TryPlaceInitial(piece, x), Is.True);
+            board.TryGetPosition(piece, out var pos);
+            Assert.That(pos, Is.EqualTo(new BoardPosition(x, y)));
+        }
     }
 }

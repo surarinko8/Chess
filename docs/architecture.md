@@ -11,7 +11,8 @@ Assets/Scripts/
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
 │   └── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
-└── (Presentation/)  Unity 側。盤の表示、入力、演出。Core を参照する (未作成)
+└── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
+    └── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)
 
 Tools/
 ├── Chess.Tools.slnx
@@ -44,6 +45,7 @@ Tools/
   - UI の Canvas は Screen Space - Camera にする。Screen Space - Overlay はカメラの描画に含まれず、写らない。
   - 撮影に使うカメラは MainCamera タグを付けるか、`Tools/capture.sh -c <名前>` で指定する。
 - 撮影するシーンの一覧は `Tools/review-scenes.txt`。
+- 盤のマスと Unity の位置・向きの対応 (docs/decisions/0009 の取り決め) は、Unity を起動せずにテストできるよう Core の `BoardLayout` に置いている。Unity 側で位置を計算し直さない。
 
 ## 新しいファイルを Assets に追加するとき
 

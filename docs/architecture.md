@@ -10,10 +10,13 @@ Assets/Scripts/
 │   ├── Board/       盤・座標・移動
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
-│   └── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
+│   ├── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
+│   └── Setup/       シーン・マテリアル・フォントを作るスクリプト (シーンは手で書き換えない)
 └── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
-    ├── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)
-    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
+    ├── Board/       盤と駒の表示 (BoardView。エディタでもサンプルの盤面を出す, docs/decisions/0010)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView)
+    ├── Match/       試合の状態の仮の持ち主と、選ばれたマスの受け渡し (MatchSession, docs/decisions/0011)
+    ├── Ui/          画面のメッセージ (MessageView。Screen Space - Camera の Canvas と TextMeshPro)
+    └── Layout/      表示の取り決めのうち Unity に依存しない計算と、マス選択の操作の状態 (MoveController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 
 Tools/
 ├── Chess.Tools.slnx

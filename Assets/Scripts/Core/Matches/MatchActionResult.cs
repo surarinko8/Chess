@@ -1,0 +1,30 @@
+namespace Chess.Core.Matches
+{
+    /// <summary>
+    /// 試合への操作 (移動・ドロー・手番の終了) の結果。成功以外では試合の状態は変わらない。
+    /// 画面 (#27) や CPU・オンラインが、断られた理由を見分けられるように 1 つの列挙型にまとめる (docs/decisions/0019)。
+    /// </summary>
+    public enum MatchActionResult
+    {
+        /// <summary>行えた。</summary>
+        Success,
+
+        /// <summary>操作した人の手番ではない。</summary>
+        NotYourTurn,
+
+        /// <summary>試合が終わっている。</summary>
+        MatchOver,
+
+        /// <summary>移動先が盤の外か、駒がいるマスで動けない。</summary>
+        CannotMove,
+
+        /// <summary>コストが足りない。</summary>
+        NotEnoughCost,
+
+        /// <summary>手札が上限のため引けない (Q-09)。</summary>
+        HandFull,
+
+        /// <summary>山札にも捨て札にも引けるカードがない。</summary>
+        NoCards,
+    }
+}

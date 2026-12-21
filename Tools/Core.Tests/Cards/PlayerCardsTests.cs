@@ -196,6 +196,102 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
+        public void コスト不足のときは捨て札を山札に戻さない()
+        {
+            var cards = Make(2, 0, out _);
+            cards.DrawFree(2);
+            foreach (var c in cards.Hand.ToList())
+            {
+                cards.Discard(c);
+            }
+
+            Assert.That(cards.TryDraw(), Is.EqualTo(DrawResult.NotEnoughCost));
+            Assert.That(cards.DiscardCount, Is.EqualTo(2));
+            Assert.That(cards.DeckCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 失敗したドローはドロー回数を増やさない()
+        {
+            var cards = Make(5, 0, out _);
+
+            cards.TryDraw();
+
+            Assert.That(cards.DrawsThisTurn, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 手札が上限で山札も空なら手札上限が返る()
+        {
+            var cards = Make(5, 10, out _);
+            cards.DrawFree(5);
+
+            Assert.That(cards.DeckCount, Is.EqualTo(0));
+            Assert.That(cards.TryDraw(), Is.EqualTo(DrawResult.HandFull));
+        }
+
+        [Test]
+        public void 手札4枚から5枚へのドローは成功する()
+        {
+            var cards = Make(10, 10, out _);
+            cards.DrawFree(4);
+
+            Assert.That(cards.TryDraw(), Is.EqualTo(DrawResult.Success));
+            Assert.That(cards.Hand.Count, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void 引けるカードがなくて失敗したとき手札と山札の枚数は変わらない()
+        {
+            var cards = Make(0, 10, out _);
+
+            cards.TryDraw();
+
+            Assert.That(cards.Hand.Count, Is.EqualTo(0));
+            Assert.That(cards.DeckCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void コストなしのドローに負の枚数を渡すと例外()
+        {
+            var cards = Make(5, 0, out _);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => cards.DrawFree(-1));
+        }
+
+        [Test]
+        public void コンストラクタにnullを渡すと例外()
+        {
+            var pile = new DeckPile<int>(new int[0], new Random(1));
+            var cost = new TurnCost(new FixedCostSupply(1));
+
+            Assert.Throws<ArgumentNullException>(() => new DeckPile<int>(null, new Random(1)));
+            Assert.Throws<ArgumentNullException>(() => new DeckPile<int>(new int[0], null));
+            Assert.Throws<ArgumentNullException>(() => new PlayerCards<int>(null, cost, Config));
+            Assert.Throws<ArgumentNullException>(() => new PlayerCards<int>(pile, null, Config));
+            Assert.Throws<ArgumentNullException>(() => new PlayerCards<int>(pile, cost, null));
+        }
+
+        [Test]
+        public void 山札のシャッフルは同じシードなら同じ並びになる()
+        {
+            int[] Run(int seed)
+            {
+                var pile = new DeckPile<int>(Enumerable.Range(1, 10), new Random(seed));
+                pile.Shuffle();
+                var result = new int[10];
+                for (var i = 0; i < 10; i++)
+                {
+                    pile.TryTakeTop(out result[i]);
+                }
+                return result;
+            }
+
+            Assert.That(Run(7), Is.EqualTo(Run(7)));
+            Assert.That(Run(7), Is.Not.EqualTo(Enumerable.Range(1, 10).Reverse().ToArray()));
+        }
+
+        [Test]
         public void 設定の値が0以下なら例外()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(5, 5, 5, 5, false, 0, 3, 3, 5, 1, 2));

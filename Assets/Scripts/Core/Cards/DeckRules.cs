@@ -9,7 +9,8 @@ namespace Chess.Core.Cards
     /// </summary>
     public static class DeckRules
     {
-        /// <summary>デッキが決まりを満たすか調べる。同じカードかどうかは <see cref="EqualityComparer{T}.Default"/> で比べる。</summary>
+        /// <summary>デッキが決まりを満たすか調べる。同じカードかどうかは <see cref="EqualityComparer{T}.Default"/> で比べる。
+        /// そのため参照型のカードでは、同じカードに同じインスタンスを使うか、Equals と GetHashCode を実装する必要がある (#21 で決める)。</summary>
         /// <typeparam name="TCard">カードの型。</typeparam>
         /// <param name="cards">デッキのカード。</param>
         /// <param name="config">枚数の設定。</param>

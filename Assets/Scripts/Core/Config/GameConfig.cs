@@ -8,13 +8,32 @@ namespace Chess.Core.Config
     /// </summary>
     public sealed class GameConfig
     {
+        /// <summary>デッキの標準枚数。#10 で決定済み。</summary>
+        private const int DefaultDeckSize = 30;
+
+        /// <summary>同じカードの標準の上限枚数。#10 で決定済み。</summary>
+        private const int DefaultMaxCopiesPerCard = 3;
+
+        /// <summary>最初の手札の標準枚数。#10 で決定済み。</summary>
+        private const int DefaultInitialHandSize = 3;
+
+        /// <summary>手札の標準の上限枚数。#10 で決定済み (上限のときのドローは Q-09)。</summary>
+        private const int DefaultHandLimit = 5;
+
+        /// <summary>手番の 1 枚目のドローの標準コスト。#10 で決定済み。</summary>
+        private const int DefaultFirstDrawCost = 1;
+
+        /// <summary>手番の 2 枚目以降のドローの標準コスト。#10 で決定済み。</summary>
+        private const int DefaultExtraDrawCost = 2;
+
         /// <summary>
         /// 標準の設定。盤 8×8 (Q-01)、最大体力 20 で回復は最大体力を超えない (Q-02)、
         /// 15 ターンで引き分けの判定 (Q-04)。値は仕様の決定ログによる。
         /// </summary>
         public static GameConfig Standard { get; } = new GameConfig(
             boardWidth: 8, boardHeight: 8, maxHealth: 20, drawTurnLimit: 15, allowOverheal: false,
-            deckSize: 30, maxCopiesPerCard: 3, initialHandSize: 3, handLimit: 5, firstDrawCost: 1, extraDrawCost: 2);
+            deckSize: DefaultDeckSize, maxCopiesPerCard: DefaultMaxCopiesPerCard, initialHandSize: DefaultInitialHandSize,
+            handLimit: DefaultHandLimit, firstDrawCost: DefaultFirstDrawCost, extraDrawCost: DefaultExtraDrawCost);
 
         /// <summary>盤の幅 (マス数)。</summary>
         public int BoardWidth { get; }
@@ -63,7 +82,8 @@ namespace Chess.Core.Config
         /// <param name="allowOverheal">回復で最大体力を超えてよいか。</param>
         /// <exception cref="ArgumentOutOfRangeException">0 以下の値が渡されたとき。</exception>
         public GameConfig(int boardWidth, int boardHeight, int maxHealth, int drawTurnLimit, bool allowOverheal)
-            : this(boardWidth, boardHeight, maxHealth, drawTurnLimit, allowOverheal, 30, 3, 3, 5, 1, 2)
+            : this(boardWidth, boardHeight, maxHealth, drawTurnLimit, allowOverheal,
+                DefaultDeckSize, DefaultMaxCopiesPerCard, DefaultInitialHandSize, DefaultHandLimit, DefaultFirstDrawCost, DefaultExtraDrawCost)
         {
         }
 

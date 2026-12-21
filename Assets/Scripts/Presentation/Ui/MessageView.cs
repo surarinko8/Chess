@@ -7,7 +7,7 @@ namespace Chess.Presentation.Ui
     /// <summary>
     /// 画面の下に短いメッセージ (「コストが不足していて、移動できません」など) を出す (Issue #25)。
     /// <para>
-    /// docs/decisions/0013 により、Canvas と文字はシーンに置いておき (Assets/Scripts/Editor/Setup/MoveSelectSetup.cs が作る)、
+    /// docs/decisions/0013 により、Canvas と文字はPrefab (Assets/Prefabs/Ui/MessageUi.prefab, docs/decisions/0017) に置いておき、
     /// ここでは文字の差し替えと、Canvas の表示・非表示だけを行う。Canvas はコードで組み立てない。
     /// 非表示は GameObject ではなく Canvas のコンポーネントを止めて行う (GameObject の切り替えより軽く、Canvas の作り直しが起きない)。
     /// 時間で消すのはコルーチンで行い、表示していないあいだは毎フレームの処理をしない (Update を持たない)。

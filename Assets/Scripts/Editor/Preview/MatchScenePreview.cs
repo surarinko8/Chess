@@ -40,7 +40,10 @@ namespace Chess.Editor.Preview
             MoveMode,
 
             /// <summary>コストが 0 のときに駒を選んだ状態 (コスト不足のメッセージが出る)。</summary>
-            InsufficientCost
+            InsufficientCost,
+
+            /// <summary>初期配置の途中 (1P の駒を置いたあとで、2P の置けるマスの板が出る)。</summary>
+            Placement
         }
 
         /// <summary>
@@ -58,6 +61,7 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Board.unity", PreviewState.MoveMode },
             { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
             { "Assets/Scenes/Review/BoardOblique.unity", PreviewState.None },
+            { "Assets/Scenes/Review/BoardPlacement.unity", PreviewState.Placement },
         };
 
         /// <summary>
@@ -161,6 +165,14 @@ namespace Chess.Editor.Preview
         /// <param name="state">見せる状態。</param>
         private static void ApplyState(MatchSession session, PreviewState state)
         {
+            // 初期配置は、1P の駒を実際の操作と同じ経路で置いて、2P の置けるマスを出す
+            if (state == PreviewState.Placement)
+            {
+                session.StartPlacement();
+                session.OnSquareSelected(new BoardPosition(session.Board.Width / 2 - 1, 0));
+                return;
+            }
+
             // コスト不足は、コストが 0 のターンで駒を選んで作る
             if (state == PreviewState.InsufficientCost) session.StartSession(0);
             else session.StartSession();

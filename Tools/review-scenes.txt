@@ -4,3 +4,4 @@ Assets/OutdoorsScene.unity
 Assets/Scenes/Board.unity
 Assets/Scenes/Review/BoardInsufficientCost.unity
 Assets/Scenes/Review/BoardOblique.unity
+Assets/Scenes/Review/BoardPlacement.unity

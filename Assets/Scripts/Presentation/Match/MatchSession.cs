@@ -55,6 +55,23 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private CameraRig cameraRig;
 
+        /// <summary>
+        /// Play の開始時に、初期配置から始めるか (Issue #54)。false なら、従来どおりサンプルの盤面で始める。
+        /// 既定は有効 (試合の始めに初期配置をする)。
+        /// </summary>
+        [SerializeField]
+        private bool startWithPlacement = true;
+
+        /// <summary>
+        /// 初期配置で 1P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。
+        /// </summary>
+        [SerializeField]
+        private PieceKind player1Kind = PieceKind.Knight;
+
+        /// <summary>初期配置で 2P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。</summary>
+        [SerializeField]
+        private PieceKind player2Kind = PieceKind.Queen;
+
         /// <summary>移動モードの間、真上の視点にするか (Issue #41、docs/decisions/0014)。既定は有効。</summary>
         [SerializeField]
         private bool topDownInMoveMode = true;
@@ -75,19 +92,30 @@ namespace Chess.Presentation.Match
         /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
         private GameBoard board;
 
-        /// <summary>移動モードの状態。<see cref="StartSession()"/> の前は null。</summary>
+        /// <summary>移動モードの状態。<see cref="StartSession()"/> の前と、初期配置の間は null。</summary>
         private MoveController controller;
+
+        /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
+        private PlacementController placement;
+
+        /// <summary>1ターンのコスト。初期配置が終わって移動モードを始めるときに使う。</summary>
+        private int currentCostForTurn;
+
+        /// <summary>初期配置の間か。</summary>
+        public bool IsPlacing => placement != null;
 
         /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
         public GameBoard Board => board;
 
         /// <summary>操作するプレイヤー。<see cref="StartSession()"/> の前は 1P。</summary>
-        public PlayerSide ActivePlayer => controller != null ? controller.ActivePlayer : PlayerSide.Player1;
+        public PlayerSide ActivePlayer =>
+            placement != null ? placement.CurrentPlayer : controller != null ? controller.ActivePlayer : PlayerSide.Player1;
 
         /// <summary>Play の開始時に、インスペクターのコストで試合を始める。</summary>
         private void Start()
         {
-            StartSession();
+            if (startWithPlacement) StartPlacement();
+            else StartSession();
         }
 
         /// <summary>有効に戻ったときに、入力の届け先を戻す (最初の有効化では Start の前なので、まだ試合がなく何もしない)。</summary>
@@ -109,6 +137,36 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
+        /// 空の盤で初期配置を始める。1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
+        /// 置き終えたら移動モードの操作 (<see cref="MoveController"/>) に移る。
+        /// 順番と相手の配置の見え方は #8 が決まるまでの仮の扱い (1P→2P の順、互いの配置が見える)。
+        /// </summary>
+        public void StartPlacement()
+        {
+            StartPlacement(costPerTurn);
+        }
+
+        /// <summary>指定のコストで初期配置を始める。配置が終わったあとの移動モードで使うコスト。</summary>
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        public void StartPlacement(int costForTurn)
+        {
+            if (costForTurn < 0) throw new System.ArgumentOutOfRangeException(nameof(costForTurn), costForTurn, "コストは 0 以上。");
+            GameConfig config = GameConfig.Standard;
+            board = new GameBoard(config);
+            currentCostForTurn = costForTurn;
+            controller = null;
+            // 置く順は 1P→2P (仮、#8)
+            placement = new PlacementController(board, new[]
+            {
+                new Piece(player1Kind, PlayerSide.Player1, config),
+                new Piece(player2Kind, PlayerSide.Player2, config),
+            });
+            PrepareView();
+            RefreshHighlight();
+        }
+
+        /// <summary>
         /// サンプルの盤面と、指定のコストで試合の状態を作り、表示と入力に渡す。
         /// 表示の部品 (駒、強調表示の板) はここで1回だけ作り、以降の操作では作らない (docs/decisions/0013)。
         /// </summary>
@@ -118,10 +176,25 @@ namespace Chess.Presentation.Match
         {
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config);
-            var cost = new TurnCost(new FixedCostSupply(costForTurn));
-            cost.StartTurn(1);
-            controller = new MoveController(board, cost, PlayerSide.Player1);
+            placement = null;
+            currentCostForTurn = costForTurn;
+            controller = CreateMoveController(PlayerSide.Player1);
+            PrepareView();
+        }
 
+        /// <summary>現在の盤と 1 ターンのコストで、移動モードの状態を作る。</summary>
+        /// <param name="activePlayer">操作するプレイヤー。</param>
+        /// <returns>移動モードの状態。</returns>
+        private MoveController CreateMoveController(PlayerSide activePlayer)
+        {
+            var cost = new TurnCost(new FixedCostSupply(currentCostForTurn));
+            cost.StartTurn(1);
+            return new MoveController(board, cost, activePlayer);
+        }
+
+        /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
+        private void PrepareView()
+        {
             if (highlightView != null)
             {
                 highlightView.Build(board.Width, board.Height);
@@ -137,6 +210,11 @@ namespace Chess.Presentation.Match
         /// <param name="position">選ばれたマス。</param>
         public void OnSquareSelected(BoardPosition position)
         {
+            if (placement != null)
+            {
+                ApplyPlacement(placement.SelectSquare(position));
+                return;
+            }
             if (controller == null) return;
             Apply(controller.SelectSquare(position));
         }
@@ -144,11 +222,28 @@ namespace Chess.Presentation.Match
         /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
         public void OnSelectionCleared()
         {
-            if (controller == null) return;
+            if (placement != null || controller == null) return;
             controller.Cancel();
             if (messageView != null) messageView.Hide();
             RefreshHighlight();
             RefreshCamera();
+        }
+
+        /// <summary>
+        /// 初期配置の結果を表示に反映する。置けたら駒の表示と、次の人の置けるマスの強調表示を直す。
+        /// 置けなかったときは盤が変わらないので、何も直さない。最後の駒を置いたら移動モードに移る。
+        /// </summary>
+        /// <param name="result">何が起きたか。</param>
+        private void ApplyPlacement(PlacementResult result)
+        {
+            if (result == PlacementResult.Rejected || result == PlacementResult.Ignored) return;
+            if (boardView != null) boardView.Show(board);
+            if (result == PlacementResult.Completed)
+            {
+                placement = null;
+                controller = CreateMoveController(PlayerSide.Player1);
+            }
+            RefreshHighlight();
         }
 
         /// <summary>操作の結果を表示に反映する。</summary>
@@ -192,7 +287,11 @@ namespace Chess.Presentation.Match
         private void RefreshHighlight()
         {
             if (highlightView == null) return;
-            if (controller.IsMoveMode)
+            if (placement != null)
+            {
+                highlightView.Show(placement.PlaceablePositions);
+            }
+            else if (controller != null && controller.IsMoveMode)
             {
                 highlightView.Show(controller.SelectedPosition, controller.MovablePositions);
             }

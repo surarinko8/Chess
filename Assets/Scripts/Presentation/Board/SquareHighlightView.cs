@@ -117,6 +117,20 @@ namespace Chess.Presentation.Board
             }
         }
 
+        /// <summary>
+        /// 駒を置けるマスだけを強調表示する (初期配置、Issue #54)。選んでいる駒がないので、移動できるマスと同じ色で出す。
+        /// 今の表示は置き換える。盤の外のマスは無視する。
+        /// </summary>
+        /// <param name="placeablePositions">置けるマス。</param>
+        public void Show(IReadOnlyList<BoardPosition> placeablePositions)
+        {
+            Hide();
+            for (int i = 0; i < placeablePositions.Count; i++)
+            {
+                Enable(placeablePositions[i], movableMaterial);
+            }
+        }
+
         /// <summary>強調表示を消す。表示している板だけを非表示にする。</summary>
         public void Hide()
         {

@@ -16,7 +16,7 @@ Assets/Scripts/
     ├── Board/       盤と駒の表示 (BoardView。差分だけ直す, docs/decisions/0013)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView。板を使い回す)、視点の切り替え (CameraRig。切り替え中だけコルーチン, docs/decisions/0014)
     ├── Match/       試合の状態の仮の持ち主と、選ばれたマスの受け渡し (MatchSession, docs/decisions/0011)
     ├── Ui/          画面のメッセージ (MessageView。Prefab に置いた Screen Space - Camera の Canvas と TextMeshPro の表示を切り替える)
-    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker、視点の補間 CameraTransition) と、マス選択の操作の状態 (MoveController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
+    └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker、視点の補間 CameraTransition) と、マス選択の操作の状態 (MoveController、初期配置の PlacementController など) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 
 Tools/
 ├── Chess.Tools.slnx

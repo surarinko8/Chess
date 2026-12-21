@@ -18,7 +18,7 @@
 - 内容
   - `Match<TCard>` が盤、両プレイヤーの状態 (`PlayerState<TCard>`: 駒・TurnCost・PlayerCards)、手番の順番 (TurnOrder) を持つ。
   - 操作は Start / TryMove / TryDraw / EndTurn。手番でない人の操作と、試合が終わったあとの操作は断る。
-  - 状態は読み取り専用で公開する。
+  - 盤と駒は、表示とカードの効果のためにそのまま公開する。変更は Match の操作を通す約束にする。
 - よい点
   - 手番と試合の終わりの確認が Core の 1 か所にまとまり、CPU・オンライン・開発用の交互操作が同じ入口を通る。
   - docs/architecture.md の「状態の変更は操作を表すメソッドを通して行う」と合う。
@@ -57,4 +57,6 @@ A を選んだ (実装役のおすすめどおり)。細かい点は次のよう
 
 - Unity 側は Match のメソッドだけを呼ぶ。MoveController と MatchSession の付け替えは、別の Issue で行う。そこでは、手番の人の駒の移動先を `Match.GetMovablePositions` で取る。
 - カードの使用 (TryUseCard) は、#21 の CardActions.TryUse ができてから Match に足す。手番と試合の終わりの確認 (CheckActor) を通す。
+- #73 への申し送り: #21 の CardActions.TryUse は `TryUse<TCard>(PlayerCards<TCard>, TCard, CardContext) where TCard : Card` のジェネリックに直している最中。
+  #73 では `Match<TCard>` に `where TCard : Card` を足して TryUseCard を足す予定。そのとき MatchTests の `Match<int>` は、テスト用のカードに書き換える。
 - CPU とオンライン (#42, #43) も、操作した人を付けて Match を呼ぶ。送受信やリプレイが必要になったら、C の形を A の上に足すかを検討する。

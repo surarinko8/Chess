@@ -29,10 +29,25 @@ namespace Chess.Core.Tests.Matches
             public override int Next(int maxValue) => _value;
         }
 
-        /// <summary>ターン番号の 10 倍を量にする決め方。何ターン目の量が補充されたかを見分けるため。</summary>
+        /// <summary>ターン番号の 10 倍を量にする決め方。何ターン目の量が補充されたかを見分けるため。問い合わせの回数と最大のターン番号も記録する。</summary>
         private sealed class TurnTimesTenSupply : ICostSupply
         {
-            public int AmountForTurn(int turn) => turn * 10;
+            public int MaxTurnAsked { get; private set; }
+
+            public int CallCount { get; private set; }
+
+            public int AmountForTurn(int turn)
+            {
+                CallCount++;
+                MaxTurnAsked = Math.Max(MaxTurnAsked, turn);
+                return turn * 10;
+            }
+        }
+
+        /// <summary>失敗した操作で変わってはいけない値 (コストの残り・手札・山札の枚数) をまとめて取る。</summary>
+        private static (int Cost, int Hand, int Deck) Snapshot(PlayerState<int> player)
+        {
+            return (player.RemainingCost, player.Hand.Count, player.DeckCount);
         }
 
         private Piece _piece1;
@@ -289,21 +304,26 @@ namespace Chess.Core.Tests.Matches
         public void 移動_盤の外へは動けずコストも払わない()
         {
             var match = MakeStarted();
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
 
             var result = match.TryMove(PlayerSide.Player1, Direction.Down);
 
             Assert.That(result, Is.EqualTo(MatchActionResult.CannotMove));
             Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
+            Assert.That(_board.TryGetPosition(_piece1, out var position) && position == new BoardPosition(3, 0), Is.True);
         }
 
         [Test]
         public void 移動_コストが足りなければ動かない()
         {
             var match = MakeStarted(supply: new FixedCostSupply(0));
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
 
             var result = match.TryMove(PlayerSide.Player1, Direction.Up);
 
             Assert.That(result, Is.EqualTo(MatchActionResult.NotEnoughCost));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
             Assert.That(_board.TryGetPosition(_piece1, out var position) && position == new BoardPosition(3, 0), Is.True);
         }
 
@@ -347,27 +367,33 @@ namespace Chess.Core.Tests.Matches
             var match = MakeStarted(supply: new FixedCostSupply(10));
             match.TryDraw(PlayerSide.Player1);
             match.TryDraw(PlayerSide.Player1);
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
 
             var result = match.TryDraw(PlayerSide.Player1);
 
             Assert.That(result, Is.EqualTo(MatchActionResult.HandFull));
             Assert.That(match.GetPlayer(PlayerSide.Player1).Hand.Count, Is.EqualTo(Config.HandLimit));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
         }
 
         [Test]
         public void ドロー_コストが足りなければ引けない()
         {
             var match = MakeStarted(supply: new FixedCostSupply(0));
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
 
             Assert.That(match.TryDraw(PlayerSide.Player1), Is.EqualTo(MatchActionResult.NotEnoughCost));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
         }
 
         [Test]
         public void ドロー_引けるカードがなければ引けない()
         {
             var match = MakeStarted(deckSize: 3);
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
 
             Assert.That(match.TryDraw(PlayerSide.Player1), Is.EqualTo(MatchActionResult.NoCards));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
         }
 
         // ---- 体力 0 での決着 ----
@@ -512,10 +538,34 @@ namespace Chess.Core.Tests.Matches
         {
             var match = MakeStarted(turnLimit: 2);
 
-            EndTurns(match, 4);
+            EndTurns(match, 3);
+            Assert.That(match.IsOver, Is.False);
+
+            EndTurns(match, 1);
 
             Assert.That(match.TurnLimit, Is.EqualTo(2));
             Assert.That(match.IsOver, Is.True);
+        }
+
+        [Test]
+        public void 打ち切り_最後の手番を終えたあとは次の手番を始めずコストも補充しない()
+        {
+            var supply = new TurnTimesTenSupply();
+            var match = MakeStarted(supply: supply);
+            EndTurns(match, 29);
+            // 後攻が最後の手番でコストを使っておく。手番を始め直すと残りが補充されて戻るので、補充の有無を見分けられる。
+            Assert.That(match.TryDraw(match.SecondPlayer), Is.EqualTo(MatchActionResult.Success));
+            var firstCost = match.GetPlayer(match.FirstPlayer).RemainingCost;
+            var secondCost = match.GetPlayer(match.SecondPlayer).RemainingCost;
+            var callsBefore = supply.CallCount;
+
+            EndTurns(match, 1);
+
+            Assert.That(match.IsOver, Is.True);
+            Assert.That(supply.CallCount, Is.EqualTo(callsBefore));
+            Assert.That(supply.MaxTurnAsked, Is.EqualTo(15));
+            Assert.That(match.GetPlayer(match.FirstPlayer).RemainingCost, Is.EqualTo(firstCost));
+            Assert.That(match.GetPlayer(match.SecondPlayer).RemainingCost, Is.EqualTo(secondCost));
         }
     }
 }

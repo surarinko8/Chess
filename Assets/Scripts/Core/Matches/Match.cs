@@ -172,7 +172,7 @@ namespace Chess.Core.Matches
         /// <summary>手番の人がコストを払って 1 枚引く (1 枚目と 2 枚目以降でコストが違う)。</summary>
         /// <param name="actor">操作した人。</param>
         /// <returns>結果。成功以外では山札・手札・コストは変わらない。</returns>
-        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。ドローの結果 (DrawResult) が対応していない値のとき。</exception>
         public MatchActionResult TryDraw(PlayerSide actor)
         {
             var refusal = CheckActor(actor);
@@ -180,12 +180,16 @@ namespace Chess.Core.Matches
             {
                 return refusal;
             }
-            switch (GetPlayer(actor).Cards.TryDraw())
+            var drawResult = GetPlayer(actor).Cards.TryDraw();
+            switch (drawResult)
             {
                 case DrawResult.Success: return MatchActionResult.Success;
                 case DrawResult.HandFull: return MatchActionResult.HandFull;
                 case DrawResult.NoCards: return MatchActionResult.NoCards;
-                default: return MatchActionResult.NotEnoughCost;
+                case DrawResult.NotEnoughCost: return MatchActionResult.NotEnoughCost;
+                default:
+                    // DrawResult に値が増えたとき、黙って別の理由にすり替えないよう、対応を足すまで例外にする。
+                    throw new InvalidOperationException("対応していないドローの結果: " + drawResult);
             }
         }
 

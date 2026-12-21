@@ -20,7 +20,7 @@ namespace Chess.Core.Pieces
         /// <summary>ルーク (戦車)。デッキタイプはアグロ。</summary>
         Rook,
 
-        /// <summary>クイーン (女王)。デッキタイプは未決定 (Q-05)。</summary>
+        /// <summary>クイーン (女王)。デッキタイプは妨害寄りのコントロール (相手の移動やドローを邪魔する)。</summary>
         Queen,
 
         /// <summary>キング (王様)。デッキタイプはランプ。</summary>

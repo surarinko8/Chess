@@ -24,6 +24,7 @@
 - [0015 コミットと push は実装役ではなくオーケストレーターが行う](0015-orchestrator-commits.md) (2026-12-20)
 - [0016 移動できるマスの一覧は呼び出し側のバッファに書く](0016-movable-positions-buffer.md) (2026-12-21)
 - [0017 シーンの部品は Prefab にまとめ、正は Prefab とシーンにする](0017-scene-prefabs.md) (2026-12-21)
+- [0019 試合の状態と手番の操作は `Match<TCard>` にまとめる](0019-match-facade.md) (2026-12-21)
 
 ## 書式
 

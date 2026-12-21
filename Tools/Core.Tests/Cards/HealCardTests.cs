@@ -132,6 +132,36 @@ namespace Chess.Core.Tests.Cards
             Assert.That(card.HasNoEffect(context), Is.True);
         }
 
+        /// <summary>使える条件だけを足した回復カード。Apply は HealCard で sealed なので上書きできない。</summary>
+        private sealed class ConditionalHealCard : HealCard
+        {
+            public bool Allowed;
+
+            public ConditionalHealCard() : base("条件つきの回復", 1, DeckType.Bishop, 3)
+            {
+            }
+
+            public override bool CanApply(CardContext context) => base.CanApply(context) && Allowed;
+        }
+
+        [Test]
+        public void 継承した回復カードは使える条件だけを足せ_効果は回復のまま()
+        {
+            var card = new ConditionalHealCard();
+            var cards = MakeWithHand(card, 5, out var cost);
+            var context = MakeContext(out var piece);
+            piece.Health.Damage(5);
+
+            Assert.That(CardActions.TryUse(cards, card, context), Is.EqualTo(PlayResult.CannotApply));
+            Assert.That(piece.Health.Current, Is.EqualTo(15));
+            Assert.That(cost.Remaining, Is.EqualTo(5));
+
+            card.Allowed = true;
+            Assert.That(card.PreviewHealAmount(context), Is.EqualTo(3));
+            Assert.That(CardActions.TryUse(cards, card, context), Is.EqualTo(PlayResult.Success));
+            Assert.That(piece.Health.Current, Is.EqualTo(18));
+        }
+
         [Test]
         public void 問い合わせにnullを渡すと例外()
         {

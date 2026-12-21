@@ -24,7 +24,10 @@ namespace Chess.Core.Cards
         /// <summary>どの駒のデッキに入れられるか。</summary>
         public DeckType DeckType { get; }
 
-        /// <summary>共通の項目を決めて作る。継承したカードから呼ぶ。</summary>
+        /// <summary>
+        /// 共通の項目を決めて作る。継承したカードから呼ぶ。ふつうは種類ごとの中間クラスを継承する。
+        /// 中間クラスを通さずに直接継承するときは、種類と効果を合わせるのは継承した側の責任 (docs/decisions/0018)。
+        /// </summary>
         /// <param name="name">名前。空白だけは不可。</param>
         /// <param name="kind">効果の種類。</param>
         /// <param name="cost">使うときのコスト。0 以上。</param>

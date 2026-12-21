@@ -13,12 +13,15 @@ namespace Chess.Core.Cards
         /// 手札のカードを使う。順番は「効果を与えられるか確かめる → コストを払って捨て札に置く → 効果を与える」(#21 で決定)。
         /// 効果を与えられないとき・手札にないとき・コストが足りないときは、手札・捨て札・コストを変えず、効果も与えない。
         /// </summary>
+        /// <typeparam name="TCard">手札のカードの型。ジェネリックにしているのは、カードの型を引数に持つ呼び出し側
+        /// (#23 の Match&lt;TCard&gt; など) が where TCard : Card を付けるだけで呼べるようにするため。</typeparam>
         /// <param name="cards">使うプレイヤーの手札とコスト。</param>
         /// <param name="card">使うカード。</param>
         /// <param name="context">使う場面。</param>
         /// <returns>結果。</returns>
         /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
-        public static PlayResult TryUse(PlayerCards<Card> cards, Card card, CardContext context)
+        public static PlayResult TryUse<TCard>(PlayerCards<TCard> cards, TCard card, CardContext context)
+            where TCard : Card
         {
             if (cards == null) throw new ArgumentNullException(nameof(cards));
             if (card == null) throw new ArgumentNullException(nameof(card));

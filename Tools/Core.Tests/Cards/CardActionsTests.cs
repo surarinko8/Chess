@@ -15,7 +15,7 @@ namespace Chess.Core.Tests.Cards
     {
         private static readonly GameConfig Config = GameConfig.Standard;
 
-        /// <summary>効果を与えた回数と、そのときの手札・捨て札を記録する仮のカード。</summary>
+        /// <summary>効果を与えた回数と、そのときの手札・捨て札・コストの残りを記録する仮のカード。</summary>
         private sealed class RecordingCard : SpecialCard
         {
             public bool Applicable = true;
@@ -23,6 +23,8 @@ namespace Chess.Core.Tests.Cards
             public PlayerCards<Card> Owner;
             public bool WasInHandWhenApplied;
             public int DiscardCountWhenApplied;
+            public TurnCost TurnCost;
+            public int CostRemainingWhenApplied;
             public CardContext LastContext;
 
             public RecordingCard(int cost) : base("仮の特殊", cost, DeckType.Common)
@@ -37,6 +39,7 @@ namespace Chess.Core.Tests.Cards
                 LastContext = context;
                 WasInHandWhenApplied = Owner.Hand.Contains<Card>(this);
                 DiscardCountWhenApplied = Owner.DiscardCount;
+                CostRemainingWhenApplied = TurnCost.Remaining;
             }
         }
 
@@ -65,6 +68,7 @@ namespace Chess.Core.Tests.Cards
             var card = new RecordingCard(2);
             var cards = MakeWithHand(new Card[] { card }, 5, out var cost);
             card.Owner = cards;
+            card.TurnCost = cost;
             var context = MakeContext();
 
             var result = CardActions.TryUse(cards, card, context);
@@ -75,7 +79,8 @@ namespace Chess.Core.Tests.Cards
             Assert.That(cards.DiscardCount, Is.EqualTo(1));
             Assert.That(card.AppliedCount, Is.EqualTo(1));
             Assert.That(card.LastContext, Is.SameAs(context));
-            // 効果を与えるときには、もう手札から捨て札に移っている (#21 で決めた順番)。
+            // 効果を与えるときには、もうコストを払い、手札から捨て札に移っている (#21 で決めた順番)。
+            Assert.That(card.CostRemainingWhenApplied, Is.EqualTo(3));
             Assert.That(card.WasInHandWhenApplied, Is.False);
             Assert.That(card.DiscardCountWhenApplied, Is.EqualTo(1));
         }
@@ -107,7 +112,8 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(result, Is.EqualTo(PlayResult.NotEnoughCost));
             Assert.That(cost.Remaining, Is.EqualTo(2));
-            Assert.That(cards.Hand, Does.Contain(card));
+            Assert.That(cards.Hand, Is.EqualTo(new Card[] { card }));
+            Assert.That(cards.DiscardCount, Is.EqualTo(0));
             Assert.That(card.AppliedCount, Is.EqualTo(0));
         }
 
@@ -123,7 +129,31 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(result, Is.EqualTo(PlayResult.NotInHand));
             Assert.That(cost.Remaining, Is.EqualTo(5));
+            Assert.That(cards.Hand, Is.EqualTo(new Card[] { inHand }));
+            Assert.That(cards.DiscardCount, Is.EqualTo(0));
             Assert.That(notInHand.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カードの型を絞った手札からも使える()
+        {
+            // #23 の Match<TCard> が where TCard : Card を付けるだけで呼べるよう、TryUse はジェネリックにしてある。
+            var card = new HealCard("仮の回復", 1, DeckType.Bishop, 3);
+            var pile = new DeckPile<HealCard>(new[] { card }, new Random(1));
+            var cost = new TurnCost(new FixedCostSupply(5));
+            cost.StartTurn(1);
+            var cards = new PlayerCards<HealCard>(pile, cost, Config);
+            cards.DrawFree(1);
+            var context = MakeContext();
+            context.User.Health.Damage(5);
+
+            var result = CardActions.TryUse(cards, card, context);
+
+            Assert.That(result, Is.EqualTo(PlayResult.Success));
+            Assert.That(context.User.Health.Current, Is.EqualTo(18));
+            Assert.That(cost.Remaining, Is.EqualTo(4));
+            Assert.That(cards.Hand.Count, Is.EqualTo(0));
+            Assert.That(cards.DiscardCount, Is.EqualTo(1));
         }
 
         [Test]

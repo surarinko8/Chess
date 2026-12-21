@@ -55,8 +55,11 @@
   駒の種類からデッキタイプへの対応は `DeckTypeExtensions.ToDeckType`、デッキに入れられるかは `DeckTypeExtensions.IsUsableBy` で調べる。
 - 効果を与えるのに必要なものは `CardContext` (使った駒と盤) で渡す。試合全体の状態は持たせない (#23 が持つ)。
 - `AttackCard` は抽象クラスにし、範囲とダメージは #22 で足す。
+- `Card` のコンストラクタは `protected` のままにし、種類を引数で受ける。中間クラスを通さずに `Card` を直接継承するときは、種類と効果を合わせるのは継承した側の責任。
+  そのため画面は、効果に関わる判定を種類 (`Kind`) ではなく中間クラス (`card is HealCard` など) で行う。
+- `HealCard.Apply` は `sealed` にした。継承したクラスが効果を上書きすると、使う前の問い合わせ (`PreviewHealAmount` / `HasNoEffect`) と実際の効果がずれるため。継承では使える条件 (`CanApply`) だけを足せる。
 - `Apply` は Core の外から呼べないようにし (`protected internal`)、コストを払わずに効果だけを与えられないようにした。
-- 使う入り口は `CardActions.TryUse(PlayerCards<Card>, Card, CardContext)`。順番は「効果を与えられるか確かめる (`CanApply`) → コストを払って捨て札に置く (`PlayerCards.TryPlay`) → 効果を与える (`Apply`)」。
+- 使う入り口は `CardActions.TryUse<TCard>(PlayerCards<TCard>, TCard, CardContext) where TCard : Card`。順番は「効果を与えられるか確かめる (`CanApply`) → コストを払って捨て札に置く (`PlayerCards.TryPlay`) → 効果を与える (`Apply`)」。
   - 与えられない・手札にない・コストが足りないときは、手札・捨て札・コストを変えず、効果も与えない。
   - 捨て札に置いてから効果を与えるので、ドローする効果などは使ったカードの分だけ手札が空いた状態で動く。
 - 体力が満タンでも回復カードは使える (上限で切られるだけ)。満タンのときは画面で注意書きを出す (ユーザーの指示、画面は #26)。
@@ -67,4 +70,5 @@
 - 新しいカードは種類ごとの中間クラスを継承して作る。値だけが違う回復カードは `HealCard` のインスタンスとして作れる。各駒の具体的なカードは #13 で決める。
 - カードの定義は 1 か所 (カタログ) で作り、デッキにはそのインスタンスを入れる。
 - 攻撃範囲 (#22) は `AttackCard` に範囲を足し、必要なら `CardContext` に項目を足す。
+- `CardActions.TryUse` はジェネリックなので、ターン進行 (#23) の `Match<TCard>` からカードを使うとき (#73) は、`Match` に `where TCard : Card` を足すだけで呼べる。
 - 画面 (#26) は `CanApply` で使えないカードを見分け、`HealCard.HasNoEffect` で満タンの注意書きを出す。

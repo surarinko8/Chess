@@ -8,6 +8,7 @@ namespace Chess.Core.Cards
     /// 体力が満タンでも使える (上限で切られるだけ)。満タンで効果がないことは、画面 (#26) が注意書きを出せるよう
     /// <see cref="HasNoEffect"/> で使う前に問い合わせられる。
     /// 各駒の具体的な回復カードは、名前と値を変えたこのクラスのインスタンスとして作れる (#13)。
+    /// 継承したクラスは使える条件 (<see cref="CanApply"/>) だけを足せ、効果 (Apply) は上書きできない。
     /// </summary>
     public class HealCard : Card
     {
@@ -66,9 +67,12 @@ namespace Chess.Core.Cards
             return PreviewHealAmount(context) == 0;
         }
 
-        /// <summary>使った駒の体力を回復する。</summary>
+        /// <summary>
+        /// 使った駒の体力を回復する。継承したクラスが上書きすると <see cref="PreviewHealAmount"/> / <see cref="HasNoEffect"/> と
+        /// 実際の効果がずれるので sealed にしている。継承では <see cref="CanApply"/> (使える条件) だけを足せる。
+        /// </summary>
         /// <param name="context">使う場面。</param>
-        protected internal override void Apply(CardContext context)
+        protected internal sealed override void Apply(CardContext context)
         {
             context.User.Health.Heal(Amount);
         }

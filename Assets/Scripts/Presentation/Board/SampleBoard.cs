@@ -24,12 +24,27 @@ namespace Chess.Presentation.Board
         /// <returns>駒を2つ置いた盤。</returns>
         public static GameBoard Create(GameConfig config)
         {
+            return Create(config, out _, out _);
+        }
+
+        /// <summary>
+        /// サンプルの盤面を作り、置いた駒も返す。試合 (Match) を作るときに、各プレイヤーの駒として渡すため。
+        /// 盤面は <see cref="Create(GameConfig)"/> と同じ。
+        /// </summary>
+        /// <param name="config">盤の広さと駒の体力を持つ設定。</param>
+        /// <param name="player1Piece">1P の駒 (ナイト)。</param>
+        /// <param name="player2Piece">2P の駒 (クイーン)。</param>
+        /// <returns>駒を2つ置いた盤。</returns>
+        public static GameBoard Create(GameConfig config, out Piece player1Piece, out Piece player2Piece)
+        {
             var board = new GameBoard(config);
 
             // 2つの駒を隣り合う列に置くと、斜めの視点でも重ならずに両方見える
             int middle = config.BoardWidth / 2;
-            board.Place(new Piece(PieceKind.Knight, PlayerSide.Player1, config), new BoardPosition(middle - 1, 0));
-            board.Place(new Piece(PieceKind.Queen, PlayerSide.Player2, config), new BoardPosition(middle, config.BoardHeight - 1));
+            player1Piece = new Piece(PieceKind.Knight, PlayerSide.Player1, config);
+            player2Piece = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
+            board.Place(player1Piece, new BoardPosition(middle - 1, 0));
+            board.Place(player2Piece, new BoardPosition(middle, config.BoardHeight - 1));
             return board;
         }
     }

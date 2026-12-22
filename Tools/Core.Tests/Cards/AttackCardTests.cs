@@ -226,5 +226,33 @@ namespace Chess.Core.Tests.Cards
             Assert.That(Attack(range, friendly: false).HasTarget(context, buffer), Is.False);
             Assert.That(Attack(range, friendly: true).HasTarget(context, buffer), Is.True);
         }
+
+        [Test]
+        public void 相対範囲_使った駒が盤上にいなければ範囲は空()
+        {
+            var board = new GameBoard(Config);
+            var user = new Piece(PieceKind.Pawn, PlayerSide.Player1, Config);
+            var range = new RelativeRange(new[] { new RangeOffset(1, 0) });
+
+            Assert.That(Positions(range, new CardContext(user, board)), Is.Empty);
+        }
+
+        [Test]
+        public void 範囲のコンストラクタにnullを渡すと例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => new RelativeRange(null));
+            Assert.Throws<ArgumentNullException>(() => new AbsoluteRange(null));
+        }
+
+        [Test]
+        public void HasTargetにnullを渡すと例外()
+        {
+            var board = new GameBoard(Config);
+            var user = Place(board, PlayerSide.Player1, 1, 1);
+            var card = Attack(new AbsoluteRange(new BoardPosition[0]));
+
+            Assert.Throws<ArgumentNullException>(() => card.HasTarget(null, new List<BoardPosition>()));
+            Assert.Throws<ArgumentNullException>(() => card.HasTarget(new CardContext(user, board), null));
+        }
     }
 }

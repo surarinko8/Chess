@@ -82,7 +82,7 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面。</param>
         protected internal sealed override void Apply(CardContext context)
         {
-            // 使うのは 1 回の操作につき 1 回なので、ここでは一覧を新しく作る。
+            // 使うのは 1 回の操作につき 1 回だけなので、一覧を新しく作っても docs/decisions/0012 の範囲内 (毎フレームや繰り返しの生成ではない)。
             var positions = new List<BoardPosition>();
             Range.GetPositions(context, positions);
             foreach (var position in positions)

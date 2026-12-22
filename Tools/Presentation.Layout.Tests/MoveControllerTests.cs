@@ -214,7 +214,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void 試合の駒でなければ自分の持ち主の駒でも選べない()
         {
-            // 試合が動かすのは各プレイヤーの駒 1 つだけ (docs/design/game-design.md「盤と配置」)。それ以外の駒を選ぶと、動かす駒を取り違える
+            // 試合が動かすのは各プレイヤーの駒 1 つだけ (docs/design/game-design.md「概要」)。それ以外の駒を選ぶと、動かす駒を取り違える
             board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player1, config), new BoardPosition(0, 5));
 
             var result = controller.SelectSquare(new BoardPosition(0, 5));

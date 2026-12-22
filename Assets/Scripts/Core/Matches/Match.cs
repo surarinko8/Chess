@@ -39,7 +39,7 @@ namespace Chess.Core.Matches
         /// <summary><see cref="Start"/> を呼んだか。</summary>
         public bool IsStarted { get; private set; }
 
-        /// <summary>先攻 (白) のプレイヤー。作るときに乱数で決まる。</summary>
+        /// <summary>先攻 (白) のプレイヤー。作るときに乱数で決まるか、作るときに指定する。</summary>
         public PlayerSide FirstPlayer => _order.FirstPlayer;
 
         /// <summary>後攻 (黒) のプレイヤー。最初に 1 枚多くドローする。</summary>

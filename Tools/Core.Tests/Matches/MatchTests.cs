@@ -436,6 +436,32 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
+        public void 移動のコスト_残りが移動のコスト以上なら払える()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.True);
+        }
+
+        [Test]
+        public void 移動のコスト_残りが移動のコストより少なければ払えない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost - 1));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+        }
+
+        [Test]
+        public void 移動のコスト_移動して使い切ると払えなくなる()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+
+            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+        }
+
+        [Test]
         public void 移動できるマス_手番の駒の移動先を書く()
         {
             var match = MakeStarted();

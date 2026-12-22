@@ -4,7 +4,6 @@ using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Matches;
 using Chess.Core.Pieces;
-using Chess.Core.Turns;
 
 namespace Chess.Presentation.Layout
 {
@@ -135,7 +134,7 @@ namespace Chess.Presentation.Layout
             {
                 // 前の選択を残さない
                 Cancel();
-                return match.GetPlayer(piece.Owner).RemainingCost >= TurnActions.MoveCost
+                return match.GetPlayer(piece.Owner).CanPayMoveCost
                     ? SquareSelectionResult.NoDestination
                     : SquareSelectionResult.InsufficientCost;
             }

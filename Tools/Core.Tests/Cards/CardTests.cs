@@ -25,13 +25,7 @@ namespace Chess.Core.Tests.Cards
         /// <summary>種類ごとの中間クラスが種類を決めることを確かめるための仮のカード。</summary>
         private sealed class TestAttack : AttackCard
         {
-            public TestAttack() : base("仮の攻撃", 1, DeckType.Rook)
-            {
-            }
-
-            public override bool CanApply(CardContext context) => true;
-
-            protected override void Apply(CardContext context)
+            public TestAttack() : base("仮の攻撃", 1, DeckType.Rook, new AbsoluteRange(new Chess.Core.Board.BoardPosition[0]), 1, false)
             {
             }
         }

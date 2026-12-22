@@ -17,6 +17,12 @@ namespace Chess.Core.Health
         /// <summary>最大体力。</summary>
         public int Max { get; }
 
+        /// <summary>
+        /// 試合中に一番低くなったときの体力。始めは最大体力で、ダメージで下がり、回復しても戻らない。
+        /// 15 ターンで決着しないときに、相手をどこまで削ったかを比べるために使う (docs/design/game-design.md「勝敗」、#23)。
+        /// </summary>
+        public int Lowest { get; private set; }
+
         /// <summary>回復で最大体力を超えてよいか。</summary>
         private readonly bool _allowOverheal;
 
@@ -29,6 +35,7 @@ namespace Chess.Core.Health
         {
             Max = config.MaxHealth;
             Current = Max;
+            Lowest = Max;
             _allowOverheal = config.AllowOverheal;
         }
 
@@ -40,9 +47,10 @@ namespace Chess.Core.Health
             RequirePositive(amount, nameof(amount));
             // 戦闘不能の駒は何もしない (体力は 0 のまま)。
             Current = Math.Max(0, Current - amount);
+            Lowest = Math.Min(Lowest, Current);
         }
 
-        /// <summary>回復する。戦闘不能なら何もしない。上限は GameConfig.AllowOverheal に従う。</summary>
+        /// <summary>回復する。戦闘不能なら何もしない。上限は GameConfig.AllowOverheal に従う。最低値 (<see cref="Lowest"/>) は変えない。</summary>
         /// <param name="amount">回復量。1 以上。</param>
         /// <exception cref="ArgumentOutOfRangeException">amount が 0 以下のとき。</exception>
         public void Heal(int amount)

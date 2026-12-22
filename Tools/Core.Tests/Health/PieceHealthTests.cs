@@ -178,6 +178,57 @@ namespace Chess.Core.Tests.Health
             Assert.That(h.Current, Is.EqualTo(5));
         }
 
+        [Test]
+        public void 回復する量の見込み_上限で切られた量を返し体力は変えない()
+        {
+            var h = new PieceHealth(Config(5, overheal: false));
+            Assert.That(h.PreviewHeal(3), Is.EqualTo(0));
+
+            h.Damage(2);
+            Assert.That(h.PreviewHeal(3), Is.EqualTo(2));
+            Assert.That(h.PreviewHeal(1), Is.EqualTo(1));
+            Assert.That(h.Current, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void 回復する量の見込み_超過可なら全量で戦闘不能なら0()
+        {
+            var over = new PieceHealth(Config(5, overheal: true));
+            Assert.That(over.PreviewHeal(3), Is.EqualTo(3));
+
+            var defeated = new PieceHealth(Config(5));
+            defeated.Damage(5);
+            Assert.That(defeated.PreviewHeal(3), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 回復する量の見込みは実際の回復と一致する()
+        {
+            foreach (var overheal in new[] { false, true })
+            {
+                for (var damage = 1; damage <= 5; damage++)
+                {
+                    for (var amount = 1; amount <= 6; amount++)
+                    {
+                        var h = new PieceHealth(Config(5, overheal));
+                        h.Damage(damage);
+                        var before = h.Current;
+                        var preview = h.PreviewHeal(amount);
+                        h.Heal(amount);
+                        Assert.That(h.Current - before, Is.EqualTo(preview), $"overheal={overheal} damage={damage} amount={amount}");
+                    }
+                }
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        public void 回復する量の見込みに0以下を渡すと例外(int amount)
+        {
+            var h = new PieceHealth(Config());
+            Assert.Throws<ArgumentOutOfRangeException>(() => h.PreviewHeal(amount));
+        }
+
         [TestCase(0)]
         [TestCase(-1)]
         public void 回復量が0以下なら例外で体力は変わらない(int amount)

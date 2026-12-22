@@ -56,14 +56,35 @@ namespace Chess.Core.Health
         public void Heal(int amount)
         {
             RequirePositive(amount, nameof(amount));
+            Current = HealedValue(amount);
+        }
+
+        /// <summary>
+        /// 回復した場合に実際に増える量を返す。体力は変えない。
+        /// 回復カードを使う前に「満タンで効果がない」ことを画面 (#26) が知るために使う。
+        /// </summary>
+        /// <param name="amount">回復量。1 以上。</param>
+        /// <returns>上限で切った後の増える量。戦闘不能か、超過不可で満タンなら 0。</returns>
+        /// <exception cref="ArgumentOutOfRangeException">amount が 0 以下のとき。</exception>
+        public int PreviewHeal(int amount)
+        {
+            RequirePositive(amount, nameof(amount));
+            return HealedValue(amount) - Current;
+        }
+
+        /// <summary>回復した後の体力を計算する。体力は変えない。<see cref="Heal"/> と <see cref="PreviewHeal"/> で同じ計算を使うために分けている。</summary>
+        /// <param name="amount">回復量。1 以上。</param>
+        /// <returns>回復した後の体力。</returns>
+        private int HealedValue(int amount)
+        {
             // 戦闘不能の駒は復活しない。
             if (IsDefeated)
             {
-                return;
+                return Current;
             }
             var healed = Current + amount;
             // 超過不可のときだけ上限で切る。既に上限超過の体力は減らさない。
-            Current = _allowOverheal ? healed : Math.Max(Current, Math.Min(Max, healed));
+            return _allowOverheal ? healed : Math.Max(Current, Math.Min(Max, healed));
         }
 
         /// <summary>値が 1 以上であることを確かめる。</summary>

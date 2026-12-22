@@ -108,8 +108,35 @@ namespace Chess.Core.Cards
             return drawn;
         }
 
-        /// <summary>手札のカードを使って捨て札に置く。</summary>
+        /// <summary>
+        /// 手札のカードをコストを払って使い、捨て札に置く (docs/design/game-design.md「デッキと手札」「ターンとコスト」)。
+        /// 手札にないときとコストが足りないときは、手札・捨て札・コストを変えない。
+        /// コストはカードの型に依存しないよう呼び出し側が渡す (<see cref="Card"/> なら <see cref="Card.Cost"/>)。
+        /// 効果は与えない。<see cref="Card"/> を効果ごと使うときは <see cref="CardActions.TryUse"/> を使う。
+        /// </summary>
         /// <param name="card">使うカード。</param>
+        /// <param name="cost">払うコスト。0 以上。</param>
+        /// <returns>結果。</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="cost"/> が負のとき。</exception>
+        public PlayResult TryPlay(TCard card, int cost)
+        {
+            // 負のコストは呼び出し側の誤りで CanPay が例外にする。手札の有無にかかわらず止めるため、先に調べる。
+            var canPay = _cost.CanPay(cost);
+            if (!_hand.Contains(card))
+            {
+                return PlayResult.NotInHand;
+            }
+            if (!canPay)
+            {
+                return PlayResult.NotEnoughCost;
+            }
+            _cost.TryPay(cost);
+            Discard(card);
+            return PlayResult.Success;
+        }
+
+        /// <summary>手札のカードをコストを払わずに捨て札に置く。コストを払って使うときは <see cref="TryPlay"/> を使う。</summary>
+        /// <param name="card">捨てるカード。</param>
         /// <returns>手札にあって捨てられたら true。</returns>
         public bool Discard(TCard card)
         {

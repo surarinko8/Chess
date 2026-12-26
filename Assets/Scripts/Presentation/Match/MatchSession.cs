@@ -124,11 +124,17 @@ namespace Chess.Presentation.Match
         /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
         private PlacementController placement;
 
+        /// <summary>次の試合の先攻の割り当てに使う、外から渡された乱数。なければ null (試合を作るときに乱数を作る)。</summary>
+        private System.Random matchRandom;
+
         /// <summary>1ターンのコスト。初期配置が終わって試合を作るときに使う。</summary>
         private int currentCostForTurn;
 
         /// <summary>手番が替わったときのメッセージの形。{0} は手番になった人。仕様に決まりがない補助の表示で、文言は仮。</summary>
         private const string TurnChangedFormat = "{0} の手番です";
+
+        /// <summary>インスペクターで設定した 1 ターンのコスト。撮影のプレビューが、同じコストで乱数だけ指定して始めるために読む。</summary>
+        public int CostPerTurn => costPerTurn;
 
         /// <summary>初期配置の間か。</summary>
         public bool IsPlacing => placement != null;
@@ -242,6 +248,18 @@ namespace Chess.Presentation.Match
         /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
         public void StartSession(int costForTurn)
         {
+            StartSession(costForTurn, null);
+        }
+
+        /// <summary>
+        /// サンプルの盤面と、指定のコストと乱数で試合を作って始める。
+        /// 先攻の割り当て (Q-06) に使う乱数を外から渡せるので、撮影 (Editor のプレビュー) では先攻を固定できる (乱数は注入する、docs/architecture.md)。
+        /// </summary>
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
+        public void StartSession(int costForTurn, System.Random firstPlayerRandom)
+        {
+            matchRandom = firstPlayerRandom;
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
             placement = null;
@@ -262,13 +280,16 @@ namespace Chess.Presentation.Match
         {
             // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
             var random = new System.Random();
+            // 先攻の割り当て用。渡されていなければ実行ごとに違う乱数 (一度使ったら捨てる。初期配置のあとの試合は常に乱数)
+            System.Random firstRandom = matchRandom ?? new System.Random();
+            matchRandom = null;
             // 先攻 (白) は乱数で割り当てる (Q-06)。手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new FixedCostSupply(currentCostForTurn),
-                random);
+                firstRandom);
             match.Start();
             controller = new MoveController(match);
             RefreshEndTurnButton();

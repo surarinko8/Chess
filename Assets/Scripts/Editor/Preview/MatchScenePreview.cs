@@ -174,13 +174,25 @@ namespace Chess.Editor.Preview
             }
 
             // コスト不足は、コストが 0 のターンで駒を選んで作る
-            if (state == PreviewState.InsufficientCost) session.StartSession(0);
-            else session.StartSession();
+            // 先攻は 1P に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう 1P が先攻になる乱数を渡す
+            System.Random firstIsPlayer1 = CreateRandomFirstPlayer1();
+            if (state == PreviewState.InsufficientCost) session.StartSession(0, firstIsPlayer1);
+            else session.StartSession(session.CostPerTurn, firstIsPlayer1);
 
             if (state == PreviewState.None) return;
             if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
             {
                 session.OnSquareSelected(position);
+            }
+        }
+
+        /// <summary>白黒の割り当てで最初に 1P が先攻 (白) になる乱数を作る。Match は最初に Next(2) を 1 回引き、0 なら 1P が先攻。</summary>
+        /// <returns>最初の Next(2) が 0 になる乱数。</returns>
+        private static System.Random CreateRandomFirstPlayer1()
+        {
+            for (int seed = 0; ; seed++)
+            {
+                if (new System.Random(seed).Next(2) == 0) return new System.Random(seed);
             }
         }
 

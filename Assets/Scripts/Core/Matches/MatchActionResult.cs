@@ -1,8 +1,8 @@
 namespace Chess.Core.Matches
 {
     /// <summary>
-    /// 試合への操作 (移動・ドロー・手番の終了) の結果。成功以外では試合の状態は変わらない。
-    /// 画面 (#27) や CPU・オンラインが、断られた理由を見分けられるように 1 つの列挙型にまとめる (docs/decisions/0019)。
+    /// 試合への操作 (移動・ドロー・カードの使用・手番の終了) の結果。成功以外では試合の状態は変わらない。
+    /// 画面 (#26、#27) や CPU・オンラインが、断られた理由を見分けられるように 1 つの列挙型にまとめる (docs/decisions/0019)。
     /// </summary>
     public enum MatchActionResult
     {
@@ -26,5 +26,11 @@ namespace Chess.Core.Matches
 
         /// <summary>山札にも捨て札にも引けるカードがない。</summary>
         NoCards,
+
+        /// <summary>使おうとしたカードが手札にない。</summary>
+        NotInHand,
+
+        /// <summary>この場面ではカードの効果を与えられない (Card.CanApply が false)。</summary>
+        CannotApply,
     }
 }

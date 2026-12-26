@@ -44,10 +44,57 @@ namespace Chess.Core.Tests.Matches
             }
         }
 
-        /// <summary>失敗した操作で変わってはいけない値 (コストの残り・手札・山札の枚数) をまとめて取る。</summary>
-        private static (int Cost, int Hand, int Deck) Snapshot(PlayerState<int> player)
+        /// <summary>
+        /// テスト用のカード。番号で見分け、効果を与えた回数と場面を記録する。
+        /// 効果を与えられるか (<see cref="Applicable"/>) をテストから切り替えられる。
+        /// </summary>
+        private sealed class TestCard : SpecialCard
         {
-            return (player.RemainingCost, player.Hand.Count, player.DeckCount);
+            /// <summary>デッキの中の番号。1P は 1 から、2P は 101 から。</summary>
+            public int Number { get; }
+
+            /// <summary>CanApply が返す値。</summary>
+            public bool Applicable = true;
+
+            /// <summary>効果を与えた回数。</summary>
+            public int AppliedCount;
+
+            /// <summary>最後に効果を与えたときの場面。</summary>
+            public CardContext LastContext;
+
+            public TestCard(int number, int cost) : base("仮のカード" + number, cost, DeckType.Common)
+            {
+                Number = number;
+            }
+
+            public override bool CanApply(CardContext context) => Applicable;
+
+            protected override void Apply(CardContext context)
+            {
+                AppliedCount++;
+                LastContext = context;
+            }
+        }
+
+        /// <summary>山札に入れるカードのコスト。</summary>
+        private const int CardCost = 2;
+
+        /// <summary>番号 start から count 枚のカードを作る。</summary>
+        private static IEnumerable<TestCard> Cards(int start, int count)
+        {
+            return Enumerable.Range(start, count).Select(n => new TestCard(n, CardCost)).ToList();
+        }
+
+        /// <summary>手札の番号の並び。</summary>
+        private static int[] Numbers(IEnumerable<TestCard> hand)
+        {
+            return hand.Select(c => c.Number).ToArray();
+        }
+
+        /// <summary>失敗した操作で変わってはいけない値 (コストの残り・手札・山札・捨て札の枚数) をまとめて取る。</summary>
+        private static (int Cost, int Hand, int Deck, int Discard) Snapshot(PlayerState<TestCard> player)
+        {
+            return (player.RemainingCost, player.Hand.Count, player.DeckCount, player.DiscardCount);
         }
 
         private Piece _piece1;
@@ -57,7 +104,7 @@ namespace Chess.Core.Tests.Matches
         /// <summary>
         /// 1P の駒を (3, 0)、2P の駒を (3, 7) に置いた盤で試合を作る。デッキは 30 枚 (シード固定でシャッフル)。
         /// </summary>
-        private Match<int> Make(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
+        private Match<TestCard> Make(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
         {
             var config = new GameConfig(8, 8, 20, turnLimit, false);
             _board = new GameBoard(config);
@@ -65,15 +112,15 @@ namespace Chess.Core.Tests.Matches
             _piece2 = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
             _board.Place(_piece1, new BoardPosition(3, 0));
             _board.Place(_piece2, new BoardPosition(3, 7));
-            return new Match<int>(
+            return new Match<TestCard>(
                 config, _board, _piece1, _piece2,
-                new DeckPile<int>(Enumerable.Range(1, deckSize), new Random(1)),
-                new DeckPile<int>(Enumerable.Range(101, deckSize), new Random(2)),
+                new DeckPile<TestCard>(Cards(1, deckSize), new Random(1)),
+                new DeckPile<TestCard>(Cards(101, deckSize), new Random(2)),
                 supply ?? new FixedCostSupply(3),
                 new FixedRandom(whiteRandom));
         }
 
-        private Match<int> MakeStarted(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
+        private Match<TestCard> MakeStarted(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
         {
             var match = Make(whiteRandom, supply, deckSize, turnLimit);
             match.Start();
@@ -91,18 +138,18 @@ namespace Chess.Core.Tests.Matches
             var p2 = new Piece(PieceKind.Pawn, PlayerSide.Player2, config);
             board.Place(p1, new BoardPosition(0, 0));
             board.Place(p2, new BoardPosition(0, 7));
-            DeckPile<int> Deck() => new DeckPile<int>(Enumerable.Range(1, 30), new Random(1));
+            DeckPile<TestCard> Deck() => new DeckPile<TestCard>(Cards(1, 30), new Random(1));
             var supply = new FixedCostSupply(3);
             var random = new Random(1);
 
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(null, board, p1, p2, Deck(), Deck(), supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, null, p1, p2, Deck(), Deck(), supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, null, p2, Deck(), Deck(), supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, p1, null, Deck(), Deck(), supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, p1, p2, null, Deck(), supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, p1, p2, Deck(), null, supply, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, p1, p2, Deck(), Deck(), null, random));
-            Assert.Throws<ArgumentNullException>(() => new Match<int>(config, board, p1, p2, Deck(), Deck(), supply, null));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(null, board, p1, p2, Deck(), Deck(), supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, null, p1, p2, Deck(), Deck(), supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, null, p2, Deck(), Deck(), supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, null, Deck(), Deck(), supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, null, Deck(), supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, Deck(), null, supply, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, Deck(), Deck(), null, random));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, Deck(), Deck(), supply, null));
         }
 
         [Test]
@@ -115,8 +162,8 @@ namespace Chess.Core.Tests.Matches
             board.Place(p1, new BoardPosition(0, 0));
             board.Place(p2, new BoardPosition(0, 7));
 
-            Assert.Throws<ArgumentException>(() => new Match<int>(config, board, p2, p1,
-                new DeckPile<int>(new int[0], new Random(1)), new DeckPile<int>(new int[0], new Random(1)),
+            Assert.Throws<ArgumentException>(() => new Match<TestCard>(config, board, p2, p1,
+                new DeckPile<TestCard>(new TestCard[0], new Random(1)), new DeckPile<TestCard>(new TestCard[0], new Random(1)),
                 new FixedCostSupply(3), new Random(1)));
         }
 
@@ -129,8 +176,8 @@ namespace Chess.Core.Tests.Matches
             var p2 = new Piece(PieceKind.Pawn, PlayerSide.Player2, config);
             board.Place(p1, new BoardPosition(0, 0));
 
-            Assert.Throws<ArgumentException>(() => new Match<int>(config, board, p1, p2,
-                new DeckPile<int>(new int[0], new Random(1)), new DeckPile<int>(new int[0], new Random(1)),
+            Assert.Throws<ArgumentException>(() => new Match<TestCard>(config, board, p1, p2,
+                new DeckPile<TestCard>(new TestCard[0], new Random(1)), new DeckPile<TestCard>(new TestCard[0], new Random(1)),
                 new FixedCostSupply(3), new Random(1)));
         }
 
@@ -143,6 +190,7 @@ namespace Chess.Core.Tests.Matches
             Assert.Throws<InvalidOperationException>(() => match.TryMove(PlayerSide.Player1, Direction.Up));
             Assert.Throws<InvalidOperationException>(() => match.TryDraw(PlayerSide.Player1));
             Assert.Throws<InvalidOperationException>(() => match.EndTurn(PlayerSide.Player1));
+            Assert.Throws<InvalidOperationException>(() => match.TryUseCard(PlayerSide.Player1, new TestCard(1, 0)));
         }
 
         [Test]
@@ -166,6 +214,66 @@ namespace Chess.Core.Tests.Matches
             Assert.That(white2.ActivePlayer, Is.EqualTo(PlayerSide.Player2));
         }
 
+        /// <summary>先攻を指定して、1P を (3, 0)、2P を (3, 7) に置いた盤で試合を作る。</summary>
+        private Match<TestCard> MakeWithFirst(PlayerSide firstPlayer)
+        {
+            var config = Config;
+            _board = new GameBoard(config);
+            _piece1 = new Piece(PieceKind.Knight, PlayerSide.Player1, config);
+            _piece2 = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
+            _board.Place(_piece1, new BoardPosition(3, 0));
+            _board.Place(_piece2, new BoardPosition(3, 7));
+            return new Match<TestCard>(
+                config, _board, _piece1, _piece2,
+                new DeckPile<TestCard>(Cards(1, 30), new Random(1)),
+                new DeckPile<TestCard>(Cards(101, 30), new Random(2)),
+                new FixedCostSupply(3), firstPlayer);
+        }
+
+        [Test]
+        public void 先攻後攻_先攻を指定して作るとその人が先攻で手番を持つ()
+        {
+            var first1 = MakeWithFirst(PlayerSide.Player1);
+            first1.Start();
+            Assert.That(first1.FirstPlayer, Is.EqualTo(PlayerSide.Player1));
+            Assert.That(first1.ActivePlayer, Is.EqualTo(PlayerSide.Player1));
+            Assert.That(first1.GetPlayer(PlayerSide.Player2).Hand.Count, Is.EqualTo(Config.InitialHandSize + 1));
+
+            var first2 = MakeWithFirst(PlayerSide.Player2);
+            first2.Start();
+            Assert.That(first2.FirstPlayer, Is.EqualTo(PlayerSide.Player2));
+            Assert.That(first2.SecondPlayer, Is.EqualTo(PlayerSide.Player1));
+            Assert.That(first2.ActivePlayer, Is.EqualTo(PlayerSide.Player2));
+        }
+
+        [Test]
+        public void 先攻後攻_定義されていないプレイヤーを先攻に指定すると例外()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => MakeWithFirst((PlayerSide)99));
+        }
+
+        [Test]
+        public void 先攻後攻_先攻を指定して作るときも引数がnullなら例外()
+        {
+            var config = Config;
+            var board = new GameBoard(config);
+            var p1 = new Piece(PieceKind.Pawn, PlayerSide.Player1, config);
+            var p2 = new Piece(PieceKind.Pawn, PlayerSide.Player2, config);
+            board.Place(p1, new BoardPosition(0, 0));
+            board.Place(p2, new BoardPosition(0, 7));
+            DeckPile<TestCard> Deck() => new DeckPile<TestCard>(Cards(1, 30), new Random(1));
+            var supply = new FixedCostSupply(3);
+            const PlayerSide first = PlayerSide.Player1;
+
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(null, board, p1, p2, Deck(), Deck(), supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, null, p1, p2, Deck(), Deck(), supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, null, p2, Deck(), Deck(), supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, null, Deck(), Deck(), supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, null, Deck(), supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, Deck(), null, supply, first));
+            Assert.Throws<ArgumentNullException>(() => new Match<TestCard>(config, board, p1, p2, Deck(), Deck(), null, first));
+        }
+
         [Test]
         public void 開始_先攻に3枚_後攻に1枚多い4枚を配る()
         {
@@ -182,8 +290,8 @@ namespace Chess.Core.Tests.Matches
         {
             var match = MakeStarted();
 
-            Assert.That(match.GetPlayer(PlayerSide.Player1).Hand, Has.All.InRange(1, 30));
-            Assert.That(match.GetPlayer(PlayerSide.Player2).Hand, Has.All.InRange(101, 130));
+            Assert.That(Numbers(match.GetPlayer(PlayerSide.Player1).Hand), Has.All.InRange(1, 30));
+            Assert.That(Numbers(match.GetPlayer(PlayerSide.Player2).Hand), Has.All.InRange(101, 130));
         }
 
         [Test]
@@ -192,7 +300,7 @@ namespace Chess.Core.Tests.Matches
             // シャッフルしなければ、山札の一番上 (末尾) の 30, 29, 28 が配られる。
             var match = MakeStarted();
 
-            Assert.That(match.GetPlayer(PlayerSide.Player1).Hand, Is.Not.EqualTo(new[] { 30, 29, 28 }));
+            Assert.That(Numbers(match.GetPlayer(PlayerSide.Player1).Hand), Is.Not.EqualTo(new[] { 30, 29, 28 }));
         }
 
         [Test]
@@ -328,6 +436,32 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
+        public void 移動のコスト_残りが移動のコスト以上なら払える()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.True);
+        }
+
+        [Test]
+        public void 移動のコスト_残りが移動のコストより少なければ払えない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost - 1));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+        }
+
+        [Test]
+        public void 移動のコスト_移動して使い切ると払えなくなる()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+
+            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+        }
+
+        [Test]
         public void 移動できるマス_手番の駒の移動先を書く()
         {
             var match = MakeStarted();
@@ -394,6 +528,142 @@ namespace Chess.Core.Tests.Matches
 
             Assert.That(match.TryDraw(PlayerSide.Player1), Is.EqualTo(MatchActionResult.NoCards));
             Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
+        }
+
+        // ---- カードの使用 ----
+
+        [Test]
+        public void カード使用_手番の人がコストを払って使い自分の駒と盤に効果を与える()
+        {
+            var match = MakeStarted();
+            var player = match.GetPlayer(PlayerSide.Player1);
+            var card = player.Hand[0];
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.Success));
+            Assert.That(player.RemainingCost, Is.EqualTo(3 - CardCost));
+            Assert.That(player.Hand, Does.Not.Contain(card));
+            Assert.That(player.DiscardCount, Is.EqualTo(1));
+            Assert.That(card.AppliedCount, Is.EqualTo(1));
+            Assert.That(card.LastContext.User, Is.SameAs(_piece1));
+            Assert.That(card.LastContext.Board, Is.SameAs(_board));
+        }
+
+        [Test]
+        public void カード使用_後攻の手番では後攻の駒に効果を与える()
+        {
+            var match = MakeStarted();
+            match.EndTurn(PlayerSide.Player1);
+            var card = match.GetPlayer(PlayerSide.Player2).Hand[0];
+
+            var result = match.TryUseCard(PlayerSide.Player2, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.Success));
+            Assert.That(card.LastContext.User, Is.SameAs(_piece2));
+        }
+
+        [Test]
+        public void カード使用_手番でない人は断り_手札もコストも変わらず効果も与えない()
+        {
+            var match = MakeStarted();
+            match.EndTurn(PlayerSide.Player1);
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+            var card = player1.Hand[0];
+            var before = Snapshot(player1);
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.NotYourTurn));
+            Assert.That(Snapshot(player1), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_決着のあとは断り_手札もコストも変わらず効果も与えない()
+        {
+            var match = MakeStarted();
+            _piece2.Health.Damage(20);
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+            var card = player1.Hand[0];
+            var before = Snapshot(player1);
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.MatchOver));
+            Assert.That(Snapshot(player1), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_打ち切りのあとは断る()
+        {
+            var match = MakeStarted();
+            EndTurns(match, 30);
+            var second = match.GetPlayer(match.SecondPlayer);
+            var card = second.Hand[0];
+            var before = Snapshot(second);
+
+            var result = match.TryUseCard(match.SecondPlayer, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.MatchOver));
+            Assert.That(Snapshot(second), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_手札にないカードは使えない()
+        {
+            var match = MakeStarted();
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+            // 相手の手札のカードは、自分の手札にはない
+            var card = match.GetPlayer(PlayerSide.Player2).Hand[0];
+            var before = Snapshot(player1);
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.NotInHand));
+            Assert.That(Snapshot(player1), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_コストが足りなければ使えない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(CardCost - 1));
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+            var card = player1.Hand[0];
+            var before = Snapshot(player1);
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.NotEnoughCost));
+            Assert.That(Snapshot(player1), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_効果を与えられないカードは使えない()
+        {
+            var match = MakeStarted();
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+            var card = player1.Hand[0];
+            card.Applicable = false;
+            var before = Snapshot(player1);
+
+            var result = match.TryUseCard(PlayerSide.Player1, card);
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.CannotApply));
+            Assert.That(Snapshot(player1), Is.EqualTo(before));
+            Assert.That(card.AppliedCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カード使用_カードがnullなら例外()
+        {
+            var match = MakeStarted();
+
+            Assert.Throws<ArgumentNullException>(() => match.TryUseCard(PlayerSide.Player1, null));
         }
 
         // ---- 体力 0 での決着 ----
@@ -470,7 +740,7 @@ namespace Chess.Core.Tests.Matches
         // ---- 打ち切り ----
 
         /// <summary>手番を、終えた回数だけ進める。手番の人が終える。</summary>
-        private static void EndTurns(Match<int> match, int count)
+        private static void EndTurns(Match<TestCard> match, int count)
         {
             for (var i = 0; i < count; i++)
             {

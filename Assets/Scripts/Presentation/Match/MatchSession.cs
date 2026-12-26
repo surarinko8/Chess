@@ -1,5 +1,7 @@
 using Chess.Core.Board;
+using Chess.Core.Cards;
 using Chess.Core.Config;
+using Chess.Core.Matches;
 using Chess.Core.Pieces;
 using Chess.Core.Turns;
 using Chess.Presentation.Board;
@@ -10,11 +12,17 @@ using UnityEngine;
 namespace Chess.Presentation.Match
 {
     /// <summary>
-    /// 試合の状態 (盤とコスト) の仮の持ち主で、選ばれたマスを移動モード (<see cref="MoveController"/>) に渡し、結果を表示に反映する (Issue #25)。
+    /// 試合 (<see cref="Match{TCard}"/>) を持ち、選ばれたマスを操作の状態 (初期配置の <see cref="PlacementController"/>、
+    /// 移動モードの <see cref="MoveController"/>) に渡して、結果を表示に反映する橋渡し (Issue #25、#73)。
+    /// 盤・コスト・手番・試合の終わりは試合が持ち、判定もそちらに任せる (docs/decisions/0011 の 6-A、0019)。ここではルールを判定しない。
     /// <para>
-    /// 仮のもの: ターンの進行・先攻後攻・初期配置・コストの量は未実装または未決定 (#23、Q-03) のため、
-    /// ここでサンプルの盤面 (<see cref="SampleBoard"/>) と固定のコストで始める。#23 でターン進行ができたら、
-    /// 試合の状態はそちらが持ち、このクラスは表示と操作の橋渡しだけにする (docs/decisions/0011)。
+    /// 試合は初期配置が済んだ盤で作る (docs/decisions/0019)。そのため初期配置の間は試合がなく、配置を終えたときに作る。
+    /// </para>
+    /// <para>
+    /// 仮のもの (決まったら差し替える):
+    /// 先攻は 1P に固定する (白黒の割り当てと手番の切り替えの画面は #27。それまで 1P の駒だけを動かせる従来の動きを保つ)。
+    /// 山札は空 (カードの定義は #13、手札の画面は #26)。1 ターンのコストの量はインスペクターの値 (Q-03)。
+    /// 初期配置の順番は 1P→2P (Q-08)。
     /// </para>
     /// <para>
     /// 入力の方法は知らない。<see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
@@ -89,16 +97,25 @@ namespace Chess.Presentation.Match
         [Min(0.5f)]
         private float messageSeconds = 3f;
 
-        /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
+        /// <summary>今の盤。初期配置の間は配置中の盤、そのあとは試合の盤。<see cref="StartSession()"/> の前は null。</summary>
         private GameBoard board;
 
-        /// <summary>移動モードの状態。<see cref="StartSession()"/> の前と、初期配置の間は null。</summary>
+        /// <summary>試合。<see cref="StartSession()"/> の前と、初期配置の間は null。</summary>
+        private Match<Card> match;
+
+        /// <summary>移動モードの状態。試合と同時に作り、試合がないあいだは null。</summary>
         private MoveController controller;
+
+        /// <summary>初期配置で 1P が置く駒。配置を終えたときに、試合の 1P の駒として渡す。</summary>
+        private Piece placingPlayer1Piece;
+
+        /// <summary>初期配置で 2P が置く駒。配置を終えたときに、試合の 2P の駒として渡す。</summary>
+        private Piece placingPlayer2Piece;
 
         /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
         private PlacementController placement;
 
-        /// <summary>1ターンのコスト。初期配置が終わって移動モードを始めるときに使う。</summary>
+        /// <summary>1ターンのコスト。初期配置が終わって試合を作るときに使う。</summary>
         private int currentCostForTurn;
 
         /// <summary>初期配置の間か。</summary>
@@ -107,9 +124,9 @@ namespace Chess.Presentation.Match
         /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
         public GameBoard Board => board;
 
-        /// <summary>操作するプレイヤー。<see cref="StartSession()"/> の前は 1P。</summary>
+        /// <summary>操作するプレイヤー。初期配置の間は次に置く人、試合が始まったら手番の人。<see cref="StartSession()"/> の前は 1P。</summary>
         public PlayerSide ActivePlayer =>
-            placement != null ? placement.CurrentPlayer : controller != null ? controller.ActivePlayer : PlayerSide.Player1;
+            placement != null ? placement.CurrentPlayer : match != null ? match.ActivePlayer : PlayerSide.Player1;
 
         /// <summary>Play の開始時に、インスペクターのコストで試合を始める。</summary>
         private void Start()
@@ -138,7 +155,7 @@ namespace Chess.Presentation.Match
 
         /// <summary>
         /// 空の盤で初期配置を始める。1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
-        /// 置き終えたら移動モードの操作 (<see cref="MoveController"/>) に移る。
+        /// 置き終えたら試合を作り、移動モードの操作 (<see cref="MoveController"/>) に移る。
         /// 順番と相手の配置の見え方は #8 が決まるまでの仮の扱い (1P→2P の順、互いの配置が見える)。
         /// </summary>
         public void StartPlacement()
@@ -155,19 +172,18 @@ namespace Chess.Presentation.Match
             GameConfig config = GameConfig.Standard;
             board = new GameBoard(config);
             currentCostForTurn = costForTurn;
+            match = null;
             controller = null;
+            placingPlayer1Piece = new Piece(player1Kind, PlayerSide.Player1, config);
+            placingPlayer2Piece = new Piece(player2Kind, PlayerSide.Player2, config);
             // 置く順は 1P→2P (仮、#8)
-            placement = new PlacementController(board, new[]
-            {
-                new Piece(player1Kind, PlayerSide.Player1, config),
-                new Piece(player2Kind, PlayerSide.Player2, config),
-            });
+            placement = new PlacementController(board, new[] { placingPlayer1Piece, placingPlayer2Piece });
             PrepareView();
             RefreshHighlight();
         }
 
         /// <summary>
-        /// サンプルの盤面と、指定のコストで試合の状態を作り、表示と入力に渡す。
+        /// サンプルの盤面と、指定のコストで試合を作って始め、表示と入力に渡す。
         /// 表示の部品 (駒、強調表示の板) はここで1回だけ作り、以降の操作では作らない (docs/decisions/0013)。
         /// </summary>
         /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
@@ -175,21 +191,35 @@ namespace Chess.Presentation.Match
         public void StartSession(int costForTurn)
         {
             GameConfig config = GameConfig.Standard;
-            board = SampleBoard.Create(config);
+            board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
             placement = null;
             currentCostForTurn = costForTurn;
-            controller = CreateMoveController(PlayerSide.Player1);
+            StartMatch(config, player1Piece, player2Piece);
             PrepareView();
         }
 
-        /// <summary>現在の盤と 1 ターンのコストで、移動モードの状態を作る。</summary>
-        /// <param name="activePlayer">操作するプレイヤー。</param>
-        /// <returns>移動モードの状態。</returns>
-        private MoveController CreateMoveController(PlayerSide activePlayer)
+        /// <summary>
+        /// 今の盤 (初期配置が済んだもの) と 1 ターンのコストで試合を作って始め、移動モードの状態を試合につなぐ。
+        /// 作るのは試合の始めの 1 回だけで、操作のたびには作らない。
+        /// </summary>
+        /// <param name="config">設定。</param>
+        /// <param name="player1Piece">盤上にある 1P の駒。</param>
+        /// <param name="player2Piece">盤上にある 2P の駒。</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">1 ターンのコストが負のとき。</exception>
+        private void StartMatch(GameConfig config, Piece player1Piece, Piece player2Piece)
         {
-            var cost = new TurnCost(new FixedCostSupply(currentCostForTurn));
-            cost.StartTurn(1);
-            return new MoveController(board, cost, activePlayer);
+            // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
+            var random = new System.Random();
+            // 先攻は 1P に固定する (仮)。白黒の割り当て (Q-06) を乱数にすると、手番の切り替えの画面 (#27) ができるまでは
+            // 2P が先攻のとき 1P の駒を動かせなくなり、従来の動き (1P の駒を選んで動かす) と撮影の見た目が変わるため
+            match = new Match<Card>(
+                config, board, player1Piece, player2Piece,
+                new DeckPile<Card>(System.Array.Empty<Card>(), random),
+                new DeckPile<Card>(System.Array.Empty<Card>(), random),
+                new FixedCostSupply(currentCostForTurn),
+                PlayerSide.Player1);
+            match.Start();
+            controller = new MoveController(match);
         }
 
         /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
@@ -206,7 +236,7 @@ namespace Chess.Presentation.Match
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
-        /// <summary>マスが選ばれたとき。移動モードの遷移を Core の判定で行い、結果を表示に反映する。</summary>
+        /// <summary>マスが選ばれたとき。初期配置か移動モードの操作に渡し (判定は Core)、結果を表示に反映する。</summary>
         /// <param name="position">選ばれたマス。</param>
         public void OnSquareSelected(BoardPosition position)
         {
@@ -231,7 +261,7 @@ namespace Chess.Presentation.Match
 
         /// <summary>
         /// 初期配置の結果を表示に反映する。置けたら駒の表示と、次の人の置けるマスの強調表示を直す。
-        /// 置けなかったときは盤が変わらないので、何も直さない。最後の駒を置いたら移動モードに移る。
+        /// 置けなかったときは盤が変わらないので、何も直さない。最後の駒を置いたら、配置が済んだ盤で試合を作り、移動モードに移る。
         /// </summary>
         /// <param name="result">何が起きたか。</param>
         private void ApplyPlacement(PlacementResult result)
@@ -241,7 +271,7 @@ namespace Chess.Presentation.Match
             if (result == PlacementResult.Completed)
             {
                 placement = null;
-                controller = CreateMoveController(PlayerSide.Player1);
+                StartMatch(GameConfig.Standard, placingPlayer1Piece, placingPlayer2Piece);
             }
             RefreshHighlight();
         }

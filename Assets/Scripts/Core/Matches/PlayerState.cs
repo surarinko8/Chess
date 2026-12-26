@@ -39,6 +39,12 @@ namespace Chess.Core.Matches
         /// <summary>捨て札の枚数。</summary>
         public int DiscardCount => Cards.DiscardCount;
 
+        /// <summary>
+        /// 今のコストの残りで、駒の移動のコスト (<see cref="TurnActions.MoveCost"/>) を払えるか。
+        /// 画面が「コスト不足」と「動ける先がない」を見分けるのに使う (コストの比べ方を画面に書かないため、#73)。
+        /// </summary>
+        public bool CanPayMoveCost => Cost.CanPay(TurnActions.MoveCost);
+
         /// <summary>次のドローに払うコスト (手番の 1 枚目か 2 枚目以降かで変わる)。</summary>
         public int NextDrawCost => Cards.NextDrawCost();
 

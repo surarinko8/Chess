@@ -11,15 +11,15 @@ namespace Chess.Core.Matches
 {
     /// <summary>
     /// 1 試合の状態と、手番の操作の入口 (docs/design/game-design.md「ターンとコスト」「デッキと手札」「勝敗」、#23)。
-    /// docs/decisions/0019 により、盤・両プレイヤーの状態・手番の順番をここにまとめ、移動・ドロー・手番の終了はすべてこのクラスのメソッドを通す。
+    /// docs/decisions/0019 により、盤・両プレイヤーの状態・手番の順番をここにまとめ、移動・ドロー・カードの使用・手番の終了はすべてこのクラスのメソッドを通す。
     /// 手番でない人の操作と、試合が終わったあとの操作は断る。画面・CPU・オンラインは、操作した人 (<see cref="PlayerSide"/>) を付けて呼ぶ。
     /// <para>
     /// 盤は初期配置が済んだものを受け取る (初期配置の順番は Q-08 で未決定)。1 ターンのコストの量は未決定 (Q-03) なので <see cref="ICostSupply"/> で外から渡す。
-    /// カードの使用は、#21 のカードの仕組みができてから足す。
+    /// カードの使用は #21 の <see cref="CardActions.TryUse"/> に任せる (docs/decisions/0018)。
     /// </para>
     /// </summary>
-    /// <typeparam name="TCard">カードの型 (#21 のカードと独立させるためジェネリック)。</typeparam>
-    public sealed class Match<TCard>
+    /// <typeparam name="TCard">カードの型。<see cref="CardActions.TryUse"/> で効果を与えるため <see cref="Card"/> を継承したもの (画面では Card そのもの、テストでは仮のカード)。</typeparam>
+    public sealed class Match<TCard> where TCard : Card
     {
         /// <summary>設定 (最初の手札の枚数など)。</summary>
         private readonly GameConfig _config;
@@ -39,7 +39,7 @@ namespace Chess.Core.Matches
         /// <summary><see cref="Start"/> を呼んだか。</summary>
         public bool IsStarted { get; private set; }
 
-        /// <summary>先攻 (白) のプレイヤー。作るときに乱数で決まる。</summary>
+        /// <summary>先攻 (白) のプレイヤー。作るときに乱数で決まるか、作るときに指定する。</summary>
         public PlayerSide FirstPlayer => _order.FirstPlayer;
 
         /// <summary>後攻 (黒) のプレイヤー。最初に 1 枚多くドローする。</summary>
@@ -64,7 +64,7 @@ namespace Chess.Core.Matches
         public bool IsOver => Result.IsOver;
 
         /// <summary>
-        /// 試合を作る。先攻後攻はここで乱数で決まる。手札を配って手番を始めるのは <see cref="Start"/>。
+        /// 試合を作る。先攻後攻はここで乱数で決まる (Q-06)。手札を配って手番を始めるのは <see cref="Start"/>。
         /// </summary>
         /// <param name="config">設定。打ち切りのターン数、最初の手札の枚数、ドローの決まりを使う。</param>
         /// <param name="board">初期配置が済んだ盤。</param>
@@ -78,19 +78,80 @@ namespace Chess.Core.Matches
         /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。</exception>
         public Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
             DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, Random random)
+            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateRandomOrder(config, random))
+        {
+        }
+
+        /// <summary>
+        /// 先攻を指定して試合を作る。手札を配って手番を始めるのは <see cref="Start"/>。
+        /// 先攻を乱数で決めず、呼び出し側が決めるときに使う (白黒の割り当てを画面で行うまでの画面の仮の試合、
+        /// オンラインで決めた先攻を両者で合わせるとき、テストなど)。
+        /// </summary>
+        /// <param name="config">設定。打ち切りのターン数、最初の手札の枚数、ドローの決まりを使う。</param>
+        /// <param name="board">初期配置が済んだ盤。</param>
+        /// <param name="player1Piece">1P の駒。盤上にあり、持ち主が 1P であること。</param>
+        /// <param name="player2Piece">2P の駒。盤上にあり、持ち主が 2P であること。</param>
+        /// <param name="player1Deck">1P の山札。<see cref="Start"/> でシャッフルする。</param>
+        /// <param name="player2Deck">2P の山札。<see cref="Start"/> でシャッフルする。</param>
+        /// <param name="costSupply">1 ターンのコストの量の決め方 (Q-03)。両者で共通。</param>
+        /// <param name="firstPlayer">先攻 (白) のプレイヤー。</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="firstPlayer"/> が定義されていない値のとき。</exception>
+        /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。</exception>
+        public Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
+            DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, PlayerSide firstPlayer)
+            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateFixedOrder(config, firstPlayer))
+        {
+        }
+
+        /// <summary>手番の順番を受け取って試合を作る。公開の 2 つの作り方の共通部分。</summary>
+        /// <param name="config">設定。</param>
+        /// <param name="board">初期配置が済んだ盤。</param>
+        /// <param name="player1Piece">1P の駒。</param>
+        /// <param name="player2Piece">2P の駒。</param>
+        /// <param name="player1Deck">1P の山札。</param>
+        /// <param name="player2Deck">2P の山札。</param>
+        /// <param name="costSupply">1 ターンのコストの量の決め方。</param>
+        /// <param name="order">手番の順番。</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
+        /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。</exception>
+        private Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
+            DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, TurnOrder order)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
             Board = board ?? throw new ArgumentNullException(nameof(board));
             if (player1Deck == null) throw new ArgumentNullException(nameof(player1Deck));
             if (player2Deck == null) throw new ArgumentNullException(nameof(player2Deck));
             if (costSupply == null) throw new ArgumentNullException(nameof(costSupply));
-            if (random == null) throw new ArgumentNullException(nameof(random));
             RequirePiece(board, player1Piece, PlayerSide.Player1, nameof(player1Piece));
             RequirePiece(board, player2Piece, PlayerSide.Player2, nameof(player2Piece));
 
             _player1 = CreatePlayer(PlayerSide.Player1, player1Piece, player1Deck, costSupply);
             _player2 = CreatePlayer(PlayerSide.Player2, player2Piece, player2Deck, costSupply);
-            _order = TurnOrder.CreateRandom(random, config.DrawTurnLimit);
+            _order = order;
+        }
+
+        /// <summary>白黒を乱数で割り当てた手番の順番を作る (Q-06)。コンストラクターの連結で引数の確認より先に呼ばれるので、ここでも null を確かめる。</summary>
+        /// <param name="config">設定。打ち切りのターン数を使う。</param>
+        /// <param name="random">白黒の割り当てに使う乱数。</param>
+        /// <returns>手番の順番。</returns>
+        /// <exception cref="ArgumentNullException">引数が null のとき。</exception>
+        private static TurnOrder CreateRandomOrder(GameConfig config, Random random)
+        {
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            return TurnOrder.CreateRandom(random, config.DrawTurnLimit);
+        }
+
+        /// <summary>先攻を指定した手番の順番を作る。コンストラクターの連結で引数の確認より先に呼ばれるので、ここでも null を確かめる。</summary>
+        /// <param name="config">設定。打ち切りのターン数を使う。</param>
+        /// <param name="firstPlayer">先攻のプレイヤー。</param>
+        /// <returns>手番の順番。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="config"/> が null のとき。</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="firstPlayer"/> が定義されていない値のとき。</exception>
+        private static TurnOrder CreateFixedOrder(GameConfig config, PlayerSide firstPlayer)
+        {
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            return new TurnOrder(firstPlayer, config.DrawTurnLimit);
         }
 
         /// <summary>プレイヤーの状態を返す。</summary>
@@ -190,6 +251,38 @@ namespace Chess.Core.Matches
                 default:
                     // DrawResult に値が増えたとき、黙って別の理由にすり替えないよう、対応を足すまで例外にする。
                     throw new InvalidOperationException("対応していないドローの結果: " + drawResult);
+            }
+        }
+
+        /// <summary>
+        /// 手番の人が手札のカードを使う。コストを払って捨て札に置き、手番の人の駒と盤を場面にして効果を与える
+        /// (順番と、失敗したときに何も変えないことは <see cref="CardActions.TryUse"/> に従う。docs/decisions/0018)。
+        /// </summary>
+        /// <param name="actor">操作した人。</param>
+        /// <param name="card">使うカード。操作した人の手札にあること。</param>
+        /// <returns>結果。成功以外では手札・捨て札・コストは変わらず、効果も与えない。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき。</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。カードの使用の結果 (PlayResult) が対応していない値のとき。</exception>
+        public MatchActionResult TryUseCard(PlayerSide actor, TCard card)
+        {
+            // null は呼び出し側の誤りなので、手番かどうかに関係なく止める。
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            var refusal = CheckActor(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            var player = GetPlayer(actor);
+            var playResult = CardActions.TryUse(player.Cards, card, new CardContext(player.Piece, Board));
+            switch (playResult)
+            {
+                case PlayResult.Success: return MatchActionResult.Success;
+                case PlayResult.NotInHand: return MatchActionResult.NotInHand;
+                case PlayResult.NotEnoughCost: return MatchActionResult.NotEnoughCost;
+                case PlayResult.CannotApply: return MatchActionResult.CannotApply;
+                default:
+                    // PlayResult に値が増えたとき、黙って別の理由にすり替えないよう、対応を足すまで例外にする。
+                    throw new InvalidOperationException("対応していないカードの使用の結果: " + playResult);
             }
         }
 

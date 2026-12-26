@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Config;
+using Chess.Core.Moves;
 using Chess.Core.Pieces;
 using Chess.Core.Results;
 using Chess.Core.Turns;
@@ -16,6 +17,7 @@ namespace Chess.Core.Matches
     /// <para>
     /// 盤は初期配置が済んだものを受け取る (初期配置の順番は Q-08 で未決定)。1 ターンのコストの量は未決定 (Q-03) なので <see cref="ICostSupply"/> で外から渡す。
     /// カードの使用は #21 の <see cref="CardActions.TryUse"/> に任せる (docs/decisions/0018)。
+    /// 移動の行き先とコストは、駒の種類ごとの移動の規則 (<see cref="MoveRules"/>) で決まる (#89、docs/decisions/0021)。
     /// </para>
     /// </summary>
     /// <typeparam name="TCard">カードの型。<see cref="CardActions.TryUse"/> で効果を与えるため <see cref="Card"/> を継承したもの (画面では Card そのもの、テストでは仮のカード)。</typeparam>
@@ -32,6 +34,11 @@ namespace Chess.Core.Matches
 
         /// <summary>2P の状態。</summary>
         private readonly PlayerState<TCard> _player2;
+
+        /// <summary>
+        /// 払える行き先を求めるときの作業用のバッファ。<see cref="GetMovablePositions"/> がクリックのたびに一覧を作らないよう、1つだけ持って使い回す (docs/decisions/0016)。
+        /// </summary>
+        private readonly List<MoveOption> _moveOptionsBuffer = new List<MoveOption>();
 
         /// <summary>盤。駒の位置はここだけが持つ (docs/decisions/0007)。</summary>
         public GameBoard Board { get; }
@@ -189,12 +196,18 @@ namespace Chess.Core.Matches
             BeginTurn(first);
         }
 
-        /// <summary>手番の人の駒を 1 マス動かし、移動のコスト (<see cref="TurnActions.MoveCost"/>) を払う。</summary>
+        /// <summary>
+        /// 手番の人の駒を行き先へ動かし、その移動のコスト (駒の種類ごとの規則で決まる) を払う (#89)。
+        /// 1 回の手番の中で、コストがある限り何回でも呼べる。
+        /// </summary>
         /// <param name="actor">操作した人。</param>
-        /// <param name="direction">進む向き。</param>
-        /// <returns>結果。成功以外では盤もコストも変わらない。</returns>
+        /// <param name="destination">行き先のマス。</param>
+        /// <returns>
+        /// 結果。成功以外では盤もコストも変わらない。行き先がその駒の動ける範囲にない (盤の外・駒のいるマス・途中を駒に遮られたマスを含む) ときは
+        /// <see cref="MatchActionResult.CannotMove"/>、行けるがコストが足りないときは <see cref="MatchActionResult.NotEnoughCost"/>。
+        /// </returns>
         /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。</exception>
-        public MatchActionResult TryMove(PlayerSide actor, Direction direction)
+        public MatchActionResult TryMoveTo(PlayerSide actor, BoardPosition destination)
         {
             var refusal = CheckActor(actor);
             if (refusal != MatchActionResult.Success)
@@ -202,23 +215,50 @@ namespace Chess.Core.Matches
                 return refusal;
             }
             var player = GetPlayer(actor);
-            // TurnActions.TryMove は失敗の理由を返さないので、画面で理由を出せるよう先に見分ける。
-            if (!player.Cost.CanPay(TurnActions.MoveCost))
+            // TurnActions.TryMoveTo は失敗の理由を返さないので、画面で理由を出せるよう先に見分ける。
+            // 行き先ごとにコストが違うので、行けるかを先に調べてから、そのコストを払えるかを見る。
+            if (!MoveRules.For(player.Piece.Kind).TryGetMoveCost(Board, player.Piece, destination, out var moveCost))
+            {
+                return MatchActionResult.CannotMove;
+            }
+            if (!player.Cost.CanPay(moveCost))
             {
                 return MatchActionResult.NotEnoughCost;
             }
-            return TurnActions.TryMove(Board, player.Cost, player.Piece, direction)
+            return TurnActions.TryMoveTo(Board, player.Cost, player.Piece, destination)
                 ? MatchActionResult.Success
                 : MatchActionResult.CannotMove;
         }
 
         /// <summary>
-        /// 手番の人の駒が今動けるマスを、呼び出し側のバッファに書く (docs/decisions/0016)。
-        /// 試合の前後と、コストが足りないときは空にする。
+        /// 手番の人の駒を指定の向きに 1 マス動かし、その移動のコストを払う。今の位置から 1 マス先への <see cref="TryMoveTo"/> と同じで、
+        /// その駒の規則で 1 マス先へ行けなければ (ナイトやビショップの上下左右など) <see cref="MatchActionResult.CannotMove"/> になる (#89)。
+        /// </summary>
+        /// <param name="actor">操作した人。</param>
+        /// <param name="direction">進む向き。</param>
+        /// <returns>結果。成功以外では盤もコストも変わらない。</returns>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。</exception>
+        public MatchActionResult TryMove(PlayerSide actor, Direction direction)
+        {
+            // 断る理由は TryMoveTo でも調べるが、手番でない人 (定義されていない値も含む) の駒の位置を引く前に断るため、先にも調べる。
+            var refusal = CheckActor(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            // 操作した人の駒は試合を作るときに盤上にあることを確かめていて、盤から取り除く操作はないので、位置は必ず引ける。
+            Board.TryGetPosition(GetPlayer(actor).Piece, out var from);
+            return TryMoveTo(actor, from.Step(direction));
+        }
+
+        /// <summary>
+        /// 手番の人の駒が 1 回の移動で行けるマスとコストの一覧を、呼び出し側のバッファに書く (docs/decisions/0016)。
+        /// コストが足りない行き先も含める (画面が、払えないマスを見分けて見せられるように。#91)。試合の前後は空にする。
+        /// 並びは駒の種類の規則の一覧 (<see cref="IMoveRule.GetMoveOptions"/>) と同じ。
         /// </summary>
         /// <param name="results">結果の書き込み先。最初に空にしてから書く。</param>
         /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき。</exception>
-        public void GetMovablePositions(List<BoardPosition> results)
+        public void GetMoveOptions(List<MoveOption> results)
         {
             if (results == null) throw new ArgumentNullException(nameof(results));
             if (!IsStarted || IsOver)
@@ -227,7 +267,31 @@ namespace Chess.Core.Matches
                 return;
             }
             var player = GetPlayer(ActivePlayer);
-            TurnActions.GetMovablePositions(Board, player.Cost, player.Piece, results);
+            MoveRules.For(player.Piece.Kind).GetMoveOptions(Board, player.Piece, results);
+        }
+
+        /// <summary>
+        /// 手番の人の駒が今動けるマス (1 回の移動で行けて、コストの残りで払えるもの) を、呼び出し側のバッファに書く (docs/decisions/0016)。
+        /// 試合の前後と、どの行き先にもコストが足りないときは空にする。並びは <see cref="GetMoveOptions"/> から払えないものを飛ばしたもの。
+        /// </summary>
+        /// <param name="results">結果の書き込み先。最初に空にしてから書く。</param>
+        /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき。</exception>
+        public void GetMovablePositions(List<BoardPosition> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
+            if (!IsStarted || IsOver)
+            {
+                return;
+            }
+            var player = GetPlayer(ActivePlayer);
+            TurnActions.GetAffordableMoveOptions(Board, player.Cost, player.Piece, _moveOptionsBuffer);
+            for (int i = 0; i < _moveOptionsBuffer.Count; i++)
+            {
+                results.Add(_moveOptionsBuffer[i].Destination);
+            }
+            // 作業用なので、次に呼ぶまで古い一覧を残さない
+            _moveOptionsBuffer.Clear();
         }
 
         /// <summary>手番の人がコストを払って 1 枚引く (1 枚目と 2 枚目以降でコストが違う)。</summary>

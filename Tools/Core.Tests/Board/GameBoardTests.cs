@@ -212,126 +212,106 @@ namespace Chess.Core.Tests.Board
         }
 
         [Test]
-        public void CanMove_動かせるかだけを返し盤は変えない()
+        public void TryMoveTo_盤の中の空いたマスへ動かせる()
+        {
+            // 盤は駒の種類ごとの規則を見ない (規則は IMoveRule、docs/decisions/0021)。離れたマスへも動かせる
+            var board = CreateBoard();
+            var piece = CreatePiece();
+            board.Place(piece, new BoardPosition(0, 0));
+
+            Assert.That(board.TryMoveTo(piece, new BoardPosition(4, 3)), Is.True);
+            board.TryGetPosition(piece, out var pos);
+            Assert.That(pos, Is.EqualTo(new BoardPosition(4, 3)));
+            Assert.That(board.TryGetPieceAt(new BoardPosition(0, 0), out _), Is.False);
+            Assert.That(board.TryGetPieceAt(new BoardPosition(4, 3), out var found), Is.True);
+            Assert.That(found, Is.SameAs(piece));
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(5, 0)]
+        [TestCase(0, 4)]
+        public void TryMoveTo_盤の外へは失敗し位置は変わらない(int x, int y)
         {
             var board = CreateBoard();
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(0, 0));
 
-            Assert.That(board.CanMove(piece, Direction.Up), Is.True);
-            Assert.That(board.CanMove(piece, Direction.Down), Is.False);
+            Assert.That(board.TryMoveTo(piece, new BoardPosition(x, y)), Is.False);
             board.TryGetPosition(piece, out var pos);
             Assert.That(pos, Is.EqualTo(new BoardPosition(0, 0)));
         }
 
         [Test]
-        public void CanMove_駒のいるマスへは動かせない()
+        public void TryMoveTo_駒のいるマスへは失敗し位置は変わらない()
+        {
+            var board = CreateBoard();
+            var mine = CreatePiece();
+            var enemy = CreatePiece(PlayerSide.Player2);
+            board.Place(mine, new BoardPosition(0, 0));
+            board.Place(enemy, new BoardPosition(3, 2));
+
+            Assert.That(board.TryMoveTo(mine, new BoardPosition(3, 2)), Is.False);
+            Assert.That(board.TryMoveTo(mine, new BoardPosition(0, 0)), Is.False);
+            board.TryGetPosition(mine, out var pos);
+            Assert.That(pos, Is.EqualTo(new BoardPosition(0, 0)));
+            board.TryGetPieceAt(new BoardPosition(3, 2), out var occupant);
+            Assert.That(occupant, Is.SameAs(enemy));
+        }
+
+        [Test]
+        public void TryMoveTo_置いていない駒とnullは例外()
+        {
+            Assert.Throws<ArgumentException>(() => CreateBoard().TryMoveTo(CreatePiece(), new BoardPosition(0, 0)));
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().TryMoveTo(null, new BoardPosition(0, 0)));
+        }
+
+        [Test]
+        public void HasMoved_置いただけの駒は動いていない()
+        {
+            var board = CreateBoard();
+            var placed = CreatePiece();
+            var initial = CreatePiece(PlayerSide.Player2);
+            board.Place(placed, new BoardPosition(2, 2));
+            Assert.That(board.TryPlaceInitial(initial, 1), Is.True);
+
+            Assert.That(board.HasMoved(placed), Is.False);
+            Assert.That(board.HasMoved(initial), Is.False);
+        }
+
+        [Test]
+        public void HasMoved_行き先指定でも向き指定でも動けば記録する()
+        {
+            var board = CreateBoard();
+            var a = CreatePiece();
+            var b = CreatePiece(PlayerSide.Player2);
+            board.Place(a, new BoardPosition(0, 0));
+            board.Place(b, new BoardPosition(4, 3));
+
+            board.TryMoveTo(a, new BoardPosition(2, 2));
+            board.TryMove(b, Direction.Down);
+
+            Assert.That(board.HasMoved(a), Is.True);
+            Assert.That(board.HasMoved(b), Is.True);
+        }
+
+        [Test]
+        public void HasMoved_動けなかったときは記録しない()
         {
             var board = CreateBoard();
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(0, 0));
-            board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(1, 0));
 
-            Assert.That(board.CanMove(piece, Direction.Right), Is.False);
+            board.TryMove(piece, Direction.Down);
+            board.TryMoveTo(piece, new BoardPosition(9, 9));
+
+            Assert.That(board.HasMoved(piece), Is.False);
         }
 
         [Test]
-        public void CanMove_盤上にない駒は例外()
+        public void HasMoved_盤上にない駒は動いていない_nullは例外()
         {
-            Assert.Throws<ArgumentException>(() => CreateBoard().CanMove(CreatePiece(), Direction.Up));
-        }
-
-        [Test]
-        public void GetMovablePositions_中央の駒は上下左右の4マスをDirectionの順で返す()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(2, 2));
-
-            var result = Movable(board, piece);
-
-            Assert.That(result, Is.EqualTo(new[]
-            {
-                new BoardPosition(2, 3), new BoardPosition(2, 1), new BoardPosition(1, 2), new BoardPosition(3, 2),
-            }));
-        }
-
-        [Test]
-        public void GetMovablePositions_角では盤の外を含まない()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(0, 0));
-
-            Assert.That(Movable(board, piece),
-                Is.EqualTo(new[] { new BoardPosition(0, 1), new BoardPosition(1, 0) }));
-        }
-
-        [Test]
-        public void GetMovablePositions_端では盤の外を含まない()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(4, 2));
-
-            Assert.That(Movable(board, piece),
-                Is.EqualTo(new[] { new BoardPosition(4, 3), new BoardPosition(4, 1), new BoardPosition(3, 2) }));
-        }
-
-        [Test]
-        public void GetMovablePositions_駒のいるマスは含まない()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(2, 2));
-            board.Place(CreatePiece(PlayerSide.Player2), new BoardPosition(2, 3));
-            board.Place(CreatePiece(PlayerSide.Player1), new BoardPosition(1, 2));
-
-            Assert.That(Movable(board, piece),
-                Is.EqualTo(new[] { new BoardPosition(2, 1), new BoardPosition(3, 2) }));
-        }
-
-        /// <summary>バッファを新しく作って盤の移動先を取る。</summary>
-        private static List<BoardPosition> Movable(GameBoard board, Piece piece)
-        {
-            var results = new List<BoardPosition>();
-            board.GetMovablePositions(piece, results);
-            return results;
-        }
-
-        [Test]
-        public void GetMovablePositions_バッファの前の中身を消してから書く()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(0, 0));
-            var results = new List<BoardPosition> { new BoardPosition(4, 4), new BoardPosition(3, 3), new BoardPosition(2, 2) };
-
-            board.GetMovablePositions(piece, results);
-
-            Assert.That(results, Is.EqualTo(new[] { new BoardPosition(0, 1), new BoardPosition(1, 0) }));
-        }
-
-        [Test]
-        public void GetMovablePositions_バッファがnullなら例外()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(2, 2));
-
-            Assert.Throws<ArgumentNullException>(() => board.GetMovablePositions(piece, null));
-        }
-
-        [Test]
-        public void GetMovablePositions_盤上にない駒は例外()
-        {
-            Assert.Throws<ArgumentException>(() => CreateBoard().GetMovablePositions(CreatePiece(), new List<BoardPosition>()));
-        }
-
-        [Test]
-        public void GetMovablePositions_nullなら例外()
-        {
-            Assert.Throws<ArgumentNullException>(() => CreateBoard().GetMovablePositions(null, new List<BoardPosition>()));
+            Assert.That(CreateBoard().HasMoved(CreatePiece()), Is.False);
+            Assert.Throws<ArgumentNullException>(() => CreateBoard().HasMoved(null));
         }
 
         [Test]

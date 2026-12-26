@@ -5,6 +5,7 @@ using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Config;
 using Chess.Core.Matches;
+using Chess.Core.Moves;
 using Chess.Core.Pieces;
 using Chess.Core.Results;
 using Chess.Core.Turns;
@@ -103,12 +104,14 @@ namespace Chess.Core.Tests.Matches
 
         /// <summary>
         /// 1P の駒を (3, 0)、2P の駒を (3, 7) に置いた盤で試合を作る。デッキは 30 枚 (シード固定でシャッフル)。
+        /// 1P の駒は、既定では上下左右と斜めに1マスずつ1コストで動けるキング (#89 の規則)。
         /// </summary>
-        private Match<TestCard> Make(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
+        private Match<TestCard> Make(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15,
+            PieceKind kind1 = PieceKind.King)
         {
             var config = new GameConfig(8, 8, 20, turnLimit, false);
             _board = new GameBoard(config);
-            _piece1 = new Piece(PieceKind.Knight, PlayerSide.Player1, config);
+            _piece1 = new Piece(kind1, PlayerSide.Player1, config);
             _piece2 = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
             _board.Place(_piece1, new BoardPosition(3, 0));
             _board.Place(_piece2, new BoardPosition(3, 7));
@@ -120,9 +123,10 @@ namespace Chess.Core.Tests.Matches
                 new FixedRandom(whiteRandom));
         }
 
-        private Match<TestCard> MakeStarted(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15)
+        private Match<TestCard> MakeStarted(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15,
+            PieceKind kind1 = PieceKind.King)
         {
-            var match = Make(whiteRandom, supply, deckSize, turnLimit);
+            var match = Make(whiteRandom, supply, deckSize, turnLimit, kind1);
             match.Start();
             return match;
         }
@@ -219,7 +223,7 @@ namespace Chess.Core.Tests.Matches
         {
             var config = Config;
             _board = new GameBoard(config);
-            _piece1 = new Piece(PieceKind.Knight, PlayerSide.Player1, config);
+            _piece1 = new Piece(PieceKind.King, PlayerSide.Player1, config);
             _piece2 = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
             _board.Place(_piece1, new BoardPosition(3, 0));
             _board.Place(_piece2, new BoardPosition(3, 7));
@@ -395,21 +399,159 @@ namespace Chess.Core.Tests.Matches
 
         // ---- 移動とドロー ----
 
+        /// <summary>1P の駒の今のマス。</summary>
+        private BoardPosition Piece1Position
+        {
+            get
+            {
+                Assert.That(_board.TryGetPosition(_piece1, out var position), Is.True);
+                return position;
+            }
+        }
+
         [Test]
-        public void 移動_手番の駒が動きコストを払う()
+        public void 移動_行き先を指定すると手番の駒が動きその移動のコストを払う()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(5), kind1: PieceKind.Rook);
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.Success));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 3)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void 移動_ナイトは1回につき2払う()
+        {
+            var match = MakeStarted(kind1: PieceKind.Knight);
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(4, 2));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.Success));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(4, 2)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 移動_コストがある限り同じ手番で何回でも移動できる()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(3), kind1: PieceKind.Rook);
+
+            // 例: ルークで2マス進み、向きを変えて1マス進むと、合わせて3コスト (docs/design/game-design.md)
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(4, 2)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(4, 2)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(0));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(4, 3)), Is.EqualTo(MatchActionResult.NotEnoughCost));
+        }
+
+        [Test]
+        public void 移動_手番でない人の行き先指定の移動は断り_位置とコストは変わらない()
+        {
+            var match = MakeStarted();
+            match.EndTurn(PlayerSide.Player1);
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 1));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.NotYourTurn));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).RemainingCost, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void 移動_試合が終わったあとの行き先指定の移動は断り_位置とコストは変わらない()
+        {
+            var match = MakeStarted();
+            _piece2.Health.Damage(20);
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 1));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.MatchOver));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
+        }
+
+        [TestCase(3, 2)] // キングは2マス先へは行けない
+        [TestCase(3, -1)] // 盤の外
+        [TestCase(3, 0)] // 自分のいるマス
+        [TestCase(3, 7)] // 敵の駒のいるマス
+        public void 移動_行けないマスは断り_位置とコストは変わらない(int x, int y)
+        {
+            var match = MakeStarted();
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(x, y));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
+        }
+
+        [Test]
+        public void 移動_途中に駒がいるとその先へは行けない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(10), kind1: PieceKind.Rook);
+
+            // 2P のクイーンが (3, 7) にいるので、その先や上は行けない。手前の (3, 6) までは行ける
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 7)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 6)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void 移動_コストが足りない行き先は断り_位置とコストは変わらない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(2), kind1: PieceKind.Rook);
+            var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
+
+            var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3));
+
+            Assert.That(result, Is.EqualTo(MatchActionResult.NotEnoughCost));
+            Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
+        }
+
+        [Test]
+        public void 移動_ポーンは最初の移動で前に2マス進める()
+        {
+            var match = MakeStarted(kind1: PieceKind.Pawn);
+
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 移動_ポーンは一度移動したあとは前に2マス進めない()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(5), kind1: PieceKind.Pawn);
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 0)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
+
+            // 次の手番になっても、最初の移動は済んでいる
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 1)), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 向き指定の移動_手番の駒が1マス動きコストを払う()
         {
             var match = MakeStarted();
 
             var result = match.TryMove(PlayerSide.Player1, Direction.Up);
 
             Assert.That(result, Is.EqualTo(MatchActionResult.Success));
-            Assert.That(_board.TryGetPosition(_piece1, out var position), Is.True);
-            Assert.That(position, Is.EqualTo(new BoardPosition(3, 1)));
-            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3 - TurnActions.MoveCost));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 1)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(2));
         }
 
         [Test]
-        public void 移動_盤の外へは動けずコストも払わない()
+        public void 向き指定の移動_盤の外へは動けずコストも払わない()
         {
             var match = MakeStarted();
             var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
@@ -419,11 +561,11 @@ namespace Chess.Core.Tests.Matches
             Assert.That(result, Is.EqualTo(MatchActionResult.CannotMove));
             Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
             Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
-            Assert.That(_board.TryGetPosition(_piece1, out var position) && position == new BoardPosition(3, 0), Is.True);
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
         }
 
         [Test]
-        public void 移動_コストが足りなければ動かない()
+        public void 向き指定の移動_コストが足りなければ動かない()
         {
             var match = MakeStarted(supply: new FixedCostSupply(0));
             var before = Snapshot(match.GetPlayer(PlayerSide.Player1));
@@ -432,33 +574,48 @@ namespace Chess.Core.Tests.Matches
 
             Assert.That(result, Is.EqualTo(MatchActionResult.NotEnoughCost));
             Assert.That(Snapshot(match.GetPlayer(PlayerSide.Player1)), Is.EqualTo(before));
-            Assert.That(_board.TryGetPosition(_piece1, out var position) && position == new BoardPosition(3, 0), Is.True);
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
         }
 
         [Test]
-        public void 移動のコスト_残りが移動のコスト以上なら払える()
+        public void 向き指定の移動_その駒の規則で1マス先へ行けなければ断る()
         {
-            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+            // ナイトは上下左右の隣へは動けない (新しい規則の1マスの移動として扱う、#89)
+            var match = MakeStarted(kind1: PieceKind.Knight);
 
-            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.True);
+            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(Piece1Position, Is.EqualTo(new BoardPosition(3, 0)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
         }
 
         [Test]
-        public void 移動のコスト_残りが移動のコストより少なければ払えない()
+        public void 行き先とコスト_コストが足りない行き先も含めて書く()
         {
-            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost - 1));
+            var match = MakeStarted(supply: new FixedCostSupply(1), kind1: PieceKind.Knight);
+            var results = new List<MoveOption> { new MoveOption(new BoardPosition(0, 0), 9) };
 
-            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+            match.GetMoveOptions(results);
+
+            Assert.That(results, Is.EquivalentTo(new[]
+            {
+                new MoveOption(new BoardPosition(2, 2), 2), new MoveOption(new BoardPosition(4, 2), 2),
+                new MoveOption(new BoardPosition(1, 1), 2), new MoveOption(new BoardPosition(5, 1), 2),
+            }));
         }
 
         [Test]
-        public void 移動のコスト_移動して使い切ると払えなくなる()
+        public void 行き先とコスト_試合の前後は空()
         {
-            var match = MakeStarted(supply: new FixedCostSupply(TurnActions.MoveCost));
+            var before = Make();
+            var results = new List<MoveOption> { new MoveOption(new BoardPosition(0, 0), 9) };
+            before.GetMoveOptions(results);
+            Assert.That(results, Is.Empty);
 
-            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.Success));
-
-            Assert.That(match.GetPlayer(PlayerSide.Player1).CanPayMoveCost, Is.False);
+            var over = MakeStarted();
+            _piece2.Health.Damage(20);
+            results.Add(new MoveOption(new BoardPosition(0, 0), 9));
+            over.GetMoveOptions(results);
+            Assert.That(results, Is.Empty);
         }
 
         [Test]
@@ -469,7 +626,27 @@ namespace Chess.Core.Tests.Matches
 
             match.GetMovablePositions(results);
 
-            Assert.That(results, Is.EquivalentTo(new[] { new BoardPosition(3, 1), new BoardPosition(2, 0), new BoardPosition(4, 0) }));
+            Assert.That(results, Is.EquivalentTo(new[]
+            {
+                new BoardPosition(3, 1), new BoardPosition(2, 0), new BoardPosition(4, 0),
+                new BoardPosition(2, 1), new BoardPosition(4, 1),
+            }));
+        }
+
+        [Test]
+        public void 移動できるマス_残りのコストで払える行き先だけを書く()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(2), kind1: PieceKind.Rook);
+            var results = new List<BoardPosition>();
+
+            match.GetMovablePositions(results);
+
+            Assert.That(results, Is.EquivalentTo(new[]
+            {
+                new BoardPosition(3, 1), new BoardPosition(3, 2),
+                new BoardPosition(2, 0), new BoardPosition(1, 0),
+                new BoardPosition(4, 0), new BoardPosition(5, 0),
+            }));
         }
 
         [Test]
@@ -481,6 +658,21 @@ namespace Chess.Core.Tests.Matches
             match.GetMovablePositions(results);
 
             Assert.That(results, Is.Empty);
+        }
+
+        [Test]
+        public void 移動できるマス_移動して使い切ると空になるが行き先とコストは残る()
+        {
+            var match = MakeStarted(supply: new FixedCostSupply(1));
+            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.Success));
+            var positions = new List<BoardPosition>();
+            var options = new List<MoveOption>();
+
+            match.GetMovablePositions(positions);
+            match.GetMoveOptions(options);
+
+            Assert.That(positions, Is.Empty);
+            Assert.That(options, Is.Not.Empty);
         }
 
         [Test]

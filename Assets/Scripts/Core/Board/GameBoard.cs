@@ -10,6 +10,7 @@ namespace Chess.Core.Board
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵の駒がいるマスには入れない (#11 で決定済み) ため、失敗とする。
     /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)。
+    /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89)。盤は、空いたマスへ動かすことと、一度でも動いた駒の記録 (ポーンの最初の移動に使う) だけを持つ (docs/decisions/0021)。
     /// </summary>
     public sealed class GameBoard
     {
@@ -18,9 +19,16 @@ namespace Chess.Core.Board
 
         /// <summary>
         /// 駒のいるマスから駒への対応。マスの駒を素早く引くために持つ。
-        /// _positions と同じ情報の逆引きなので、書き換えは Place と TryMove の中で両方同時に行う。
+        /// _positions と同じ情報の逆引きなので、書き換えは Place と TryMoveTo の中で両方同時に行う。
         /// </summary>
         private readonly Dictionary<BoardPosition, Piece> _occupants = new Dictionary<BoardPosition, Piece>();
+
+        /// <summary>
+        /// 一度でも盤の上で動いた駒。ポーンの「最初の移動」(docs/design/game-design.md「動ける範囲と移動のコスト」) の判定に使う。
+        /// docs/decisions/0021 により盤が持ち、移動 (TryMoveTo) のたびに足す。置くこと (Place・TryPlaceInitial) では足さない。
+        /// カードの効果で動かしても、盤を通すので記録が漏れない。
+        /// </summary>
+        private readonly HashSet<Piece> _moved = new HashSet<Piece>();
 
         /// <summary>
         /// 盤上の駒と位置の読み取り専用の一覧 (#57)。_positions を読み取り専用の包みで包んだもので、コンストラクターで 1 回だけ作る。
@@ -173,65 +181,51 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒を指定の向きに1マス動かせるかを調べる。盤は変えない。
-        /// コストを払う前の判定 (#18) に使う。条件は TryMove と同じ。
+        /// 駒が一度でも盤の上で動いたか (docs/decisions/0021)。置いただけ (Place・TryPlaceInitial) の駒は動いていない。
+        /// ポーンの規則が「最初の移動」かを決めるのに使う。
+        /// </summary>
+        /// <param name="piece">調べる駒。盤上にない駒は false。</param>
+        /// <returns>一度でも動いていれば true。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
+        public bool HasMoved(Piece piece)
+        {
+            RequirePiece(piece);
+            return _moved.Contains(piece);
+        }
+
+        /// <summary>
+        /// 駒を指定のマスへ動かす。盤の中の空いたマスなら、どこへでも動かす (駒の種類ごとの動ける範囲は見ない。規則は IMoveRule、コストは TurnActions が扱う)。
+        /// ゲームの移動は TurnActions.TryMoveTo か Match.TryMoveTo を通す。カードの効果で駒を動かすときも、ここを通して記録を残す。
+        /// 盤の外や駒のいるマス (自分のいるマスも含む) への移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返し、失敗時は駒の位置を変えない。
+        /// 別の駒 (敵の駒) がいるマスへの移動は、入れない (#11 で決定済み) ため失敗として扱う。
+        /// 動かせたら、その駒を「一度でも動いた駒」として記録する (<see cref="HasMoved"/>)。
         /// </summary>
         /// <param name="piece">動かす駒。</param>
-        /// <param name="direction">進む向き。</param>
-        /// <returns>動かせるなら true。</returns>
+        /// <param name="destination">行き先のマス。</param>
+        /// <returns>動かせたら true。</returns>
         /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき。</exception>
-        /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
-        public bool CanMove(Piece piece, Direction direction)
+        /// <exception cref="ArgumentException">その駒が盤上にないとき (呼び出し側の誤り)。</exception>
+        public bool TryMoveTo(Piece piece, BoardPosition destination)
         {
             RequirePiece(piece);
             if (!_positions.TryGetValue(piece, out var from))
             {
                 throw new ArgumentException("その駒は盤上にない。", nameof(piece));
             }
-            var to = from.Step(direction);
-            return Contains(to) && !_occupants.ContainsKey(to);
+            if (!Contains(destination) || _occupants.ContainsKey(destination))
+            {
+                return false;
+            }
+            _occupants.Remove(from);
+            _occupants[destination] = piece;
+            _positions[piece] = destination;
+            _moved.Add(piece);
+            return true;
         }
 
         /// <summary>
-        /// 向きの一覧。呼ぶたびに <see cref="Enum.GetValues(Type)"/> で配列を作らないよう、1つだけ持って使い回す (#58、docs/decisions/0016)。
-        /// 並びは Direction の宣言順 (上・下・左・右)。
-        /// </summary>
-        private static readonly Direction[] AllDirections = (Direction[])Enum.GetValues(typeof(Direction));
-
-        /// <summary>
-        /// 駒が今の位置から1マスで動けるマスの一覧を、呼び出し側のバッファに書く。盤の外と、駒 (敵味方とも) のいるマスは含めない (#11)。
-        /// コストは見ない (盤はコストを知らない、docs/decisions/0008)。コストも含めた一覧は TurnActions.GetMovablePositions を使う。
-        /// 並びは Direction の宣言順 (上・下・左・右) で、動けない向きは飛ばす。
-        /// クリックのたびに一覧を作らないよう、書き込み先は呼び出し側が持って使い回す (docs/decisions/0016)。
-        /// </summary>
-        /// <param name="piece">調べる駒。</param>
-        /// <param name="results">結果の書き込み先。最初に空にしてから書く。動けるマスがなければ空のまま。</param>
-        /// <exception cref="ArgumentNullException"><paramref name="piece"/> か <paramref name="results"/> が null のとき。</exception>
-        /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
-        public void GetMovablePositions(Piece piece, List<BoardPosition> results)
-        {
-            if (results == null) throw new ArgumentNullException(nameof(results));
-            RequirePiece(piece);
-            if (!_positions.TryGetValue(piece, out var from))
-            {
-                throw new ArgumentException("その駒は盤上にない。", nameof(piece));
-            }
-            results.Clear();
-            foreach (var direction in AllDirections)
-            {
-                // CanMove と同じ条件を使い、移動の可否と一覧がずれないようにする。
-                if (CanMove(piece, direction))
-                {
-                    results.Add(from.Step(direction));
-                }
-            }
-        }
-
-        /// <summary>
-        /// 駒を指定の向きに1マス動かす。
-        /// 盤の外や駒のいるマスへの移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返す。
-        /// 呼び出し側 (コストの支払い、Unity の操作) は、成功したときだけ先へ進めばよい。失敗時は駒の位置を変えない。
-        /// 別の駒 (敵の駒) がいるマスへの移動は、入れない (#11 で決定済み) ため失敗として扱う。
+        /// 駒を指定の向きに1マス動かす (<see cref="TryMoveTo"/> で1マス先へ動かすのと同じ)。
+        /// 駒の種類ごとの動ける範囲は見ない。盤の組み立てやテストで使う。ゲームの移動は TurnActions か Match を通す。
         /// </summary>
         /// <param name="piece">動かす駒。</param>
         /// <param name="direction">進む向き。</param>
@@ -245,15 +239,7 @@ namespace Chess.Core.Board
             {
                 throw new ArgumentException("その駒は盤上にない。", nameof(piece));
             }
-            var to = from.Step(direction);
-            if (!Contains(to) || _occupants.ContainsKey(to))
-            {
-                return false;
-            }
-            _occupants.Remove(from);
-            _occupants[to] = piece;
-            _positions[piece] = to;
-            return true;
+            return TryMoveTo(piece, from.Step(direction));
         }
 
         /// <summary>駒が null でないことを確かめる。</summary>

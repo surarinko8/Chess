@@ -39,8 +39,8 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 通常移動 (上下左右1マス) で <paramref name="other"/> に到達するのに必要な最小の手数。
-        /// 斜めに進めないので、縦と横の差の合計 (マンハッタン距離) になる。
+        /// 上下左右に1マスずつ進んで <paramref name="other"/> に到達するのに必要な最小の手数。
+        /// 縦と横の差の合計 (マンハッタン距離) になる。駒の移動のコストは駒の種類ごとの規則 (Chess.Core.Moves.IMoveRule) で決まり、これとは限らない。
         /// </summary>
         /// <param name="other">行き先の座標。</param>
         public int StepsTo(BoardPosition other)

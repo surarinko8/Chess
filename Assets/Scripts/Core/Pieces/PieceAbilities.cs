@@ -5,7 +5,7 @@ namespace Chess.Core.Pieces
     /// <summary>
     /// 駒の特殊能力のうち、Core の他の部品が値として引くもの (docs/design/game-design.md「特殊能力」)。
     /// 駒ごとに違うのは数値だけなので、移動の規則 (MoveRules) やデッキタイプの対応 (DeckTypeExtensions) と同じく、駒の種類から値を引く形にした。
-    /// 他の駒の特殊能力 (Q-10〜Q-13) は未決定なので、ここには足していない。
+    /// docs/decisions/0022 により、能力をクラスにせず値で引く。他の駒の特殊能力 (Q-10〜Q-13) は未決定なので、ここには足していない。
     /// </summary>
     public static class PieceAbilities
     {

@@ -24,7 +24,7 @@ namespace Chess.Presentation.Layout.Tests
         {
             config = GameConfig.Standard;
             var board = new GameBoard(config);
-            mine = new Piece(PieceKind.Knight, PlayerSide.Player1, config);
+            mine = new Piece(PieceKind.King, PlayerSide.Player1, config);
             enemy = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
             board.Place(mine, new BoardPosition(3, 0));
             board.Place(enemy, new BoardPosition(4, 7));
@@ -70,7 +70,8 @@ namespace Chess.Presentation.Layout.Tests
         public void コストは手番の人の残りが表示され移動で減る()
         {
             Assert.That(HudState.From(match).CostText(), Is.EqualTo("コスト 3"));
-            match.TryMove(PlayerSide.Player1, Direction.Up);
+            // 1P の駒はキングで、上に1マス進める (移動のコストは1マスにつき1)
+            Assert.That(match.TryMove(PlayerSide.Player1, Direction.Up), Is.EqualTo(MatchActionResult.Success));
             Assert.That(HudState.From(match).CostText(), Is.EqualTo("コスト 2"));
         }
 

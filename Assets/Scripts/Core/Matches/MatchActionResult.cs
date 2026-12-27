@@ -15,7 +15,7 @@ namespace Chess.Core.Matches
         /// <summary>試合が終わっている。</summary>
         MatchOver,
 
-        /// <summary>移動先が盤の外か、駒がいるマスで動けない。</summary>
+        /// <summary>行き先がその駒の動ける範囲にない (盤の外・駒のいるマス・途中を駒に遮られたマスを含む、#89)。</summary>
         CannotMove,
 
         /// <summary>コストが足りない。</summary>

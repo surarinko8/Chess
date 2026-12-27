@@ -35,7 +35,7 @@ namespace Chess.Core.Tests.Turns
         }
 
         [Test]
-        public void StartTurn_残りは持ち越さず仮に捨てて置き換える()
+        public void StartTurn_終えずに始め直すと残りは持ち越さず置き換える()
         {
             var cost = new TurnCost(new FixedCostSupply(3));
             cost.StartTurn(1);
@@ -43,6 +43,103 @@ namespace Chess.Core.Tests.Turns
             cost.StartTurn(2);
 
             Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void EndTurn_持ち越せる上限までの残りが次のターンに加わる()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+
+            cost.EndTurn(1);
+            cost.StartTurn(2);
+
+            Assert.That(cost.Remaining, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void EndTurn_残りが上限より多ければ上限まで()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+
+            cost.EndTurn(1);
+
+            cost.StartTurn(2);
+            Assert.That(cost.Remaining, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void EndTurn_残りが上限より少なければ残り全部()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.TryPay(3);
+
+            cost.EndTurn(1);
+            cost.StartTurn(2);
+
+            Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void EndTurn_上限が0なら持ち越さない()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+
+            cost.EndTurn(0);
+            cost.StartTurn(2);
+
+            Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void EndTurn_持ち越した分を使わずに終えてもたまらない()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.EndTurn(1);
+            cost.StartTurn(2);
+            cost.TryPay(3);
+
+            cost.EndTurn(1);
+            cost.StartTurn(3);
+
+            Assert.That(cost.Remaining, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void EndTurn_持ち越した分は1ターンの量を超えて払える()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.EndTurn(1);
+            cost.StartTurn(2);
+
+            Assert.That(cost.TryPay(4), Is.True);
+            Assert.That(cost.Remaining, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void EndTurn_持ち越す前に始め直しても持ち越しは1度だけ()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.EndTurn(1);
+            cost.StartTurn(2);
+
+            cost.StartTurn(3);
+
+            Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void EndTurn_上限が負なら例外()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => cost.EndTurn(-1));
         }
 
         [Test]

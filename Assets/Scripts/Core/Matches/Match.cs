@@ -364,6 +364,9 @@ namespace Chess.Core.Matches
             {
                 return refusal;
             }
+            // 手番を終える人の残りコストを、その駒の特殊能力の分だけ次の自分の手番に持ち越す (ナイト、#90)。
+            var ending = GetPlayer(ActivePlayer);
+            ending.Cost.EndTurn(ending.Piece.Kind.CostCarryLimit());
             _order.EndTurn();
             if (!_order.IsFinished)
             {

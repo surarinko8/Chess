@@ -22,7 +22,7 @@ namespace Chess.Presentation.Match
     /// <para>
     /// 仮のもの (決まったら差し替える):
     /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)。
-    /// 先攻は乱数で決まる (Q-06)。手番の表示 (常時表示) は HUD (#81) で作るまで、手番が替わったときのメッセージだけにする。
+    /// 先攻は乱数で決まる (Q-06)。手番・ターン数・コスト・体力の常時表示は HUD (<see cref="HudView"/>、#81)。手番が替わったときの一時メッセージも残す。
     /// 山札は空 (カードの定義は #13、手札の画面は #26)。1 ターンのコストの量はインスペクターの値 (Q-03)。
     /// 初期配置の順番は 1P→2P (Q-08)。
     /// </para>
@@ -67,6 +67,13 @@ namespace Chess.Presentation.Match
         /// <summary>メッセージの表示。</summary>
         [SerializeField]
         private MessageView messageView;
+
+        /// <summary>
+        /// 手番・ターン数・コスト・体力の常時表示 (Issue #81)。null なら出さない。
+        /// 値は操作の結果を反映するとき (試合の開始、移動、手番を終える) にここから渡し、変わったときだけ更新する (docs/decisions/0012)。
+        /// </summary>
+        [SerializeField]
+        private HudView hudView;
 
         /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
         [SerializeField]
@@ -188,6 +195,7 @@ namespace Chess.Presentation.Match
             RefreshHighlight();
             RefreshCamera();
             RefreshEndTurnButton();
+            RefreshHud();
         }
 
         /// <summary>プレイヤーの表示名 (1P / 2P)。</summary>
@@ -196,6 +204,17 @@ namespace Chess.Presentation.Match
         private static string SideLabel(PlayerSide side)
         {
             return side == PlayerSide.Player1 ? "1P" : "2P";
+        }
+
+        /// <summary>
+        /// HUD を試合の今の値に合わせる。試合がないあいだ (初期配置の間) は消す。
+        /// 操作の結果を反映するときにだけ呼ぶ。同じ値なら <see cref="HudView"/> が何もしない。
+        /// </summary>
+        private void RefreshHud()
+        {
+            if (hudView == null) return;
+            if (match == null) hudView.Hide();
+            else hudView.Show(HudState.From(match));
         }
 
         /// <summary>「手番を終える」ボタンを、試合の間 (終わっていない間) だけ押せるようにする。</summary>
@@ -293,6 +312,7 @@ namespace Chess.Presentation.Match
             match.Start();
             controller = new MoveController(match);
             RefreshEndTurnButton();
+            RefreshHud();
         }
 
         /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
@@ -305,6 +325,7 @@ namespace Chess.Presentation.Match
             }
             if (messageView != null) messageView.Hide();
             RefreshEndTurnButton();
+            RefreshHud();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
@@ -360,6 +381,8 @@ namespace Chess.Presentation.Match
                     // 駒の位置が変わったので、駒の表示を直す (動いた駒の位置だけが変わる)
                     if (boardView != null) boardView.Show(board);
                     if (messageView != null) messageView.Hide();
+                    // 移動でコストが減るので、HUD を直す
+                    RefreshHud();
                     break;
                 case SquareSelectionResult.InsufficientCost:
                     // 移動モードに入らず、板も出さずに、理由を出す

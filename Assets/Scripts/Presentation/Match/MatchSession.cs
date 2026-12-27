@@ -8,6 +8,7 @@ using Chess.Presentation.Board;
 using Chess.Presentation.Layout;
 using Chess.Presentation.Ui;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Chess.Presentation.Match
 {
@@ -20,7 +21,8 @@ namespace Chess.Presentation.Match
     /// </para>
     /// <para>
     /// 仮のもの (決まったら差し替える):
-    /// 先攻は 1P に固定する (白黒の割り当てと手番の切り替えの画面は #27。それまで 1P の駒だけを動かせる従来の動きを保つ)。
+    /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)。
+    /// 先攻は乱数で決まる (Q-06)。手番の表示 (常時表示) は HUD (#81) で作るまで、手番が替わったときのメッセージだけにする。
     /// 山札は空 (カードの定義は #13、手札の画面は #26)。1 ターンのコストの量はインスペクターの値 (Q-03)。
     /// 初期配置の順番は 1P→2P (Q-08)。
     /// </para>
@@ -54,6 +56,13 @@ namespace Chess.Presentation.Match
         /// <summary>移動先の強調表示。</summary>
         [SerializeField]
         private SquareHighlightView highlightView;
+
+        /// <summary>
+        /// 「手番を終える」ボタン。シーンの Prefab (Assets/Prefabs/Ui/TurnUi.prefab) 内のものを指す。null ならボタンなしで動く。
+        /// 試合の間だけ押せる。
+        /// </summary>
+        [SerializeField]
+        private Button endTurnButton;
 
         /// <summary>メッセージの表示。</summary>
         [SerializeField]
@@ -115,8 +124,17 @@ namespace Chess.Presentation.Match
         /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
         private PlacementController placement;
 
+        /// <summary>次の試合の先攻の割り当てに使う、外から渡された乱数。なければ null (試合を作るときに乱数を作る)。</summary>
+        private System.Random matchRandom;
+
         /// <summary>1ターンのコスト。初期配置が終わって試合を作るときに使う。</summary>
         private int currentCostForTurn;
+
+        /// <summary>手番が替わったときのメッセージの形。{0} は手番になった人。仕様に決まりがない補助の表示で、文言は仮。</summary>
+        private const string TurnChangedFormat = "{0} の手番です";
+
+        /// <summary>インスペクターで設定した 1 ターンのコスト。撮影のプレビューが、同じコストで乱数だけ指定して始めるために読む。</summary>
+        public int CostPerTurn => costPerTurn;
 
         /// <summary>初期配置の間か。</summary>
         public bool IsPlacing => placement != null;
@@ -135,9 +153,10 @@ namespace Chess.Presentation.Match
             else StartSession();
         }
 
-        /// <summary>有効に戻ったときに、入力の届け先を戻す (最初の有効化では Start の前なので、まだ試合がなく何もしない)。</summary>
+        /// <summary>有効に戻ったときに、入力の届け先を戻し、ボタンを結ぶ (最初の有効化では Start の前なので、まだ試合がなく何もしない)。</summary>
         private void OnEnable()
         {
+            if (endTurnButton != null) endTurnButton.onClick.AddListener(EndTurn);
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -145,6 +164,45 @@ namespace Chess.Presentation.Match
         private void OnDisable()
         {
             if (boardInput != null) boardInput.Configure(null, 0, 0);
+            if (endTurnButton != null) endTurnButton.onClick.RemoveListener(EndTurn);
+        }
+
+        /// <summary>
+        /// 手番を終えて相手の手番にする (「手番を終える」ボタン)。試合の前 (初期配置の間) と終わったあとは何もしない。
+        /// 手番が替わったら移動モードの選択とハイライトを消し、誰の手番になったかをメッセージで出す。
+        /// 手番を終えられるかの判定は Core (<see cref="Match{TCard}.EndTurn"/>) に任せる。
+        /// </summary>
+        public void EndTurn()
+        {
+            if (match == null || controller == null) return;
+            if (match.EndTurn(match.ActivePlayer) != MatchActionResult.Success) return;
+
+            // 前の手番の選択が残ると、新しい手番の人に相手の駒の移動先が見えてしまうので、ここで消す
+            controller.Cancel();
+            if (messageView != null)
+            {
+                // 打ち切りで試合が終わったときは次の手番がないので、手番の知らせは出さない
+                if (match.IsOver) messageView.Hide();
+                else messageView.Show(string.Format(TurnChangedFormat, SideLabel(match.ActivePlayer)), messageSeconds);
+            }
+            RefreshHighlight();
+            RefreshCamera();
+            RefreshEndTurnButton();
+        }
+
+        /// <summary>プレイヤーの表示名 (1P / 2P)。</summary>
+        /// <param name="side">プレイヤー。</param>
+        /// <returns>表示名。</returns>
+        private static string SideLabel(PlayerSide side)
+        {
+            return side == PlayerSide.Player1 ? "1P" : "2P";
+        }
+
+        /// <summary>「手番を終える」ボタンを、試合の間 (終わっていない間) だけ押せるようにする。</summary>
+        private void RefreshEndTurnButton()
+        {
+            if (endTurnButton == null) return;
+            endTurnButton.interactable = match != null && match.IsStarted && !match.IsOver;
         }
 
         /// <summary>インスペクターで設定した 1 ターンのコストで、試合を始める。</summary>
@@ -190,6 +248,18 @@ namespace Chess.Presentation.Match
         /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
         public void StartSession(int costForTurn)
         {
+            StartSession(costForTurn, null);
+        }
+
+        /// <summary>
+        /// サンプルの盤面と、指定のコストと乱数で試合を作って始める。
+        /// 先攻の割り当て (Q-06) に使う乱数を外から渡せるので、撮影 (Editor のプレビュー) では先攻を固定できる (乱数は注入する、docs/architecture.md)。
+        /// </summary>
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
+        public void StartSession(int costForTurn, System.Random firstPlayerRandom)
+        {
+            matchRandom = firstPlayerRandom;
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
             placement = null;
@@ -210,16 +280,19 @@ namespace Chess.Presentation.Match
         {
             // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
             var random = new System.Random();
-            // 先攻は 1P に固定する (仮)。白黒の割り当て (Q-06) を乱数にすると、手番の切り替えの画面 (#27) ができるまでは
-            // 2P が先攻のとき 1P の駒を動かせなくなり、従来の動き (1P の駒を選んで動かす) と撮影の見た目が変わるため
+            // 先攻の割り当て用。渡されていなければ実行ごとに違う乱数 (一度使ったら捨てる。初期配置のあとの試合は常に乱数)
+            System.Random firstRandom = matchRandom ?? new System.Random();
+            matchRandom = null;
+            // 先攻 (白) は乱数で割り当てる (Q-06)。手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new FixedCostSupply(currentCostForTurn),
-                PlayerSide.Player1);
+                firstRandom);
             match.Start();
             controller = new MoveController(match);
+            RefreshEndTurnButton();
         }
 
         /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
@@ -231,6 +304,7 @@ namespace Chess.Presentation.Match
                 highlightView.Hide();
             }
             if (messageView != null) messageView.Hide();
+            RefreshEndTurnButton();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);

@@ -58,15 +58,15 @@ namespace Chess.Core.Tests.Turns
         }
 
         [Test]
-        public void EndTurn_残りが上限より多ければ上限まで()
+        public void EndTurn_残りが上限より多ければ上限までしか加わらない()
         {
             var cost = new TurnCost(new FixedCostSupply(3));
             cost.StartTurn(1);
 
-            cost.EndTurn(1);
+            cost.EndTurn(2);
 
             cost.StartTurn(2);
-            Assert.That(cost.Remaining, Is.EqualTo(4));
+            Assert.That(cost.Remaining, Is.EqualTo(5));
         }
 
         [Test]

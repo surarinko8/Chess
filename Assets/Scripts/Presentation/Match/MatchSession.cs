@@ -190,20 +190,12 @@ namespace Chess.Presentation.Match
             {
                 // 打ち切りで試合が終わったときは次の手番がないので、手番の知らせは出さない
                 if (match.IsOver) messageView.Hide();
-                else messageView.Show(string.Format(TurnChangedFormat, SideLabel(match.ActivePlayer)), messageSeconds);
+                else messageView.Show(string.Format(TurnChangedFormat, HudState.SideLabel(match.ActivePlayer)), messageSeconds);
             }
             RefreshHighlight();
             RefreshCamera();
             RefreshEndTurnButton();
             RefreshHud();
-        }
-
-        /// <summary>プレイヤーの表示名 (1P / 2P)。</summary>
-        /// <param name="side">プレイヤー。</param>
-        /// <returns>表示名。</returns>
-        private static string SideLabel(PlayerSide side)
-        {
-            return side == PlayerSide.Player1 ? "1P" : "2P";
         }
 
         /// <summary>

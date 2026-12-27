@@ -116,8 +116,8 @@ namespace Chess.Presentation.Layout
         public string HealthText(PlayerSide side)
         {
             return side == PlayerSide.Player1
-                ? $"1P 体力 {Player1Health} / {Player1MaxHealth}"
-                : $"2P 体力 {Player2Health} / {Player2MaxHealth}";
+                ? $"{SideLabel(side)} 体力 {Player1Health} / {Player1MaxHealth}"
+                : $"{SideLabel(side)} 体力 {Player2Health} / {Player2MaxHealth}";
         }
 
         /// <summary>全部の値が等しいか。</summary>

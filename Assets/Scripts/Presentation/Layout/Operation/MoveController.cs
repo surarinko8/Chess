@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Matches;
+using Chess.Core.Moves;
 using Chess.Core.Pieces;
 
 namespace Chess.Presentation.Layout
@@ -15,16 +16,13 @@ namespace Chess.Presentation.Layout
     /// 手番か・試合が終わっていないか・どのマスへ動けるか・コストが足りるかの判定は Core に任せ、ここには書かない。
     /// ここが持つのは「今どの駒を選んでいるか」という操作の状態と、その遷移だけ。
     /// 選べるのは手番の人の駒 (試合が動かす駒) だけで、操作した人はその駒の持ち主として試合に渡す。
+    /// 移動先は駒の種類ごとの規則で決まる行き先 (残りのコストで払えるもの) で、選んだ行き先をそのまま試合に渡して動かす (#89、docs/decisions/0021)。
+    /// 行き先ごとのコストの表示と、払えない行き先の見分けは #91 で足す。
     /// UnityEngine を使わないので、Tools/Presentation.Layout.Tests で Unity を起動せずにテストできる。
     /// </para>
     /// </summary>
     public sealed class MoveController
     {
-        /// <summary>
-        /// 移動の向きの一覧。Enum.GetValues は呼ぶたびに配列を作るので、移動のたびに作らないよう 1 つだけ持つ (docs/decisions/0013)。
-        /// </summary>
-        private static readonly Direction[] Directions = (Direction[])Enum.GetValues(typeof(Direction));
-
         /// <summary>操作する試合。盤とコストと手番はここから読み、変更はここの操作を通す。</summary>
         private readonly Match<Card> match;
 
@@ -33,6 +31,12 @@ namespace Chess.Presentation.Layout
 
         /// <summary>バッファの読み取り専用の包み。外へ出す用に 1 つだけ作り、バッファの変更がそのまま見える。</summary>
         private readonly IReadOnlyList<BoardPosition> movablePositionsView;
+
+        /// <summary>
+        /// 払えない行き先も含めた一覧を受け取る作業用のバッファ。動けるマスがないときに、理由 (コスト不足か、行き先がないか) を見分けるのに使う。
+        /// クリックのたびに作らず使い回す (docs/decisions/0016)。使い終わったら空にする。
+        /// </summary>
+        private readonly List<MoveOption> moveOptions = new List<MoveOption>();
 
         /// <summary>移動モードで選んでいる駒。移動モードでなければ null。</summary>
         public Piece SelectedPiece { get; private set; }
@@ -123,6 +127,7 @@ namespace Chess.Presentation.Layout
         /// <summary>
         /// 駒の移動モードに入る。移動できるマスは試合に問い合わせる。
         /// 空なら、コスト不足か動ける先がないかのどちらかなので、理由を分けて返す。
+        /// 払えない行き先も含めた一覧が空でなければ、行き先はあるのにコストが足りない (コストの比べ方は Core に任せ、ここでは件数だけを見る)。
         /// </summary>
         /// <param name="piece">選んだ駒 (手番の人の駒)。</param>
         /// <param name="position">その駒のいるマス。</param>
@@ -134,9 +139,12 @@ namespace Chess.Presentation.Layout
             {
                 // 前の選択を残さない
                 Cancel();
-                return match.GetPlayer(piece.Owner).CanPayMoveCost
-                    ? SquareSelectionResult.NoDestination
-                    : SquareSelectionResult.InsufficientCost;
+                match.GetMoveOptions(moveOptions);
+                bool hasDestination = moveOptions.Count > 0;
+                moveOptions.Clear();
+                return hasDestination
+                    ? SquareSelectionResult.InsufficientCost
+                    : SquareSelectionResult.NoDestination;
             }
             SelectedPiece = piece;
             SelectedPosition = position;
@@ -144,8 +152,8 @@ namespace Chess.Presentation.Layout
         }
 
         /// <summary>
-        /// 選んでいる駒を移動先へ動かし、移動モードを抜ける。向きは、選んでいる駒のマスと移動先の差から求める。
-        /// 動かせたかは試合 (<see cref="Match{TCard}.TryMove"/>) の結果で決め、動かせなかったとき
+        /// 選んでいる駒を移動先へ動かし、移動モードを抜ける。移動先は行き先として試合に渡す (#89)。
+        /// 動かせたかは試合 (<see cref="Match{TCard}.TryMoveTo"/>) の結果で決め、動かせなかったとき
         /// (コストが尽きた、駒の位置が変わった、試合が終わったなど) は Cancelled を返す。
         /// </summary>
         /// <param name="destination">移動先のマス (一覧に含まれるもの)。</param>
@@ -157,23 +165,16 @@ namespace Chess.Presentation.Layout
             Cancel();
 
             // 選んでから今までの間に、駒が外から動かされることがある (別の操作、CPU、オンライン)。
-            // 覚えている位置から向きを求めると、今の位置から別のマスへ動かしてしまうので、動かす直前に今の位置を取り直し、違えば取り消す
+            // 光らせた移動先とそのコストは選んだときの位置から求めたもので、今の位置からは意味が変わるので、動かす直前に今の位置を取り直し、違えば取り消す
             if (!match.Board.TryGetPosition(piece, out BoardPosition from) || from != cachedFrom)
             {
                 return SquareSelectionResult.Cancelled;
             }
 
-            foreach (Direction direction in Directions)
-            {
-                if (from.Step(direction) == destination)
-                {
-                    // 操作した人は選んだ駒の持ち主。手番でない・試合が終わったなどは試合が断る
-                    return match.TryMove(piece.Owner, direction) == MatchActionResult.Success
-                        ? SquareSelectionResult.Moved
-                        : SquareSelectionResult.Cancelled;
-                }
-            }
-            return SquareSelectionResult.Cancelled;
+            // 操作した人は選んだ駒の持ち主。手番でない・試合が終わった・コストが尽きたなどは試合が断る
+            return match.TryMoveTo(piece.Owner, destination) == MatchActionResult.Success
+                ? SquareSelectionResult.Moved
+                : SquareSelectionResult.Cancelled;
         }
 
         /// <summary>一覧にマスが含まれるか。</summary>

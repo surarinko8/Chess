@@ -1,7 +1,8 @@
 namespace Chess.Core.Board
 {
     /// <summary>
-    /// 駒の通常移動の向き。通常移動は上下左右に1マスのみ (斜めはない)。
+    /// 盤の上下左右の向き。プレイヤーの前方 (PlayerSideExtensions.GetForward) と、向き指定の1マスの移動 (GameBoard.TryMove など) に使う。
+    /// 駒の動ける範囲は駒の種類ごとの移動の規則 (Chess.Core.Moves.IMoveRule) が決め、斜めや何マスもの移動もある (#89)。
     /// </summary>
     public enum Direction
     {

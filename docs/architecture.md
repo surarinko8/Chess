@@ -7,7 +7,8 @@
 ```
 Assets/Scripts/
 ├── Core/            ルール (Chess.Core.asmdef, noEngineReferences: true)
-│   ├── Board/       盤・座標・移動
+│   ├── Board/       盤・座標・移動 (空いたマスへ動かすことと、一度でも動いた駒の記録)
+│   ├── Moves/       駒の種類ごとの移動の規則 (行き先とコスト。IMoveRule を種類ごとのクラスが実装する, docs/decisions/0021)
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
 │   ├── Preview/     Play していないときのサンプルの表示 (MatchScenePreview。撮影用, docs/decisions/0013)

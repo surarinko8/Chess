@@ -10,7 +10,7 @@
 # main を渡すと、origin/main の最新をそのまま取り出す
 #
 # 確認用フォルダは固定で、メインの作業ツリーから見て ../worktrees/review
-# 環境変数 REVIEW_DIR で変えられる (テスト用。最後のフォルダ名は review でなければならない)
+# 環境変数 REVIEW_DIR で変えられる (テスト用、最後のフォルダ名は review でなければならない)
 #
 # 前提: この確認用フォルダはレビュー専用で、捨ててよいものだけが入る
 #   Unity が前回の確認で書き換えた・作ったファイル (ProjectSettings など) は、取り出す前に捨てる
@@ -36,7 +36,7 @@ target="${REVIEW_DIR:-$main_wt/../worktrees/review}"
 # 相対パスや .. を含んでも比較できるよう、存在する親フォルダを解決して絶対パスにする
 # MSYS の /tmp などの別名と git が出す C:/ 形式がずれるので、pwd -W (Windows 形式) があればそれに揃える
 canon() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
-# 親フォルダがまだ無いとき (初回) は解決できないので、そのまま使う。ここではフォルダを作らない
+# 親フォルダがまだ無いとき (初回) は解決できないので、そのまま使う ここではフォルダを作らない
 abs() { local d; d="$(dirname "$1")"; if [[ -d "$d" ]]; then echo "$(canon "$d")/$(basename "$1")"; else echo "$1"; fi; }
 
 # 名前の確認を先に行い、違うときはフォルダも作らない
@@ -45,8 +45,8 @@ target="$(abs "$target")"
 main_abs="$(canon "$main_wt")"
 [[ "$target" != "$main_abs" ]] || { echo "メインの作業ツリーは対象にできません: $target" >&2; exit 1; }
 
-# ---- 安全確認 (取り出す前。fetch もしない)
-# 登録されている worktree のパスを 1 行ずつ出す。日本語などが引用符と 8 進エスケープにならないよう -z で取る
+# ---- 安全確認 (取り出す前で、fetch もしない)
+# 登録されている worktree のパスを 1 行ずつ出す 日本語などが引用符と 8 進エスケープにならないよう -z で取る
 list_worktrees() { git -C "$main_wt" worktree list --porcelain -z | tr '\000' '\n' | sed -n 's/^worktree //p'; }
 
 # target が git worktree list に載っているか

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Assets/Scripts 配下で .meta が無いファイル・フォルダに .meta を作る。
+# Assets/Scripts 配下で .meta が無いファイル・フォルダに .meta を作る
 #   Tools/ensure-meta.sh          作成する
 #   Tools/ensure-meta.sh --check  作成せず、抜けがあれば一覧を出して終了コード 1
-# Unity を開かずにスクリプトを追加したときに使う。Unity が作る .meta と同じ書式にしている。
+# Unity を開かずにスクリプトを追加したときに使う Unity が作る .meta と同じ書式にしている
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

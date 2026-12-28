@@ -1,18 +1,18 @@
-// PreToolUse(Bash) フック: 開発ルールに反する git / gh 操作を止める。
-// 終了コード 2 で止め、stderr の内容が Claude に伝わる。
+// PreToolUse(Bash) フック: 開発ルールに反する git / gh 操作を止める
+// 終了コード 2 で止め、stderr の内容が Claude に伝わる
 //
 // コマンドは簡易なトークナイザで「引用符・ヒアドキュメントを理解した語の列」に分解し、
-// 先頭の語がコマンド名のものだけを判定する。完全なシェルの構文解析ではないので、
-// 判定できない書き方 (`--git-dir` など) は止める側に倒す。
-// テストは Tools/hook-tests/guard-bash.test.mjs。
+// 先頭の語がコマンド名のものだけを判定する 完全なシェルの構文解析ではないので、
+// 判定できない書き方 (`--git-dir` など) は止める側に倒す
+// テストは Tools/hook-tests/guard-bash.test.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 /**
- * 入力 JSON を読んで検査し、問題がなければ終了コード 0 で終わる。
+ * 入力 JSON を読んで検査し、問題がなければ終了コード 0 で終わる
  * Claude Code は終了コード 2 以外を「止めない」扱いにするので、
- * 例外 (壊れた JSON など) も 2 にして、判定できないものを通さない。
+ * 例外 (壊れた JSON など) も 2 にして、判定できないものを通さない
  */
 function main() {
   try {
@@ -26,7 +26,7 @@ function main() {
 }
 
 /**
- * 止めるときの出口。理由を stderr に出して終了コード 2 で終わる。
+ * 止めるときの出口 理由を stderr に出して終了コード 2 で終わる
  * @param {string} reason Claude に伝える理由
  */
 function block(reason) {
@@ -34,7 +34,7 @@ function block(reason) {
   process.exit(2);
 }
 
-/** コマンド名の前に付けられる前置きコマンドと、その値を取るオプション・位置引数の数。 */
+/** コマンド名の前に付けられる前置きコマンドと、その値を取るオプション・位置引数の数 */
 const WRAPPERS = {
   env: { valOpts: ["-u", "-C", "-S", "--unset", "--chdir", "--split-string"] },
   sudo: { valOpts: ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"] },
@@ -46,14 +46,14 @@ const WRAPPERS = {
   exec: { valOpts: ["-a"] },
   xargs: { valOpts: ["-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-l", "-i"] },
 };
-/** 後ろにコマンドを取るが引数の読み方が不明なもの。git が現れたら、その後ろを git として検査する。 */
+/** 後ろにコマンドを取るが引数の読み方が不明なもの (git が現れたら、その後ろを git として検査する) */
 const UNKNOWN_WRAPPERS = ["stdbuf", "ionice", "setsid", "watch", "doas", "unbuffer", "parallel", "chrt", "taskset", "strace", "ltrace", "fakeroot", "flock", "runuser", "su", "find"];
-/** 制御構文のキーワード。コマンドの前に付くので読み飛ばす。 */
+/** 制御構文のキーワード コマンドの前に付くので読み飛ばす */
 const KEYWORDS = new Set(["then", "do", "else", "{", "!", "if", "while", "until", "elif"]);
 const SHELLS = ["bash", "sh", "zsh", "dash", "ksh"];
 
 /**
- * コマンド名の比較用に、ディレクトリと `.exe` を除いた小文字の名前にする。
+ * コマンド名の比較用に、ディレクトリと `.exe` を除いた小文字の名前にする
  * @param {string} word コマンド名の語 (`/usr/bin/git` など)
  */
 function baseName(word) {
@@ -61,8 +61,8 @@ function baseName(word) {
 }
 
 /**
- * コマンド名の前の「前置き」を読み飛ばして、本当のコマンドから始まる語の配列にする。
- * 前置きは、環境変数の指定 (`FOO=1`)、制御構文のキーワード、WRAPPERS のコマンドとそのオプション・引数。
+ * コマンド名の前の「前置き」を読み飛ばして、本当のコマンドから始まる語の配列にする
+ * 前置きは、環境変数の指定 (`FOO=1`)、制御構文のキーワード、WRAPPERS のコマンドとそのオプション・引数
  * @param {string[]} words 区切りごとの語の配列
  */
 function stripPrefix(words) {
@@ -105,8 +105,8 @@ function stripPrefix(words) {
 }
 
 /**
- * bash が受け取るパスを、この OS の node が扱える形にする。
- * Windows の Git Bash は `/c/Users/...` と書くので `C:/Users/...` に直す。
+ * bash が受け取るパスを、この OS の node が扱える形にする
+ * Windows の Git Bash は `/c/Users/...` と書くので `C:/Users/...` に直す
  * @param {string} p 指定されたパス
  */
 function toNativePath(p) {
@@ -118,8 +118,8 @@ function toNativePath(p) {
 }
 
 /**
- * `cd` や `git -C` の移動先を、新しい作業ディレクトリにする。
- * 変数・チルダ・存在しないパス・追跡できない基準からの相対パスは、判定できない扱い (path: null) にして理由を持たせる。
+ * `cd` や `git -C` の移動先を、新しい作業ディレクトリにする
+ * 変数・チルダ・存在しないパス・追跡できない基準からの相対パスは、判定できない扱い (path: null) にして理由を持たせる
  * @param {{path: string|null, reason?: string}} dir 今の作業ディレクトリ
  * @param {string|undefined} target 指定されたパス
  * @returns {{path: string|null, reason?: string}}
@@ -145,8 +145,8 @@ function moveDir(dir, target) {
 }
 
 /**
- * 作業ディレクトリで今チェックアウトされているブランチ名を返す (detached HEAD は空文字)。
- * 判定できないときは止める。
+ * 作業ディレクトリで今チェックアウトされているブランチ名を返す (detached HEAD は空文字)
+ * 判定できないときは止める
  * @param {{path: string|null, reason?: string}} dir 作業ディレクトリ
  */
 function branchOrBlock(dir) {
@@ -165,11 +165,11 @@ function branchOrBlock(dir) {
 }
 
 /**
- * コマンド文字列を、区切り (`&&` `||` `;` `|` 改行 `&` 括弧 バッククォート) ごとに分解する。
- * - 引用符の中は 1 つの語に含め、区切りとして扱わない (引用符自体は外す)。
- * - ヒアドキュメント (`<<EOF` `<<-'EOF'`) の本文は語に含めず、bodies に取っておく。
- * - `$((...))` と `((...))` の中は算術式なので、`<<` などを解釈せず読み飛ばす。
- * - `#` から行末まではコメント。
+ * コマンド文字列を、区切り (`&&` `||` `;` `|` 改行 `&` 括弧 バッククォート) ごとに分解する
+ * - 引用符の中は 1 つの語に含め、区切りとして扱わない (引用符自体は外す)
+ * - ヒアドキュメント (`<<EOF` `<<-'EOF'`) の本文は語に含めず、bodies に取っておく
+ * - `$((...))` と `((...))` の中は算術式なので、`<<` などを解釈せず読み飛ばす
+ * - `#` から行末まではコメント
  * @param {string} src コマンド文字列
  * @returns {{words: string[], bodies: string[], pipedIn: boolean, expands: boolean}[]}
  *   words: 語、bodies: この区切りに渡るヒアドキュメントの本文、pipedIn: 直前が `|` か、expands: 直後がバッククォート (置換結果が引数になりうる) か
@@ -199,7 +199,7 @@ function tokenize(src) {
     words = [];
     bodies = [];
   };
-  /** i の位置の `((` から対応する `))` の直後まで進める。 */
+  /** i の位置の `((` から対応する `))` の直後まで進める */
   const skipArithmetic = () => {
     let depth = 0;
     while (i < n) {
@@ -293,7 +293,7 @@ function tokenize(src) {
       }
       i++;
     } else if (c === "<" && src[i + 1] === "<" && src[i + 2] !== "<") {
-      // ヒアドキュメント。区切り語を読む (引用符は外す)
+      // ヒアドキュメントの区切り語を読む (引用符は外す)
       i += 2;
       let strip = false;
       if (src[i] === "-") {
@@ -329,8 +329,8 @@ function tokenize(src) {
 }
 
 /**
- * コマンド全体を検査する。止めるべきものがあれば block() で終了する。
- * `cd <パス>` は以降の区切りの作業ディレクトリを変えるものとして追跡する。
+ * コマンド全体を検査する 止めるべきものがあれば block() で終了する
+ * `cd <パス>` は以降の区切りの作業ディレクトリを変えるものとして追跡する
  * @param {string} command コマンド文字列
  * @param {{path: string|null, reason?: string}} startDir 最初の作業ディレクトリ
  * @param {number} depth `bash -c` やヒアドキュメントなどの入れ子の深さ
@@ -372,7 +372,7 @@ function checkCommand(command, startDir, depth) {
     } else if (head === "source" || head === ".") {
       for (const body of seg.bodies) checkCommand(body, dir, depth + 1);
     } else if (UNKNOWN_WRAPPERS.includes(head)) {
-      // 引数の読み方がわからない前置き。git が現れたら、その後ろを git の引数として検査する
+      // 引数の読み方がわからない前置き (git が現れたら、その後ろを git の引数として検査する)
       const k = words.findIndex((w) => baseName(w) === "git");
       if (k >= 0) checkGit(words.slice(k + 1), dir, seg.expands);
     }
@@ -380,8 +380,8 @@ function checkCommand(command, startDir, depth) {
 }
 
 /**
- * `git` の引数 (git の後ろ) を検査する。
- * `-C <パス>` は、そのパスの作業ツリーのブランチで判定する。
+ * `git` の引数 (git の後ろ) を検査する
+ * `-C <パス>` は、そのパスの作業ツリーのブランチで判定する
  * @param {string[]} args `git` を除いた語の配列
  * @param {{path: string|null, reason?: string}} dir 作業ディレクトリ (`cd` の結果を含む)
  * @param {boolean} expands 引数の直後にバッククォートがあり、置換結果が引数に加わるか

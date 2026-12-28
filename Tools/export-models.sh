@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 盤を Blender で作り、駒 (原本の .blend) と一緒に FBX へ書き出す。
+# 盤を Blender で作り、駒 (原本の .blend) と一緒に FBX へ書き出す
 #
 #   Tools/export-models.sh [--source chess.blend] [--out Assets/Models]
 #
-# - Blender: 環境変数 BLENDER で Blender の実行ファイルを指定できる。
-# - 原本: 環境変数 CHESS_BLEND か --source。省略すると、リポジトリの親フォルダをたどって 素材置き場/chess.blend を探す。
-#   原本は読み込むだけで書き換えない。
-# - 書き出し後、新しいファイルの .meta は Unity が作る (docs/decisions/0009)。
-# 処理本体は Tools/blender/export_chess_models.py。
+# - Blender: 環境変数 BLENDER で Blender の実行ファイルを指定できる
+# - 原本: 環境変数 CHESS_BLEND か --source 省略すると、リポジトリの親フォルダをたどって 素材置き場/chess.blend を探す
+#   原本は読み込むだけで書き換えない
+# - 書き出し後、新しいファイルの .meta は Unity が作る (docs/decisions/0009)
+# 処理本体は Tools/blender/export_chess_models.py
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

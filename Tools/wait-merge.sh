@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# 指定した PR のどれかがマージかクローズされるまで待ち、どの PR がどうなったかを出力する。
+# 指定した PR のどれかがマージかクローズされるまで待ち、どの PR がどうなったかを出力する
 #
 #   Tools/wait-merge.sh <PR番号...>
 #
-# 出力 (標準出力): 決着した PR ごとに「#<番号> MERGED」か「#<番号> CLOSED」。同じ回の確認で
-# 複数の PR が決着していれば、すべて出力する。終了コード 0。
-# 確認の間隔は環境変数 WAIT_MERGE_INTERVAL (秒、既定 60) で変えられる。
-# gh のエラーは一時的なものとみなして再試行する。全 PR の確認が WAIT_MERGE_MAX_ERRORS 回
-# (既定 10) 続けて失敗したら、認証切れなどとみなして終了コード 1 で終わる。
+# 出力 (標準出力): 決着した PR ごとに「#<番号> MERGED」か「#<番号> CLOSED」 同じ回の確認で
+# 複数の PR が決着していれば、すべて出力する (終了コード 0)
+# 確認の間隔は環境変数 WAIT_MERGE_INTERVAL (秒、既定 60) で変えられる
+# gh のエラーは一時的なものとみなして再試行する 全 PR の確認が WAIT_MERGE_MAX_ERRORS 回
+# (既定 10) 続けて失敗したら、認証切れなどとみなして終了コード 1 で終わる
 #
-# /orchestrate が PR を出したあと、Claude Code の Bash ツールの run_in_background で実行する。
-# 終了するとセッションが再開されるので、それをきっかけに次の作業へ進む (docs/decisions/0004)。
+# /orchestrate が PR を出したあと、Claude Code の Bash ツールの run_in_background で実行する
+# 終了するとセッションが再開されるので、それをきっかけに次の作業へ進む (docs/decisions/0004)
 set -euo pipefail
 cd "$(dirname "$0")"
 

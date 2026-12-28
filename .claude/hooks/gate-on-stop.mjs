@@ -1,6 +1,6 @@
 // Stop / SubagentStop フック: Assets/Scripts か Tools に変更があり、その状態でまだゲートを通していなければ
-// Tools/gate.sh を実行する。失敗したら終了コード 2 で Claude に作業を続けさせる。
-// 通過した状態の指紋を .claude/.gate-pass に記録し、同じ状態では再実行しない。
+// Tools/gate.sh を実行する 失敗したら終了コード 2 で Claude に作業を続けさせる
+// 通過した状態の指紋を .claude/.gate-pass に記録し、同じ状態では再実行しない
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

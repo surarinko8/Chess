@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GitHub リポジトリに、開発ループで使うラベルを作る (既にあれば色と説明を更新する)。
+# GitHub リポジトリに、開発ループで使うラベルを作る (既にあれば色と説明を更新する)
 set -euo pipefail
 label() { gh label create "$1" --color "$2" --description "$3" --force; }
 

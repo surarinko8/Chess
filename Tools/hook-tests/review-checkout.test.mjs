@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const script = join(dirname(fileURLToPath(import.meta.url)), "../review-checkout.sh");
 let root, remoteDir, mainDir, devDir, wtDir;
 
-/** テスト用の git を実行して標準出力を返す。 */
+/** テスト用の git を実行して標準出力を返す */
 function git(cwd, ...args) {
   return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, encoding: "utf8" });
 }

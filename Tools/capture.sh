@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Unity のシーンをレビュー用に撮影する。
+# Unity のシーンをレビュー用に撮影する
 #
 #   Tools/capture.sh [-o 出力先] [-w 幅] [-h 高さ] [-c カメラ名] [シーン.unity ...]
 #
-# シーンを省略すると Tools/review-scenes.txt のシーンを撮る。PNG は出力先 (既定: ReviewShots/<日時>/) に保存される。
+# シーンを省略すると Tools/review-scenes.txt のシーンを撮る PNG は出力先 (既定: ReviewShots/<日時>/) に保存される
 # - エディタでこのプロジェクトを開いているとき: エディタに依頼ファイルを渡して撮影する (未保存のシーンがあると撮影しない)
 # - 閉じているとき: Unity を batchmode で起動して撮影する (初回は起動に数分かかる)
-# 撮影の処理本体は Assets/Scripts/Editor/Review/ReviewCapture.cs。
+# 撮影の処理本体は Assets/Scripts/Editor/Review/ReviewCapture.cs
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,7 +40,7 @@ request_json="$(node -e '
   console.log(JSON.stringify({ id, scenes, width: +w, height: +h, outDir: out, camera: cam }));
 ' "$id" "$out" "$width" "$height" "$camera" "${scenes[@]}")"
 
-# Unity はプロジェクトを開いている間 Temp/UnityLockfile を排他的に開いている。開けなければエディタが起動中と判断する。
+# Unity はプロジェクトを開いている間 Temp/UnityLockfile を排他的に開いている 開けなければエディタが起動中と判断する
 editor_open=false
 if [[ -e Temp/UnityLockfile ]] && ! ( exec 3>>Temp/UnityLockfile ) 2>/dev/null; then
   editor_open=true
@@ -76,7 +76,7 @@ else
   trap 'rm -rf "$batch_dir"' EXIT
   printf '%s' "$request_json" > "$batch_dir/request.json"
   response="$batch_dir/response.json"
-  # -nographics を付けると描画できないので付けない。ログは Logs/review-capture.log
+  # -nographics を付けると描画できないので付けない ログは Logs/review-capture.log
   "$unity" -batchmode -projectPath . \
     -executeMethod Chess.Editor.Review.ReviewCapture.CaptureFromCommandLine \
     -reviewRequest "$(cygpath -w "$batch_dir/request.json")" \
@@ -89,7 +89,7 @@ else
   fi
 fi
 
-# 結果を表示する。成功なら保存した PNG のパスを1行ずつ出す
+# 結果を表示する 成功なら保存した PNG のパスを1行ずつ出す
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   if (!r.ok) { console.error("撮影に失敗しました: " + r.error); process.exit(1); }

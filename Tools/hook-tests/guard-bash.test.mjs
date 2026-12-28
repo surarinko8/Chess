@@ -1,6 +1,6 @@
-// guard-bash.mjs のテスト。`node --test Tools/hook-tests` で実行する。
+// guard-bash.mjs のテスト `node --test Tools/hook-tests` で実行する
 // 一時ディレクトリに git リポジトリ (main) と worktree (feature) を作り、
-// フックへ入力の JSON を標準入力で渡して、終了コード (0: 通す / 2: 止める) を確かめる。
+// フックへ入力の JSON を標準入力で渡して、終了コード (0: 通す / 2: 止める) を確かめる
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -16,7 +16,7 @@ let mainDir; // main ブランチの作業ツリー
 let featureDir; // feature ブランチの worktree
 let otherDir; // 作業ツリーでも何でもないディレクトリ
 
-/** テスト用の git を実行する。ユーザー設定に依存しないよう、名前と設定を渡す。 */
+/** テスト用の git を実行する ユーザー設定に依存しないよう、名前と設定を渡す */
 function git(cwd, ...args) {
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", ...args], {
     cwd,
@@ -24,7 +24,7 @@ function git(cwd, ...args) {
   });
 }
 
-/** Windows の Git Bash 風のパス (C:/...) に揃える。bash から渡すパスの書き方に合わせる。 */
+/** Windows の Git Bash 風のパス (C:/...) に揃える bash から渡すパスの書き方に合わせる */
 function slash(p) {
   return p.replaceAll("\\", "/");
 }
@@ -45,7 +45,7 @@ after(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** フックを実行して終了コードと stderr を返す。 */
+/** フックを実行して終了コードと stderr を返す */
 function run(cwd, command) {
   const r = spawnSync("node", [hook], {
     input: JSON.stringify({ cwd, tool_input: { command } }),
@@ -54,13 +54,13 @@ function run(cwd, command) {
   return { code: r.status, stderr: r.stderr };
 }
 
-/** 通ることを確かめる。 */
+/** 通ることを確かめる */
 function allowed(cwd, command) {
   const r = run(cwd, command);
   assert.equal(r.code, 0, `通るはずが止まった: ${command}\n${r.stderr}`);
 }
 
-/** 止まることを確かめる。 */
+/** 止まることを確かめる */
 function blocked(cwd, command) {
   const r = run(cwd, command);
   assert.equal(r.code, 2, `止まるはずが通った: ${command}`);
@@ -195,7 +195,7 @@ test("リダイレクトの & を区切りと間違えない", () => {
   blocked(mainDir, "Tools/gate.sh 2>&1 | tail -5 && git commit -m x");
 });
 
-/** フックに生の文字列を標準入力で渡す (壊れた JSON のテスト用)。 */
+/** フックに生の文字列を標準入力で渡す (壊れた JSON のテスト用) */
 function runRaw(raw) {
   return spawnSync("node", [hook], { input: raw, encoding: "utf8" });
 }

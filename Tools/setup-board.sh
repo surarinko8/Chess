@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# GitHub Projects のボードを作り、リポジトリに紐づける (1回だけ実行する)。
+# GitHub Projects のボードを作り、リポジトリに紐づける (1回だけ実行する)
 # 必要な権限: gh auth refresh -s project
-# 作ったボードの番号は Tools/board.env に保存され、Tools/board.sh が使う。
+# 作ったボードの番号は Tools/board.env に保存され、Tools/board.sh が使う
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,8 +18,8 @@ fi
 number="$(gh project create --owner "$owner" --title "$title" --format json --jq .number)"
 gh project link "$number" --owner "$owner" --repo "$repo"
 
-# Status の選択肢を、開発ループの状態に合わせて置き換える。
-# gh CLI には選択肢を編集するコマンドがないため、GraphQL を直接呼ぶ。
+# Status の選択肢を、開発ループの状態に合わせて置き換える
+# gh CLI には選択肢を編集するコマンドがないため、GraphQL を直接呼ぶ
 field_id="$(gh project field-list "$number" --owner "$owner" --format json --jq '.fields[] | select(.name=="Status") | .id')"
 gh api graphql -f query='
 mutation($field: ID!) {

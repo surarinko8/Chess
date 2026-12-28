@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Issue / PR をボード (GitHub Projects) に載せ、状態を変える。
+# Issue / PR をボード (GitHub Projects) に載せ、状態を変える
 #
 #   Tools/board.sh status <Issue/PR番号> <Todo|In Progress|Waiting|In Review|Done>
 #   Tools/board.sh url
 #
-# ボードに載っていなければ載せてから状態を変える。ボードは Tools/setup-board.sh で作る。
+# ボードに載っていなければ載せてから状態を変える ボードは Tools/setup-board.sh で作る
 set -euo pipefail
 cd "$(dirname "$0")"
 

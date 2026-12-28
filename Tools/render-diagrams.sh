@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# PR に載せる Mermaid の図を、ローカルで PNG にする。(docs/decisions/0012)
+# PR に載せる Mermaid の図を、ローカルで PNG にする (docs/decisions/0012)
 #
 #   Tools/render-diagrams.sh <入力.md|入力.mmd> [出力フォルダ]
 #
-# - .md なら ```mermaid のブロックを全部取り出し、.mmd ならファイル全体を1つの図として描く。
-# - 出力フォルダの省略時は一時フォルダ。出力した PNG のパスを1行ずつ標準出力に出す。
-#   そのまま Tools/publish-shots.sh <PR番号> <PNG...> に渡せる。
-# - ファイル名は、図の先頭行に「%% name: クラス図」と書けばその名前、なければ <入力名>-<連番>。
-#   publish-shots.sh の出力では、この名前が図の見出しになる。
+# - .md なら ```mermaid のブロックを全部取り出し、.mmd ならファイル全体を1つの図として描く
+# - 出力フォルダの省略時は一時フォルダ 出力した PNG のパスを1行ずつ標準出力に出す
+#   そのまま Tools/publish-shots.sh <PR番号> <PNG...> に渡せる
+# - ファイル名は、図の先頭行に「%% name: クラス図」と書けばその名前、なければ <入力名>-<連番>
+#   publish-shots.sh の出力では、この名前が図の見出しになる
 #
-# 図の内容は外部のサービス (mermaid.ink など) に送らない。@mermaid-js/mermaid-cli を npx で動かし、
-# 描画は同梱の Chromium でこの PC の中だけで行う。
+# 図の内容は外部のサービス (mermaid.ink など) に送らない @mermaid-js/mermaid-cli を npx で動かし、
+# 描画は同梱の Chromium でこの PC の中だけで行う
 #
 # 初回の注意:
-# - npx が mermaid-cli を、その依存の puppeteer が Chromium (約 150MB) をダウンロードする。
-#   以後はキャッシュを使う。ダウンロードのときだけネットワークが要る。
-# - 版は下の MERMAID_CLI_VERSION に固定している。上げるときはここだけ書き換え、図が描けることを確かめる。
-# - Node.js が必要 (ほかの Tools のスクリプトと同じ)。
+# - npx が mermaid-cli を、その依存の puppeteer が Chromium (約 150MB) をダウンロードする
+#   以後はキャッシュを使う ダウンロードのときだけネットワークが要る
+# - 版は下の MERMAID_CLI_VERSION に固定している 上げるときはここだけ書き換え、図が描けることを確かめる
+# - Node.js が必要 (ほかの Tools のスクリプトと同じ)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,7 +29,7 @@ mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# 図ごとに $work/<名前>.mmd を作る。Markdown のコードブロックの取り出しは Node.js で行う
+# 図ごとに $work/<名前>.mmd を作る Markdown のコードブロックの取り出しは Node.js で行う
 node -e '
 const fs = require("fs");
 const [input, work] = process.argv.slice(1);

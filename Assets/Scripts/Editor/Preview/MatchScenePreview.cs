@@ -14,29 +14,29 @@ using UnityEngine.SceneManagement;
 namespace Chess.Editor.Preview
 {
     /// <summary>
-    /// Play していないとき (シーンを開いただけのとき) に、盤のシーンへサンプルの試合の表示を出す。
-    /// レビューのスクリーンショット (Tools/capture.sh) はシーンを開いた状態で撮るため、その見た目を作る (docs/architecture.md の「Unity 側のルール」)。
+    /// Play していないとき (シーンを開いただけのとき) に、盤のシーンへサンプルの試合の表示を出す
+    /// レビューのスクリーンショット (Tools/capture.sh) はシーンを開いた状態で撮るため、その見た目を作る (docs/architecture.md の「Unity 側のルール」)
     /// <para>
     /// docs/decisions/0013 により、ゲームのスクリプト (BoardView、SquareHighlightView、MessageView、MatchSession) は [ExecuteAlways] にせず、
-    /// 編集中の表示はこの Editor 専用のクラスだけが行う (Editor の asmdef にあるので、ビルドには入らない)。
+    /// 編集中の表示はこの Editor 専用のクラスだけが行う (Editor の asmdef にあるので、ビルドには入らない)
     /// 表示は、ゲームのスクリプトの公開の操作 (<see cref="MatchSession.StartSession(int)"/>、<see cref="MatchSession.OnSquareSelected"/>) を
-    /// 呼んで作るので、Play 中の実際の操作と同じ見た目になる。
+    /// 呼んで作るので、Play 中の実際の操作と同じ見た目になる
     /// </para>
     /// <para>
-    /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す。
-    /// シーンに保存されている部品 (メッセージと HUD の Canvas) は、保存の前に保存されている状態 (非表示。カメラは斜め見下ろし) に戻し、保存の後に出し直す。
+    /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す
+    /// シーンに保存されている部品 (メッセージと HUD の Canvas) は、保存の前に保存されている状態 (非表示、カメラは斜め見下ろし) に戻し、保存の後に出し直す
     /// </para>
     /// </summary>
     [InitializeOnLoad]
     internal static class MatchScenePreview
     {
-        /// <summary>シーンごとに見せる状態。</summary>
+        /// <summary>シーンごとに見せる状態</summary>
         private enum PreviewState
         {
-            /// <summary>何も選んでいない普通の状態 (駒だけ)。</summary>
+            /// <summary>何も選んでいない普通の状態 (駒だけ)</summary>
             None,
 
-            /// <summary>操作するプレイヤーの駒を選んだ移動モード (移動先の板が出る)。</summary>
+            /// <summary>操作するプレイヤーの駒を選んだ移動モード (移動先の板が出る)</summary>
             MoveMode,
 
             /// <summary>コストが 0 のときに駒を選んだ状態 (移動モードに入らず、コスト不足のメッセージが出る)</summary>
@@ -45,25 +45,25 @@ namespace Chess.Editor.Preview
             /// <summary>2P が先攻 (クイーン) で駒を選んだ移動モード 近いマスは払え、遠いマスは払えないので、色の見分けとコストの数字を撮影で確かめる (#91)</summary>
             MoveCostMixed,
 
-            /// <summary>初期配置の途中 (1P の駒を置いたあとで、2P の置けるマスの板が出る)。</summary>
+            /// <summary>初期配置の途中 (1P の駒を置いたあとで、2P の置けるマスの板が出る)</summary>
             Placement,
 
-            /// <summary>2P が先攻 (白) の、何も選んでいない普通の状態。駒の色が先攻に合うことを撮影で確かめる (#104)。</summary>
+            /// <summary>2P が先攻 (白) の、何も選んでいない普通の状態 駒の色が先攻に合うことを撮影で確かめる (#104)</summary>
             ObliquePlayer2First,
 
-            /// <summary>2P が先攻 (白) の、初期配置の途中。配置の間から駒に色が付くことを撮影で確かめる (#104)。</summary>
+            /// <summary>2P が先攻 (白) の、初期配置の途中 配置の間から駒に色が付くことを撮影で確かめる (#104)</summary>
             PlacementPlayer2First
         }
 
         /// <summary>
-        /// プレビューで生成したオブジェクトに付ける HideFlags。シーンにもビルドにも保存せず、インスペクターでも編集させない。
-        /// HideFlags.DontSave は使わない。DontUnloadUnusedAsset が含まれ、シーンを閉じても残る (取り残される) ため (docs/decisions/0010)。
+        /// プレビューで生成したオブジェクトに付ける HideFlags シーンにもビルドにも保存せず、インスペクターでも編集させない
+        /// HideFlags.DontSave は使わない DontUnloadUnusedAsset が含まれ、シーンを閉じても残る (取り残される) ため (docs/decisions/0010)
         /// </summary>
         private const HideFlags PreviewFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild | HideFlags.NotEditable;
 
         /// <summary>
-        /// シーンのパスごとの、見せる状態。ここにないシーンは <see cref="PreviewState.None"/>。
-        /// 撮影用のシーン (Assets/Scenes/Review) は、Board.unity と同じく Prefab を置いたシーン (docs/decisions/0017)。シーンを足したらここにも足す。
+        /// シーンのパスごとの、見せる状態 ここにないシーンは <see cref="PreviewState.None"/>
+        /// 撮影用のシーン (Assets/Scenes/Review) は、Board.unity と同じく Prefab を置いたシーン (docs/decisions/0017) シーンを足したらここにも足す
         /// </summary>
         private static readonly Dictionary<string, PreviewState> StatesByScene = new Dictionary<string, PreviewState>
         {
@@ -77,13 +77,13 @@ namespace Chess.Editor.Preview
         };
 
         /// <summary>
-        /// プレビューで生成したオブジェクト。片付けのときにこれを消す。
-        /// スクリプトの再読み込みで空に戻るが、その前に <see cref="ClearAll"/> で消している。
+        /// プレビューで生成したオブジェクト 片付けのときにこれを消す
+        /// スクリプトの再読み込みで空に戻るが、その前に <see cref="ClearAll"/> で消している
         /// </summary>
         private static readonly List<GameObject> generated = new List<GameObject>();
 
         /// <summary>
-        /// エディタの起動時とスクリプトの再読み込みの後に呼ばれ、シーンの開閉・保存・Play の切り替えを見張り始める。
+        /// エディタの起動時とスクリプトの再読み込みの後に呼ばれ、シーンの開閉・保存・Play の切り替えを見張り始める
         /// </summary>
         static MatchScenePreview()
         {
@@ -93,21 +93,21 @@ namespace Chess.Editor.Preview
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             AssemblyReloadEvents.beforeAssemblyReload += ClearAll;
 
-            // スクリプトの再読み込みの後は、開いているシーンにプレビューがない (再読み込みの前に消した) ので出し直す。
+            // スクリプトの再読み込みの後は、開いているシーンにプレビューがない (再読み込みの前に消した) ので出し直す
             // 起動の直後はシーンの読み込みが終わっていないことがあるので、エディタの次の更新まで遅らせる
             EditorApplication.delayCall += ApplyAll;
         }
 
-        /// <summary>Play を始める前にプレビューを消し、Play を終えて編集に戻ったら出し直す。</summary>
-        /// <param name="change">Play の状態の変化。</param>
+        /// <summary>Play を始める前にプレビューを消し、Play を終えて編集に戻ったら出し直す</summary>
+        /// <param name="change">Play の状態の変化</param>
         private static void OnPlayModeStateChanged(PlayModeStateChange change)
         {
-            // Play 中にプレビューが残ると、試合の表示と重なる。Play に入る前 (シーンが Play 用に複製される前) に消す
+            // Play 中にプレビューが残ると、試合の表示と重なる Play に入る前 (シーンが Play 用に複製される前) に消す
             if (change == PlayModeStateChange.ExitingEditMode) ClearAll();
             else if (change == PlayModeStateChange.EnteredEditMode) ApplyAll();
         }
 
-        /// <summary>開いているすべてのシーンにプレビューを出す。</summary>
+        /// <summary>開いているすべてのシーンにプレビューを出す</summary>
         private static void ApplyAll()
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -116,7 +116,7 @@ namespace Chess.Editor.Preview
             }
         }
 
-        /// <summary>開いているすべてのシーンのプレビューを消す。</summary>
+        /// <summary>開いているすべてのシーンのプレビューを消す</summary>
         private static void ClearAll()
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -127,11 +127,11 @@ namespace Chess.Editor.Preview
         }
 
         /// <summary>
-        /// シーンにプレビューを出す。前のプレビューは消してから作るので、何度呼んでも重ならない。
+        /// シーンにプレビューを出す 前のプレビューは消してから作るので、何度呼んでも重ならない
         /// 試合の持ち主 (<see cref="MatchSession"/>) があればサンプルの試合を始めてシーンごとの状態にし、
-        /// なければ駒の表示 (<see cref="BoardView"/>) にサンプルの盤面だけを出す。
+        /// なければ駒の表示 (<see cref="BoardView"/>) にサンプルの盤面だけを出す
         /// </summary>
-        /// <param name="scene">出すシーン。</param>
+        /// <param name="scene">出すシーン</param>
         private static void Apply(Scene scene)
         {
             if (!scene.IsValid() || !scene.isLoaded) return;
@@ -171,10 +171,10 @@ namespace Chess.Editor.Preview
         }
 
         /// <summary>
-        /// サンプルの試合を始め、見せる状態にする。実際の操作 (駒のマスを選ぶ) と同じ経路を通す。
+        /// サンプルの試合を始め、見せる状態にする 実際の操作 (駒のマスを選ぶ) と同じ経路を通す
         /// </summary>
-        /// <param name="session">試合の持ち主。</param>
-        /// <param name="state">見せる状態。</param>
+        /// <param name="session">試合の持ち主</param>
+        /// <param name="state">見せる状態</param>
         private static void ApplyState(MatchSession session, PreviewState state)
         {
             // 初期配置は、1P の駒を実際の操作と同じ経路で置いて、2P の置けるマスを出す
@@ -186,7 +186,7 @@ namespace Chess.Editor.Preview
             }
 
             // コスト不足は、コストが 0 のターンで駒を選んで作る
-            // 先攻は撮影用に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
+            // 先攻は撮影用に固定する 実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
             // 2P が先攻の状態だけ 2P、それ以外は 1P
             bool player2First = state == PreviewState.ObliquePlayer2First || state == PreviewState.MoveCostMixed;
             System.Random first = CreateRandomFirst(player2First ? PlayerSide.Player2 : PlayerSide.Player1);
@@ -200,9 +200,9 @@ namespace Chess.Editor.Preview
             }
         }
 
-        /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る。最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻。</summary>
-        /// <param name="first">先攻にしたいプレイヤー。</param>
-        /// <returns>最初の Next(2) の結果が <paramref name="first"/> を先攻にする乱数。</returns>
+        /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る 最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻</summary>
+        /// <param name="first">先攻にしたいプレイヤー</param>
+        /// <returns>最初の Next(2) の結果が <paramref name="first"/> を先攻にする乱数</returns>
         private static System.Random CreateRandomFirst(PlayerSide first)
         {
             int wanted = first == PlayerSide.Player1 ? 0 : 1;
@@ -213,9 +213,9 @@ namespace Chess.Editor.Preview
         }
 
         /// <summary>
-        /// シーンのプレビューを消し、保存されている状態に戻す。生成したオブジェクトを消し、メッセージを非表示にする。
+        /// シーンのプレビューを消し、保存されている状態に戻す 生成したオブジェクトを消し、メッセージを非表示にする
         /// </summary>
-        /// <param name="scene">消すシーン。</param>
+        /// <param name="scene">消すシーン</param>
         private static void Clear(Scene scene)
         {
             if (!scene.IsValid() || !scene.isLoaded) return;
@@ -258,11 +258,11 @@ namespace Chess.Editor.Preview
         }
 
         /// <summary>
-        /// プレビューの前になかったオブジェクトに、保存しない印を付け、片付けの一覧に入れる。
-        /// 子だけがシーンに保存されて取り残されないよう、生成したものの子すべてに付ける。
+        /// プレビューの前になかったオブジェクトに、保存しない印を付け、片付けの一覧に入れる
+        /// 子だけがシーンに保存されて取り残されないよう、生成したものの子すべてに付ける
         /// </summary>
-        /// <param name="scene">調べるシーン。</param>
-        /// <param name="before">プレビューの前にあったオブジェクト。</param>
+        /// <param name="scene">調べるシーン</param>
+        /// <param name="before">プレビューの前にあったオブジェクト</param>
         private static void MarkGenerated(Scene scene, HashSet<GameObject> before)
         {
             foreach (GameObject root in scene.GetRootGameObjects())
@@ -278,9 +278,9 @@ namespace Chess.Editor.Preview
             }
         }
 
-        /// <summary>表示の子のうち、保存しない印が付いたものを消す。</summary>
-        /// <typeparam name="T">表示の型。</typeparam>
-        /// <param name="views">表示。</param>
+        /// <summary>表示の子のうち、保存しない印が付いたものを消す</summary>
+        /// <typeparam name="T">表示の型</typeparam>
+        /// <param name="views">表示</param>
         private static void DestroyMarkedChildren<T>(List<T> views) where T : Component
         {
             foreach (T view in views)
@@ -295,9 +295,9 @@ namespace Chess.Editor.Preview
             }
         }
 
-        /// <summary>シーンにあるすべてのオブジェクト (非アクティブも含む) を集める。</summary>
-        /// <param name="scene">調べるシーン。</param>
-        /// <returns>オブジェクトの集合。</returns>
+        /// <summary>シーンにあるすべてのオブジェクト (非アクティブも含む) を集める</summary>
+        /// <param name="scene">調べるシーン</param>
+        /// <returns>オブジェクトの集合</returns>
         private static HashSet<GameObject> CollectObjects(Scene scene)
         {
             var result = new HashSet<GameObject>();
@@ -311,10 +311,10 @@ namespace Chess.Editor.Preview
             return result;
         }
 
-        /// <summary>シーンにあるコンポーネントを集める (非アクティブのものも含む)。複数のシーンを開いているときに、別のシーンのものを含めない。</summary>
-        /// <typeparam name="T">コンポーネントの型。</typeparam>
-        /// <param name="scene">調べるシーン。</param>
-        /// <returns>見つかったコンポーネント。</returns>
+        /// <summary>シーンにあるコンポーネントを集める (非アクティブのものも含む) 複数のシーンを開いているときに、別のシーンのものを含めない</summary>
+        /// <typeparam name="T">コンポーネントの型</typeparam>
+        /// <param name="scene">調べるシーン</param>
+        /// <returns>見つかったコンポーネント</returns>
         private static List<T> FindInScene<T>(Scene scene) where T : Component
         {
             var result = new List<T>();
@@ -325,11 +325,11 @@ namespace Chess.Editor.Preview
             return result;
         }
 
-        /// <summary>盤から、指定のプレイヤーの駒を1つ探す (行の小さい順、同じ行では列の小さい順で最初のもの)。</summary>
-        /// <param name="board">盤。null なら見つからない。</param>
-        /// <param name="owner">プレイヤー。</param>
-        /// <param name="position">見つかった駒のマス。</param>
-        /// <returns>見つかったら true。</returns>
+        /// <summary>盤から、指定のプレイヤーの駒を1つ探す (行の小さい順、同じ行では列の小さい順で最初のもの)</summary>
+        /// <param name="board">盤 null なら見つからない</param>
+        /// <param name="owner">プレイヤー</param>
+        /// <param name="position">見つかった駒のマス</param>
+        /// <returns>見つかったら true</returns>
         private static bool TryFindPieceOf(GameBoard board, PlayerSide owner, out BoardPosition position)
         {
             position = default;

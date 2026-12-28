@@ -5,17 +5,17 @@ using Chess.Core.Pieces;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// カードを使う場面。効果を与えるときに必要なもの (使った駒と盤) をまとめて渡す (docs/decisions/0018)。
+    /// カードを使う場面 効果を与えるときに必要なもの (使った駒と盤) をまとめて渡す (docs/decisions/0018)
     /// 試合の中では、使ったカード・使ったプレイヤーと相手の状態 (<see cref="CardPlayer"/>)・選んだ行き先も持つ
     /// (効果の部品が手札・山札・コストに触れるため、docs/decisions/0024) 試合の状態を持つのは試合 (Match) で、ここは使う間だけ指す
     /// 駒と盤だけの場面は、攻撃と回復の範囲や問い合わせを試合なしで確かめるために残している
     /// </summary>
     public sealed class CardContext
     {
-        /// <summary>カードを使った駒 (使ったプレイヤーの駒)。回復カードはこの駒を回復する。</summary>
+        /// <summary>カードを使った駒 (使ったプレイヤーの駒) 回復カードはこの駒を回復する</summary>
         public Piece User { get; }
 
-        /// <summary>盤。駒の位置はここから引く (docs/decisions/0007)。</summary>
+        /// <summary>盤 駒の位置はここから引く (docs/decisions/0007)</summary>
         public GameBoard Board { get; }
 
         /// <summary>使うカード 「1回の手番に1枚だけ」の確かめに使う 駒と盤だけの場面では null</summary>
@@ -33,10 +33,10 @@ namespace Chess.Core.Cards
         /// </summary>
         public BoardPosition? Destination { get; }
 
-        /// <summary>使った駒と盤を指定して作る。</summary>
-        /// <param name="user">カードを使った駒。</param>
-        /// <param name="board">盤。</param>
-        /// <exception cref="ArgumentNullException">引数が null のとき。</exception>
+        /// <summary>使った駒と盤を指定して作る</summary>
+        /// <param name="user">カードを使った駒</param>
+        /// <param name="board">盤</param>
+        /// <exception cref="ArgumentNullException">引数が null のとき</exception>
         public CardContext(Piece user, GameBoard board)
         {
             User = user ?? throw new ArgumentNullException(nameof(user));

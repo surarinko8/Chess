@@ -11,37 +11,37 @@ using Object = UnityEngine.Object;
 namespace Chess.Editor.Review
 {
     /// <summary>
-    /// レビュー用のスクリーンショットを撮る。Tools/capture.sh から使う。
+    /// レビュー用のスクリーンショットを撮る Tools/capture.sh から使う
     /// <para>
-    /// エディタが開いているときは、依頼ファイル (Temp/ReviewCapture/request.json) を監視して撮影する。
-    /// エディタが閉じているときは、batchmode から <see cref="CaptureFromCommandLine"/> が呼ばれる。
-    /// どちらも同じ <see cref="Execute"/> で撮影し、結果を response.json に書く。
+    /// エディタが開いているときは、依頼ファイル (Temp/ReviewCapture/request.json) を監視して撮影する
+    /// エディタが閉じているときは、batchmode から <see cref="CaptureFromCommandLine"/> が呼ばれる
+    /// どちらも同じ <see cref="Execute"/> で撮影し、結果を response.json に書く
     /// </para>
     /// </summary>
     [InitializeOnLoad]
     public static class ReviewCapture
     {
-        /// <summary>Tools/capture.sh が撮影の依頼を書くファイル (プロジェクトルートからの相対パス)。</summary>
+        /// <summary>Tools/capture.sh が撮影の依頼を書くファイル (プロジェクトルートからの相対パス)</summary>
         private const string RequestPath = "Temp/ReviewCapture/request.json";
 
-        /// <summary>撮影の結果を書くファイル。Tools/capture.sh がこれを待つ。</summary>
+        /// <summary>撮影の結果を書くファイル Tools/capture.sh がこれを待つ</summary>
         private const string ResponsePath = "Temp/ReviewCapture/response.json";
 
-        /// <summary>依頼ファイルを確認する間隔 (秒)。毎フレーム確認するとエディタが重くなるため間引く。</summary>
+        /// <summary>依頼ファイルを確認する間隔 (秒) 毎フレーム確認するとエディタが重くなるため間引く</summary>
         private const double PollIntervalSeconds = 1.0;
 
         /// <summary>
-        /// 撮影前に空回しするフレーム数。
-        /// HDRP の自動露出や TAA は前のフレームの結果を使うため、1回目の描画は暗すぎたり明るすぎたりする。
+        /// 撮影前に空回しするフレーム数
+        /// HDRP の自動露出や TAA は前のフレームの結果を使うため、1回目の描画は暗すぎたり明るすぎたりする
         /// </summary>
         private const int WarmupFrames = 8;
 
-        /// <summary>次に依頼ファイルを確認する時刻 (EditorApplication.timeSinceStartup 基準)。</summary>
+        /// <summary>次に依頼ファイルを確認する時刻 (EditorApplication.timeSinceStartup 基準)</summary>
         private static double nextPollTime;
 
         /// <summary>
-        /// エディタの起動時とスクリプトの再読み込み時に呼ばれ、依頼ファイルの監視を始める。
-        /// batchmode では <see cref="CaptureFromCommandLine"/> が直接呼ばれるので監視しない。
+        /// エディタの起動時とスクリプトの再読み込み時に呼ばれ、依頼ファイルの監視を始める
+        /// batchmode では <see cref="CaptureFromCommandLine"/> が直接呼ばれるので監視しない
         /// </summary>
         static ReviewCapture()
         {
@@ -52,7 +52,7 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// エディタが開いているときの入口。依頼ファイルがあれば撮影し、結果を書く。
+        /// エディタが開いているときの入口 依頼ファイルがあれば撮影し、結果を書く
         /// </summary>
         private static void PollRequest()
         {
@@ -62,9 +62,9 @@ namespace Chess.Editor.Review
             if (!File.Exists(RequestPath)) return;
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
-            // エージェントがディスク上で変更したシーンやスクリプトを取り込む。
-            // スクリプトが変わっていた場合はここでコンパイルが始まり、終わるとドメインが再読み込みされる。
-            // 古いコードで撮らないよう、依頼ファイルは消さずに残し、再読み込み後の確認に回す。
+            // エージェントがディスク上で変更したシーンやスクリプトを取り込む
+            // スクリプトが変わっていた場合はここでコンパイルが始まり、終わるとドメインが再読み込みされる
+            // 古いコードで撮らないよう、依頼ファイルは消さずに残し、再読み込み後の確認に回す
             AssetDatabase.Refresh();
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
 
@@ -76,12 +76,12 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// batchmode での入口。<c>-reviewRequest &lt;path&gt;</c> で渡された依頼を撮影し、
-        /// 結果を <c>-reviewResponse &lt;path&gt;</c> に書いて、終了コードでも結果を返す。
+        /// batchmode での入口 <c>-reviewRequest &lt;path&gt;</c> で渡された依頼を撮影し、
+        /// 結果を <c>-reviewResponse &lt;path&gt;</c> に書いて、終了コードでも結果を返す
         /// </summary>
         /// <remarks>
         /// Unity は起動時と終了時にプロジェクトの Temp/ を消すため、batchmode では依頼と結果のファイルを
-        /// プロジェクトの外 (Tools/capture.sh が用意する OS の一時フォルダ) でやり取りする。
+        /// プロジェクトの外 (Tools/capture.sh が用意する OS の一時フォルダ) でやり取りする
         /// </remarks>
         public static void CaptureFromCommandLine()
         {
@@ -93,17 +93,17 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 依頼されたシーンを順に撮影する。例外は投げず、失敗は <see cref="CaptureResponse.error"/> に入れて返す。
+        /// 依頼されたシーンを順に撮影する 例外は投げず、失敗は <see cref="CaptureResponse.error"/> に入れて返す
         /// </summary>
         /// <remarks>
-        /// 既にエディタで開いているシーンは、開き直さずに今の状態 (未保存の変更を含む) のまま撮る。
-        /// 開いていないシーンだけを開いて撮り、最後に元のシーン構成に戻す。
-        /// 開いていないシーンを開くと未保存の変更が消えるため、そのときだけ未保存の変更があれば撮影をやめる。
+        /// 既にエディタで開いているシーンは、開き直さずに今の状態 (未保存の変更を含む) のまま撮る
+        /// 開いていないシーンだけを開いて撮り、最後に元のシーン構成に戻す
+        /// 開いていないシーンを開くと未保存の変更が消えるため、そのときだけ未保存の変更があれば撮影をやめる
         /// (docs/decisions/0001)
         /// </remarks>
-        /// <param name="request">撮影の依頼。</param>
+        /// <param name="request">撮影の依頼</param>
         /// <param name="restoreOpenScenes">
-        /// true なら撮影前に開いていたシーンを最後に開き直す (エディタを使っている人の作業を崩さないため)。
+        /// true なら撮影前に開いていたシーンを最後に開き直す (エディタを使っている人の作業を崩さないため)
         /// </param>
         private static CaptureResponse Execute(CaptureRequest request, bool restoreOpenScenes)
         {
@@ -115,7 +115,7 @@ namespace Chess.Editor.Review
                 Directory.CreateDirectory(request.outDir);
                 var files = new string[request.scenes.Length];
 
-                // 1. 既に開いているシーンを、開き直さずに撮る。シーン構成を変える前に撮らないと、今の状態が失われる。
+                // 1. 既に開いているシーンを、開き直さずに撮る シーン構成を変える前に撮らないと、今の状態が失われる
                 var notLoaded = new List<int>();
                 for (int i = 0; i < request.scenes.Length; i++)
                 {
@@ -130,12 +130,12 @@ namespace Chess.Editor.Review
                     }
                 }
 
-                // 2. 開いていないシーンを開いて撮る。
+                // 2. 開いていないシーンを開いて撮る
                 if (notLoaded.Count > 0)
                 {
                     if (restoreOpenScenes)
                     {
-                        // 別のシーンを開くと、今開いているシーンの未保存の変更が消える。勝手に保存もしないので、撮影をやめる。
+                        // 別のシーンを開くと、今開いているシーンの未保存の変更が消える 勝手に保存もしないので、撮影をやめる
                         string dirtyScene = FindDirtySceneName();
                         if (dirtyScene != null)
                         {
@@ -173,9 +173,9 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// シーンファイルを開いて (それまでのシーンは閉じる) 撮影する。
+        /// シーンファイルを開いて (それまでのシーンは閉じる) 撮影する
         /// </summary>
-        /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)。</returns>
+        /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)</returns>
         private static string OpenAndCaptureScene(string scenePath, CaptureRequest request)
         {
             if (!File.Exists(scenePath))
@@ -188,9 +188,9 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 読み込み済みのシーンを、そのシーンにあるカメラで描画して PNG に保存する。シーンの状態は変えない。
+        /// 読み込み済みのシーンを、そのシーンにあるカメラで描画して PNG に保存する シーンの状態は変えない
         /// </summary>
-        /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)。</returns>
+        /// <returns>保存した PNG のパス (プロジェクトルートからの相対パス)</returns>
         private static string CaptureLoadedScene(Scene scene, CaptureRequest request)
         {
             Camera camera = FindCamera(scene, request.camera);
@@ -207,11 +207,11 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// カメラを一時的な RenderTexture に描画し、PNG のバイト列にする。カメラの設定は元に戻す。
+        /// カメラを一時的な RenderTexture に描画し、PNG のバイト列にする カメラの設定は元に戻す
         /// </summary>
         /// <remarks>
-        /// Screen Space - Overlay の Canvas はカメラの描画に含まれないため写らない。
-        /// UI をレビューで写したい場合は Screen Space - Camera にする (docs/architecture.md)。
+        /// Screen Space - Overlay の Canvas はカメラの描画に含まれないため写らない
+        /// UI をレビューで写したい場合は Screen Space - Camera にする (docs/architecture.md)
         /// </remarks>
         private static byte[] RenderToPng(Camera camera, int width, int height)
         {
@@ -228,7 +228,7 @@ namespace Chess.Editor.Review
                     camera.Render();
                 }
 
-                // GPU 上の描画結果を CPU 側のテクスチャへ読み戻す。ReadPixels は RenderTexture.active から読む。
+                // GPU 上の描画結果を CPU 側のテクスチャへ読み戻す ReadPixels は RenderTexture.active から読む
                 RenderTexture.active = renderTexture;
                 texture = new Texture2D(width, height, TextureFormat.RGB24, false);
                 texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
@@ -246,10 +246,10 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 撮影に使うカメラを <paramref name="scene"/> の中から探す。
-        /// 名前の指定があればその GameObject のカメラ、なければ MainCamera タグのカメラ、それもなければ最初に見つかったカメラ。
+        /// 撮影に使うカメラを <paramref name="scene"/> の中から探す
+        /// 名前の指定があればその GameObject のカメラ、なければ MainCamera タグのカメラ、それもなければ最初に見つかったカメラ
         /// </summary>
-        /// <remarks>複数のシーンを開いているとき、別のシーンのカメラで撮らないよう、シーンで絞り込む。</remarks>
+        /// <remarks>複数のシーンを開いているとき、別のシーンのカメラで撮らないよう、シーンで絞り込む</remarks>
         private static Camera FindCamera(Scene scene, string cameraName)
         {
             Camera[] cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
@@ -263,7 +263,7 @@ namespace Chess.Editor.Review
             return cameras.FirstOrDefault(c => c.CompareTag("MainCamera")) ?? cameras.FirstOrDefault();
         }
 
-        /// <summary>開いているシーンのうち、未保存の変更があるものの名前を返す。なければ null。</summary>
+        /// <summary>開いているシーンのうち、未保存の変更があるものの名前を返す なければ null</summary>
         private static string FindDirtySceneName()
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -276,8 +276,8 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 撮影前に開いていたシーンを開き直す。保存されたことのないシーン (Untitled) はパスがなく開き直せないため、
-        /// それしか開いていなかった場合は空のシーンを作る。
+        /// 撮影前に開いていたシーンを開き直す 保存されたことのないシーン (Untitled) はパスがなく開き直せないため、
+        /// それしか開いていなかった場合は空のシーンを作る
         /// </summary>
         private static void RestoreScenes(SceneSetup[] setup)
         {
@@ -292,7 +292,7 @@ namespace Chess.Editor.Review
             }
         }
 
-        /// <summary>依頼の JSON を読み、足りない値を既定値で補う。</summary>
+        /// <summary>依頼の JSON を読み、足りない値を既定値で補う</summary>
         private static CaptureRequest ParseRequest(string json)
         {
             CaptureRequest request = JsonUtility.FromJson<CaptureRequest>(json);
@@ -308,7 +308,7 @@ namespace Chess.Editor.Review
         }
 
         /// <summary>
-        /// 結果を <paramref name="path"/> に書く。書きかけのファイルを読まれないよう、一時ファイルに書いてから置き換える。
+        /// 結果を <paramref name="path"/> に書く 書きかけのファイルを読まれないよう、一時ファイルに書いてから置き換える
         /// </summary>
         private static void WriteResponse(CaptureResponse response, string path)
         {
@@ -319,7 +319,7 @@ namespace Chess.Editor.Review
             File.Move(tempPath, path);
         }
 
-        /// <summary>コマンドライン引数から <paramref name="name"/> の次の値を取り出す。なければ null。</summary>
+        /// <summary>コマンドライン引数から <paramref name="name"/> の次の値を取り出す なければ null</summary>
         private static string GetCommandLineValue(string name)
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -327,49 +327,49 @@ namespace Chess.Editor.Review
             return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
         }
 
-        /// <summary>Tools/capture.sh から渡される撮影の依頼。JsonUtility で読むため public フィールドにしている。</summary>
+        /// <summary>Tools/capture.sh から渡される撮影の依頼 JsonUtility で読むため public フィールドにしている</summary>
         [Serializable]
         private class CaptureRequest
         {
-            /// <summary>依頼の幅の既定値 (px)。</summary>
+            /// <summary>依頼の幅の既定値 (px)</summary>
             public const int DefaultWidth = 1280;
 
-            /// <summary>依頼の高さの既定値 (px)。</summary>
+            /// <summary>依頼の高さの既定値 (px)</summary>
             public const int DefaultHeight = 720;
 
-            /// <summary>依頼の識別子。結果と依頼の対応をとるために使う。</summary>
+            /// <summary>依頼の識別子 結果と依頼の対応をとるために使う</summary>
             public string id;
 
-            /// <summary>撮影するシーンのパス (例: Assets/OutdoorsScene.unity)。</summary>
+            /// <summary>撮影するシーンのパス (例: Assets/OutdoorsScene.unity)</summary>
             public string[] scenes;
 
-            /// <summary>画像の幅 (px)。</summary>
+            /// <summary>画像の幅 (px)</summary>
             public int width = DefaultWidth;
 
-            /// <summary>画像の高さ (px)。</summary>
+            /// <summary>画像の高さ (px)</summary>
             public int height = DefaultHeight;
 
-            /// <summary>画像の保存先 (プロジェクトルートからの相対パス)。</summary>
+            /// <summary>画像の保存先 (プロジェクトルートからの相対パス)</summary>
             public string outDir = "ReviewShots";
 
-            /// <summary>撮影に使うカメラの GameObject 名。空なら MainCamera。</summary>
+            /// <summary>撮影に使うカメラの GameObject 名 (空なら MainCamera)</summary>
             public string camera;
         }
 
-        /// <summary>撮影の結果。Tools/capture.sh が読む。</summary>
+        /// <summary>撮影の結果 Tools/capture.sh が読む</summary>
         [Serializable]
         private class CaptureResponse
         {
-            /// <summary>対応する依頼の識別子。</summary>
+            /// <summary>対応する依頼の識別子</summary>
             public string id;
 
-            /// <summary>すべてのシーンを撮影できたか。</summary>
+            /// <summary>すべてのシーンを撮影できたか</summary>
             public bool ok;
 
-            /// <summary>保存した PNG のパス。</summary>
+            /// <summary>保存した PNG のパス</summary>
             public string[] files;
 
-            /// <summary>失敗したときの理由。</summary>
+            /// <summary>失敗したときの理由</summary>
             public string error;
         }
     }

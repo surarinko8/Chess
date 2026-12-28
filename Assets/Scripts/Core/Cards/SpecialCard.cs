@@ -4,19 +4,19 @@ using System.Collections.Generic;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// 特殊カード (docs/design/game-design.md「カードの種類」の特殊、docs/decisions/0018)。
-    /// 種類は <see cref="CardKind.Special"/> に決まる。攻撃・移動補助・回復以外の効果を、各駒のカード (#13) で書く。
+    /// 特殊カード (docs/design/game-design.md「カードの種類」の特殊、docs/decisions/0018)
+    /// 種類は <see cref="CardKind.Special"/> に決まる 攻撃・移動補助・回復以外の効果を、各駒のカード (#13) で書く
     /// 効果は部品の並びで表し、具体的なカードは部品を並べたこのクラスのインスタンスとして作る (docs/decisions/0024、カタログは CardCatalog)
     /// </summary>
     public class SpecialCard : Card
     {
         /// <summary>
-        /// 種類を特殊にして作る。
+        /// 種類を特殊にして作る
         /// 部品の並びは空になるので、このコンストラクタを使うときは Apply を上書きする
         /// </summary>
-        /// <param name="name">名前。</param>
-        /// <param name="cost">使うときのコスト。0 以上。</param>
-        /// <param name="deckType">デッキタイプ。</param>
+        /// <param name="name">名前</param>
+        /// <param name="cost">使うときのコスト 0 以上</param>
+        /// <param name="deckType">デッキタイプ</param>
         protected SpecialCard(string name, int cost, DeckType deckType)
             : base(name, CardKind.Special, cost, deckType)
         {

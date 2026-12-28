@@ -7,33 +7,33 @@ using UnityEngine;
 namespace Chess.Presentation.Board
 {
     /// <summary>
-    /// 移動モードのときに、選んでいる駒のマスと、移動できるマスに半透明の青い板を重ねて見せる (Issue #25)。
-    /// どのマスが移動できるかは Core の判定の結果を渡されるだけで、ここでは判断しない。
+    /// 移動モードのときに、選んでいる駒のマスと、移動できるマスに半透明の青い板を重ねて見せる (Issue #25)
+    /// どのマスが移動できるかは Core の判定の結果を渡されるだけで、ここでは判断しない
     /// <para>
-    /// docs/decisions/0013 により、板は試合の始めに <see cref="Build"/> で盤のマスの数だけ Prefab から作り、各マスの上に置いておく。
-    /// 選ぶたびに生成・破棄はせず、レンダラーの表示・非表示とマテリアルの差し替えだけを行う。
-    /// 色の切り替えは MaterialPropertyBlock ではなくマテリアルの差し替えにした (MaterialPropertyBlock を使うと HDRP の SRP Batcher が効かなくなるため)。
+    /// docs/decisions/0013 により、板は試合の始めに <see cref="Build"/> で盤のマスの数だけ Prefab から作り、各マスの上に置いておく
+    /// 選ぶたびに生成・破棄はせず、レンダラーの表示・非表示とマテリアルの差し替えだけを行う
+    /// 色の切り替えは MaterialPropertyBlock ではなくマテリアルの差し替えにした (MaterialPropertyBlock を使うと HDRP の SRP Batcher が効かなくなるため)
     /// </para>
     /// <para>
-    /// 色は、色覚の多様性に配慮した配色として広く使われている Okabe-Ito (Okabe &amp; Ito, "Color Universal Design") の青系から選ぶ。
-    /// 移動できるマスは Sky Blue (#56B4E9)、選んでいる駒のマスはそれより濃い Blue (#0072B2)。
-    /// 実際の色はマテリアル (Assets/Materials/Highlight) で決める。docs/decisions/0011 に決定の理由を書いた。
+    /// 色は、色覚の多様性に配慮した配色として広く使われている Okabe-Ito (Okabe &amp; Ito, "Color Universal Design") の青系から選ぶ
+    /// 移動できるマスは Sky Blue (#56B4E9)、選んでいる駒のマスはそれより濃い Blue (#0072B2)
+    /// 実際の色はマテリアル (Assets/Materials/Highlight) で決める docs/decisions/0011 に決定の理由を書いた
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SquareHighlightView : MonoBehaviour
     {
-        /// <summary>板の大きさの、1マスに対する割合。少し小さくして、マスの境目が見えるようにする。</summary>
+        /// <summary>板の大きさの、1マスに対する割合 少し小さくして、マスの境目が見えるようにする</summary>
         private const float PanelRatio = 0.92f;
 
         /// <summary>
-        /// 板の Prefab (Assets/Prefabs/Board/SquareHighlight.prefab)。上を向いた Quad で、Collider を持たない (盤のクリックを邪魔しない)。
-        /// 生成したものから GetComponent しなくて済むよう、MeshRenderer として参照する。
+        /// 板の Prefab (Assets/Prefabs/Board/SquareHighlight.prefab) 上を向いた Quad で、Collider を持たない (盤のクリックを邪魔しない)
+        /// 生成したものから GetComponent しなくて済むよう、MeshRenderer として参照する
         /// </summary>
         [SerializeField]
         private MeshRenderer panelPrefab;
 
-        /// <summary>移動できるマスに重ねる板のマテリアル (Okabe-Ito の Sky Blue、半透明)。</summary>
+        /// <summary>移動できるマスに重ねる板のマテリアル (Okabe-Ito の Sky Blue、半透明)</summary>
         [SerializeField]
         private Material movableMaterial;
 
@@ -41,18 +41,18 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private Material unaffordableMaterial;
 
-        /// <summary>選んでいる駒のマスに重ねる板のマテリアル (Okabe-Ito の Blue、半透明)。</summary>
+        /// <summary>選んでいる駒のマスに重ねる板のマテリアル (Okabe-Ito の Blue、半透明)</summary>
         [SerializeField]
         private Material selectedMaterial;
 
         /// <summary>
-        /// 板を盤の上面 (Y=0) からどれだけ浮かせるか。同じ高さだと盤の面と重なってちらつく (Z ファイティング) ため。
+        /// 板を盤の上面 (Y=0) からどれだけ浮かせるか 同じ高さだと盤の面と重なってちらつく (Z ファイティング) ため
         /// </summary>
         [SerializeField]
         [Min(0.001f)]
         private float heightOffset = 0.01f;
 
-        /// <summary>マスごとの板。添え字は 行 × 盤の幅 + 列。<see cref="Build"/> の前は空。</summary>
+        /// <summary>マスごとの板 (添え字は 行 × 盤の幅 + 列) <see cref="Build"/> の前は空</summary>
         private MeshRenderer[] panels = new MeshRenderer[0];
 
         /// <summary>
@@ -61,22 +61,22 @@ namespace Chess.Presentation.Board
         /// </summary>
         private TMP_Text[] costTexts = new TMP_Text[0];
 
-        /// <summary>板を作ったときの盤の列の数。</summary>
+        /// <summary>板を作ったときの盤の列の数</summary>
         private int boardWidth;
 
-        /// <summary>板を作ったときの盤の行の数。</summary>
+        /// <summary>板を作ったときの盤の行の数</summary>
         private int boardHeight;
 
-        /// <summary>今表示している板の添え字。消すときに全マスを調べなくて済むよう覚えておく。</summary>
+        /// <summary>今表示している板の添え字 消すときに全マスを調べなくて済むよう覚えておく</summary>
         private readonly List<int> shownIndices = new List<int>();
 
         /// <summary>
-        /// 盤のマスの数だけ板を作り、各マスの上に非表示で置く。試合の始めに1回呼ぶ。
-        /// 同じ広さで作ってあれば何もしない。広さが違えば作り直す。
+        /// 盤のマスの数だけ板を作り、各マスの上に非表示で置く 試合の始めに1回呼ぶ
+        /// 同じ広さで作ってあれば何もしない 広さが違えば作り直す
         /// </summary>
-        /// <param name="width">盤の列の数。1 以上。</param>
-        /// <param name="height">盤の行の数。1 以上。</param>
-        /// <exception cref="System.ArgumentOutOfRangeException">広さが 0 以下のとき。</exception>
+        /// <param name="width">盤の列の数 1 以上</param>
+        /// <param name="height">盤の行の数 1 以上</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">広さが 0 以下のとき</exception>
         public void Build(int width, int height)
         {
             if (width <= 0) throw new System.ArgumentOutOfRangeException(nameof(width), width, "盤の列の数は 1 以上。");
@@ -101,13 +101,13 @@ namespace Chess.Presentation.Board
                 for (int x = 0; x < width; x++)
                 {
                     var position = new BoardPosition(x, y);
-                    // 向き (上を向ける回転) は Prefab が持つ。位置と大きさは盤の取り決め (BoardLayout) から決める
+                    // 向き (上を向ける回転) は Prefab が持つ 位置と大きさは盤の取り決め (BoardLayout) から決める
                     MeshRenderer panel = Instantiate(panelPrefab, transform);
                     panel.name = $"Highlight {position}";
                     (float cx, float cz) = layout.GetSquareCenter(position);
                     panel.transform.localPosition = new Vector3(cx, heightOffset, cz);
                     panel.transform.localScale = new Vector3(size, size, 1f);
-                    // GameObject は有効のまま、レンダラーだけを止める。SetActive より切り替えが軽い (OnEnable などの通知や階層の更新が起きない)
+                    // GameObject は有効のまま、レンダラーだけを止める SetActive より切り替えが軽い (OnEnable などの通知や階層の更新が起きない)
                     panel.enabled = false;
                     panels[ToIndex(position)] = panel;
                     // 数字の文字は Prefab の子 作るときに 1 回だけ探し、以降は GetComponent しない
@@ -119,9 +119,9 @@ namespace Chess.Presentation.Board
         }
 
         /// <summary>
-        /// 強調表示を出す。今の表示は置き換える。盤の外のマスは無視する。
+        /// 強調表示を出す (今の表示は置き換え、盤の外のマスは無視する)
         /// </summary>
-        /// <param name="selectedPosition">選んでいる駒のマス。</param>
+        /// <param name="selectedPosition">選んでいる駒のマス</param>
         /// <param name="moveSquares">光らせる移動先 (Core の判定の結果) マスごとにコストの数字を出し、払えないマスは別の色にする</param>
         public void Show(BoardPosition selectedPosition, IReadOnlyList<MoveSquare> moveSquares)
         {
@@ -136,10 +136,10 @@ namespace Chess.Presentation.Board
         }
 
         /// <summary>
-        /// 駒を置けるマスだけを強調表示する (初期配置、Issue #54)。選んでいる駒がないので、移動できるマスと同じ色で出す。
-        /// 今の表示は置き換える。盤の外のマスは無視する。
+        /// 駒を置けるマスだけを強調表示する (初期配置、Issue #54) 選んでいる駒がないので、移動できるマスと同じ色で出す
+        /// 今の表示は置き換える 盤の外のマスは無視する
         /// </summary>
-        /// <param name="placeablePositions">置けるマス。</param>
+        /// <param name="placeablePositions">置けるマス</param>
         public void Show(IReadOnlyList<BoardPosition> placeablePositions)
         {
             Hide();
@@ -149,7 +149,7 @@ namespace Chess.Presentation.Board
             }
         }
 
-        /// <summary>強調表示を消す。表示している板だけを非表示にする。</summary>
+        /// <summary>強調表示を消す 表示している板だけを非表示にする</summary>
         public void Hide()
         {
             foreach (int index in shownIndices)
@@ -178,9 +178,9 @@ namespace Chess.Presentation.Board
             costText.enabled = true;
         }
 
-        /// <summary>マスの板を、指定のマテリアルで表示する。</summary>
-        /// <param name="position">マス。</param>
-        /// <param name="material">板のマテリアル。</param>
+        /// <summary>マスの板を、指定のマテリアルで表示する</summary>
+        /// <param name="position">マス</param>
+        /// <param name="material">板のマテリアル</param>
         private void Enable(BoardPosition position, Material material)
         {
             if (position.X < 0 || position.X >= boardWidth || position.Y < 0 || position.Y >= boardHeight) return;
@@ -193,15 +193,15 @@ namespace Chess.Presentation.Board
             shownIndices.Add(index);
         }
 
-        /// <summary>マスから板の添え字を求める。</summary>
-        /// <param name="position">盤の中のマス。</param>
-        /// <returns>添え字。</returns>
+        /// <summary>マスから板の添え字を求める</summary>
+        /// <param name="position">盤の中のマス</param>
+        /// <returns>添え字</returns>
         private int ToIndex(BoardPosition position) => position.Y * boardWidth + position.X;
 
         /// <summary>
-        /// 作った板がすべて残っているか。Editor のプレビューの片付けで外から消されたときに、作り直しが要るかを判断する。
+        /// 作った板がすべて残っているか Editor のプレビューの片付けで外から消されたときに、作り直しが要るかを判断する
         /// </summary>
-        /// <returns>板があり、どれも消えていなければ true。</returns>
+        /// <returns>板があり、どれも消えていなければ true</returns>
         private bool AllPanelsAlive()
         {
             if (panels.Length == 0) return false;
@@ -212,7 +212,7 @@ namespace Chess.Presentation.Board
             return true;
         }
 
-        /// <summary>作った板をすべて消す。盤の広さが変わったときだけ使う。</summary>
+        /// <summary>作った板をすべて消す 盤の広さが変わったときだけ使う</summary>
         private void DestroyPanels()
         {
             foreach (MeshRenderer panel in panels)

@@ -5,18 +5,18 @@ using Chess.Core.Config;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// デッキの組み方の検査 (デッキ枚数と同じカードの上限。docs/design/game-design.md「デッキと手札」、#10)。
+    /// デッキの組み方の検査 (デッキ枚数と同じカードの上限、docs/design/game-design.md「デッキと手札」、#10)
     /// </summary>
     public static class DeckRules
     {
-        /// <summary>デッキが決まりを満たすか調べる。同じカードかどうかは <see cref="EqualityComparer{T}.Default"/> で比べる。
+        /// <summary>デッキが決まりを満たすか調べる 同じカードかどうかは <see cref="EqualityComparer{T}.Default"/> で比べる
         /// <see cref="Card"/> は Equals を上書きせず参照で比べるので、同じカードには同じ定義のインスタンスを使い回す
-        /// (同じ内容でも別に作ったインスタンスは別のカードとして数える。docs/decisions/0018)。</summary>
-        /// <typeparam name="TCard">カードの型。</typeparam>
-        /// <param name="cards">デッキのカード。</param>
-        /// <param name="config">枚数の設定。</param>
-        /// <returns>枚数が <see cref="GameConfig.DeckSize"/> で、どのカードも <see cref="GameConfig.MaxCopiesPerCard"/> 枚以下なら true。</returns>
-        /// <exception cref="ArgumentNullException">引数が null のとき。</exception>
+        /// (同じ内容でも別に作ったインスタンスは別のカードとして数える、docs/decisions/0018)</summary>
+        /// <typeparam name="TCard">カードの型</typeparam>
+        /// <param name="cards">デッキのカード</param>
+        /// <param name="config">枚数の設定</param>
+        /// <returns>枚数が <see cref="GameConfig.DeckSize"/> で、どのカードも <see cref="GameConfig.MaxCopiesPerCard"/> 枚以下なら true</returns>
+        /// <exception cref="ArgumentNullException">引数が null のとき</exception>
         public static bool IsValid<TCard>(IReadOnlyCollection<TCard> cards, GameConfig config)
         {
             if (cards == null)

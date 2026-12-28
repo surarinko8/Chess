@@ -5,27 +5,27 @@ using Chess.Core.Board;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// 攻撃カードの範囲 (docs/design/game-design.md「カードの種類」の攻撃、#12、docs/decisions/0020)。
-    /// 使った場面から、攻撃するマスの一覧を求める。盤の外のマスは必ず除く。駒が遮ることはない (範囲に入ったマスはすべて対象)。
-    /// 継承は駒からの相対 (<see cref="RelativeRange"/>) と盤の絶対位置 (<see cref="AbsoluteRange"/>) の 2 つ。
-    /// 範囲の盤上表示 (#26) と、範囲を選ぶカード (#70) も同じ計算を使う。
+    /// 攻撃カードの範囲 (docs/design/game-design.md「カードの種類」の攻撃、#12、docs/decisions/0020)
+    /// 使った場面から、攻撃するマスの一覧を求める 盤の外のマスは必ず除き、駒には遮られない (範囲に入ったマスはすべて対象)
+    /// 継承は駒からの相対 (<see cref="RelativeRange"/>) と盤の絶対位置 (<see cref="AbsoluteRange"/>) の 2 つ
+    /// 範囲の盤上表示 (#26) と、範囲を選ぶカード (#70) も同じ計算を使う
     /// </summary>
     public abstract class AttackRange
     {
         /// <summary>
-        /// 攻撃するマスの一覧を、呼び出し側のバッファに書く。盤の外のマスは含めない。
-        /// 操作のたびに一覧を作らないよう、書き込み先は呼び出し側が持って使い回す (docs/decisions/0016 と同じ形)。
+        /// 攻撃するマスの一覧を、呼び出し側のバッファに書く 盤の外のマスは含めない
+        /// 操作のたびに一覧を作らないよう、書き込み先は呼び出し側が持って使い回す (docs/decisions/0016 と同じ形)
         /// </summary>
-        /// <param name="context">使う場面。</param>
-        /// <param name="results">結果の書き込み先。最初に空にしてから書く。</param>
-        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
         public void GetPositions(CardContext context, List<BoardPosition> results)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
             if (results == null) throw new ArgumentNullException(nameof(results));
             results.Clear();
             Collect(context, results);
-            // 盤の外を除く処理を全範囲で同じにするため、継承側ではなくここで行う。先頭から詰めて、新しい一覧を作らない。
+            // 盤の外を除く処理を全範囲で同じにするため、継承側ではなくここで行う 先頭から詰めて、新しい一覧を作らない
             var kept = 0;
             for (var i = 0; i < results.Count; i++)
             {
@@ -37,9 +37,9 @@ namespace Chess.Core.Cards
             results.RemoveRange(kept, results.Count - kept);
         }
 
-        /// <summary>範囲のマスを盤の外も含めて <paramref name="results"/> に足す。盤の外は <see cref="GetPositions"/> が除く。</summary>
-        /// <param name="context">使う場面。</param>
-        /// <param name="results">足す先。空で渡される。</param>
+        /// <summary>範囲のマスを盤の外も含めて <paramref name="results"/> に足す 盤の外は <see cref="GetPositions"/> が除く</summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">足す先 空で渡される</param>
         protected abstract void Collect(CardContext context, List<BoardPosition> results);
     }
 }

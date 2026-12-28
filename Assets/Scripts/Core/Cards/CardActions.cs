@@ -3,23 +3,23 @@ using System;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// 手札のカードを使う入り口 (docs/design/game-design.md「デッキと手札」「カードの種類」、docs/decisions/0018)。
-    /// 手札・コスト (PlayerCards) とカードの効果を組み合わせる。docs/decisions/0008 の TurnActions と同じく、
-    /// 手札もカードもお互いの手順を知らないまま、この静的クラスが順番を決める。
+    /// 手札のカードを使う入り口 (docs/design/game-design.md「デッキと手札」「カードの種類」、docs/decisions/0018)
+    /// 手札・コスト (PlayerCards) とカードの効果を組み合わせる docs/decisions/0008 の TurnActions と同じく、
+    /// 手札もカードもお互いの手順を知らないまま、この静的クラスが順番を決める
     /// </summary>
     public static class CardActions
     {
         /// <summary>
-        /// 手札のカードを使う。順番は「効果を与えられるか確かめる → コストを払って捨て札に置く → 効果を与える」(#21 で決定)。
-        /// 効果を与えられないとき・手札にないとき・コストが足りないときは、手札・捨て札・コストを変えず、効果も与えない。
+        /// 手札のカードを使う 順番は「効果を与えられるか確かめる → コストを払って捨て札に置く → 効果を与える」(#21 で決定)
+        /// 効果を与えられないとき・手札にないとき・コストが足りないときは、手札・捨て札・コストを変えず、効果も与えない
         /// </summary>
-        /// <typeparam name="TCard">手札のカードの型。ジェネリックにしているのは、カードの型を引数に持つ呼び出し側
-        /// (#23 の Match&lt;TCard&gt; など) が where TCard : Card を付けるだけで呼べるようにするため。</typeparam>
-        /// <param name="cards">使うプレイヤーの手札とコスト。</param>
-        /// <param name="card">使うカード。</param>
-        /// <param name="context">使う場面。</param>
-        /// <returns>結果。</returns>
-        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
+        /// <typeparam name="TCard">手札のカードの型 ジェネリックにしているのは、カードの型を引数に持つ呼び出し側
+        /// (#23 の Match&lt;TCard&gt; など) が where TCard : Card を付けるだけで呼べるようにするため</typeparam>
+        /// <param name="cards">使うプレイヤーの手札とコスト</param>
+        /// <param name="card">使うカード</param>
+        /// <param name="context">使う場面</param>
+        /// <returns>結果</returns>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
         /// <exception cref="ArgumentException">場面が使うカード (<see cref="CardContext.Card"/>) を持ち、それが <paramref name="card"/> と違うとき</exception>
         public static PlayResult TryUse<TCard>(PlayerCards<TCard> cards, TCard card, CardContext context)
             where TCard : Card
@@ -33,7 +33,7 @@ namespace Chess.Core.Cards
                 throw new ArgumentException("場面のカードと使うカードが違う", nameof(context));
             }
 
-            // 効果を与えられるかを先に確かめる。払った後に与えられないと分かると、コストと手札を元に戻す処理が要るため。
+            // 効果を与えられるかを先に確かめる 払った後に与えられないと分かると、コストと手札を元に戻す処理が要るため
             if (!card.CanApply(context))
             {
                 return PlayResult.CannotApply;
@@ -43,7 +43,7 @@ namespace Chess.Core.Cards
             {
                 return played;
             }
-            // 捨て札に置いてから効果を与える。ドローする効果などで、使ったカードの分だけ手札が空いた状態にするため (#21 で決定)。
+            // 捨て札に置いてから効果を与える ドローする効果などで、使ったカードの分だけ手札が空いた状態にするため (#21 で決定)
             card.Apply(context);
             return PlayResult.Success;
         }

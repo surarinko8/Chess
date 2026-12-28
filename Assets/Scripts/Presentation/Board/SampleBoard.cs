@@ -5,36 +5,36 @@ using Chess.Core.Pieces;
 namespace Chess.Presentation.Board
 {
     /// <summary>
-    /// 試合の状態がまだないとき (シーンを開いただけのとき、Play しただけのとき) に表示する、見た目の確認用の盤面。
-    /// レビューのスクリーンショットをシーンを開いた状態で撮れるようにするためのもの (docs/architecture.md の「Unity 側のルール」)。
+    /// 試合の状態がまだないとき (シーンを開いただけのとき、Play しただけのとき) に表示する、見た目の確認用の盤面
+    /// レビューのスクリーンショットをシーンを開いた状態で撮れるようにするためのもの (docs/architecture.md の「Unity 側のルール」)
     /// </summary>
     /// <remarks>
-    /// 仕様の初期配置 (各自が自分から見て一番手前の1列に駒を1つ置く。docs/design/game-design.md の「盤と配置」) に沿った一例。
-    /// どの駒をどの列に置くかは見た目の確認用に選んだだけで、仕様ではない。
-    /// 1P を行 0 の側に置くのは <see cref="Chess.Presentation.Layout.BoardLayout.GetFacingYaw"/> の表示の取り決めに合わせている。
+    /// 仕様の初期配置 (各自が自分から見て一番手前の1列に駒を1つ置く、docs/design/game-design.md の「盤と配置」) に沿った一例
+    /// どの駒をどの列に置くかは見た目の確認用に選んだだけで、仕様ではない
+    /// 1P を行 0 の側に置くのは <see cref="Chess.Presentation.Layout.BoardLayout.GetFacingYaw"/> の表示の取り決めに合わせている
     /// </remarks>
     public static class SampleBoard
     {
         /// <summary>
-        /// サンプルの盤面を作る。1P のナイトを行 0、2P のクイーンを最後の行に、中央付近の列に1つずつ置く。
-        /// 種類を変えているのは、駒の種類とモデルの対応を目で確かめるため。
-        /// ナイトにしているのは、頭の向きで駒の向き (2P は 180 度回る) がわかるため。
+        /// サンプルの盤面を作る 1P のナイトを行 0、2P のクイーンを最後の行に、中央付近の列に1つずつ置く
+        /// 種類を変えているのは、駒の種類とモデルの対応を目で確かめるため
+        /// ナイトにしているのは、頭の向きで駒の向き (2P は 180 度回る) がわかるため
         /// </summary>
-        /// <param name="config">盤の広さと駒の体力を持つ設定。</param>
-        /// <returns>駒を2つ置いた盤。</returns>
+        /// <param name="config">盤の広さと駒の体力を持つ設定</param>
+        /// <returns>駒を2つ置いた盤</returns>
         public static GameBoard Create(GameConfig config)
         {
             return Create(config, out _, out _);
         }
 
         /// <summary>
-        /// サンプルの盤面を作り、置いた駒も返す。試合 (Match) を作るときに、各プレイヤーの駒として渡すため。
-        /// 盤面は <see cref="Create(GameConfig)"/> と同じ。
+        /// サンプルの盤面を作り、置いた駒も返す 試合 (Match) を作るときに、各プレイヤーの駒として渡すため
+        /// 盤面は <see cref="Create(GameConfig)"/> と同じ
         /// </summary>
-        /// <param name="config">盤の広さと駒の体力を持つ設定。</param>
-        /// <param name="player1Piece">1P の駒 (ナイト)。</param>
-        /// <param name="player2Piece">2P の駒 (クイーン)。</param>
-        /// <returns>駒を2つ置いた盤。</returns>
+        /// <param name="config">盤の広さと駒の体力を持つ設定</param>
+        /// <param name="player1Piece">1P の駒 (ナイト)</param>
+        /// <param name="player2Piece">2P の駒 (クイーン)</param>
+        /// <returns>駒を2つ置いた盤</returns>
         public static GameBoard Create(GameConfig config, out Piece player1Piece, out Piece player2Piece)
         {
             var board = new GameBoard(config);

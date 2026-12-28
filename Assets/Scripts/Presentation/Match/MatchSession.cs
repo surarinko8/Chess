@@ -14,160 +14,160 @@ namespace Chess.Presentation.Match
 {
     /// <summary>
     /// 試合 (<see cref="Match{TCard}"/>) を持ち、選ばれたマスを操作の状態 (初期配置の <see cref="PlacementController"/>、
-    /// 移動モードの <see cref="MoveController"/>) に渡して、結果を表示に反映する橋渡し (Issue #25、#73)。
-    /// 盤・コスト・手番・試合の終わりは試合が持ち、判定もそちらに任せる (docs/decisions/0011 の 6-A、0019)。ここではルールを判定しない。
+    /// 移動モードの <see cref="MoveController"/>) に渡して、結果を表示に反映する橋渡し (Issue #25、#73)
+    /// 盤・コスト・手番・試合の終わりは試合が持ち、判定もそちらに任せる (docs/decisions/0011 の 6-A、0019) ここではルールを判定しない
     /// <para>
-    /// 試合は初期配置が済んだ盤で作る (docs/decisions/0019)。そのため初期配置の間は試合がなく、配置を終えたときに作る。
+    /// 試合は初期配置が済んだ盤で作る (docs/decisions/0019) そのため初期配置の間は試合がなく、配置を終えたときに作る
     /// </para>
     /// <para>
     /// 仮のもの (決まったら差し替える):
-    /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)。
-    /// 先攻は乱数で決まる (Q-06)。手番・ターン数・コスト・体力の常時表示は HUD (<see cref="HudView"/>、#81)。手番が替わったときの一時メッセージも残す。
-    /// 山札は空 (カードの定義は #13、手札の画面は #26)。1 ターンのコストの量はインスペクターの値 (Q-03)。
-    /// 初期配置の順番は 1P→2P (Q-08)。
+    /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)
+    /// 先攻は乱数で決まる (Q-06) 手番・ターン数・コスト・体力は HUD (<see cref="HudView"/>、#81) に常に出し、手番が替わったときの一時メッセージも残す
+    /// 山札は空 (カードの定義は #13、手札の画面は #26) 1 ターンのコストの量はインスペクターの値 (Q-03)
+    /// 初期配置の順番は 1P→2P (Q-08)
     /// </para>
     /// <para>
-    /// 入力の方法は知らない。<see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
-    /// CPU・オンライン・開発用の交互操作も同じ流れに乗せられる。
+    /// 入力の方法は知らない <see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
+    /// CPU・オンライン・開発用の交互操作も同じ流れに乗せられる
     /// </para>
     /// <para>
     /// Play していないときのサンプルの表示 (撮影用) は、Editor 専用のプレビュー (Assets/Scripts/Editor/Preview) が
-    /// <see cref="StartSession(int)"/> と <see cref="OnSquareSelected"/> を呼んで、実際の操作と同じ経路で作る (docs/decisions/0013)。
-    /// このクラスは編集中には動かない ([ExecuteAlways] にしない)。
+    /// <see cref="StartSession(int)"/> と <see cref="OnSquareSelected"/> を呼んで、実際の操作と同じ経路で作る (docs/decisions/0013)
+    /// このクラスは編集中には動かない ([ExecuteAlways] にしない)
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class MatchSession : MonoBehaviour, ISquareSelectionHandler
     {
-        /// <summary>コスト不足のときに出すメッセージ (Issue #25 でユーザーが指定した文言)。</summary>
+        /// <summary>コスト不足のときに出すメッセージ (Issue #25 でユーザーが指定した文言)</summary>
         private const string InsufficientCostMessage = "コストが不足していて、移動できません";
 
-        /// <summary>動ける先がないときに出すメッセージ。仕様に決まりがない補助の表示で、文言は仮。</summary>
+        /// <summary>動ける先がないときに出すメッセージ 仕様に決まりがない補助の表示で、文言は仮</summary>
         private const string NoDestinationMessage = "この駒は動けるマスがありません";
 
-        /// <summary>駒を表示する。</summary>
+        /// <summary>駒を表示する</summary>
         [SerializeField]
         private BoardView boardView;
 
-        /// <summary>盤へのクリックを受ける入力。</summary>
+        /// <summary>盤へのクリックを受ける入力</summary>
         [SerializeField]
         private BoardInput boardInput;
 
-        /// <summary>移動先の強調表示。</summary>
+        /// <summary>移動先の強調表示</summary>
         [SerializeField]
         private SquareHighlightView highlightView;
 
         /// <summary>
-        /// 「手番を終える」ボタン。シーンの Prefab (Assets/Prefabs/Ui/TurnUi.prefab) 内のものを指す。null ならボタンなしで動く。
-        /// 試合の間だけ押せる。
+        /// 「手番を終える」ボタン (Assets/Prefabs/Ui/TurnUi.prefab 内のもの) null ならボタンなしで動く
+        /// 試合の間だけ押せる
         /// </summary>
         [SerializeField]
         private Button endTurnButton;
 
-        /// <summary>メッセージの表示。</summary>
+        /// <summary>メッセージの表示</summary>
         [SerializeField]
         private MessageView messageView;
 
         /// <summary>
-        /// 手番・ターン数・コスト・体力の常時表示 (Issue #81)。null なら出さない。
-        /// 値は操作の結果を反映するとき (試合の開始、移動、手番を終える) にここから渡し、変わったときだけ更新する (docs/decisions/0012)。
+        /// 手番・ターン数・コスト・体力の常時表示 (Issue #81) null なら出さない
+        /// 値は操作の結果を反映するとき (試合の開始、移動、手番を終える) にここから渡し、変わったときだけ更新する (docs/decisions/0012)
         /// </summary>
         [SerializeField]
         private HudView hudView;
 
-        /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
+        /// <summary>視点を切り替えるカメラ null なら視点は切り替えない</summary>
         [SerializeField]
         private CameraRig cameraRig;
 
         /// <summary>
-        /// Play の開始時に、初期配置から始めるか (Issue #54)。false なら、従来どおりサンプルの盤面で始める。
-        /// 既定は有効 (試合の始めに初期配置をする)。
+        /// Play の開始時に、初期配置から始めるか (Issue #54) false なら、従来どおりサンプルの盤面で始める
+        /// 既定は有効 (試合の始めに初期配置をする)
         /// </summary>
         [SerializeField]
         private bool startWithPlacement = true;
 
         /// <summary>
-        /// 初期配置で 1P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。
+        /// 初期配置で 1P が置く駒の種類 駒の選択 (#27) ができるまでの仮の値
         /// </summary>
         [SerializeField]
         private PieceKind player1Kind = PieceKind.Knight;
 
-        /// <summary>初期配置で 2P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。</summary>
+        /// <summary>初期配置で 2P が置く駒の種類 駒の選択 (#27) ができるまでの仮の値</summary>
         [SerializeField]
         private PieceKind player2Kind = PieceKind.Queen;
 
-        /// <summary>移動モードの間、真上の視点にするか (Issue #41、docs/decisions/0014)。既定は有効。</summary>
+        /// <summary>移動モードの間、真上の視点にするか (Issue #41、docs/decisions/0014) 既定は有効</summary>
         [SerializeField]
         private bool topDownInMoveMode = true;
 
         /// <summary>
-        /// 1ターンのコストの量。仮の値で、仕様では未決定 (Q-03)。決まったら GameConfig か ICostSupply の実装から渡す。
-        /// 移動は 1 コストなので、動作確認では 1 以上にする。
+        /// 1ターンのコストの量 (Q-03 が未決定のため仮の値) 決まったら GameConfig か ICostSupply の実装から渡す
+        /// 移動は 1 コストなので、動作確認では 1 以上にする
         /// </summary>
         [SerializeField]
         [Min(0)]
         private int costPerTurn = 3;
 
-        /// <summary>メッセージを出しておく秒数。</summary>
+        /// <summary>メッセージを出しておく秒数</summary>
         [SerializeField]
         [Min(0.5f)]
         private float messageSeconds = 3f;
 
-        /// <summary>今の盤。初期配置の間は配置中の盤、そのあとは試合の盤。<see cref="StartSession()"/> の前は null。</summary>
+        /// <summary>今の盤 (初期配置の間は配置中の盤、そのあとは試合の盤) <see cref="StartSession()"/> の前は null</summary>
         private GameBoard board;
 
-        /// <summary>試合。<see cref="StartSession()"/> の前と、初期配置の間は null。</summary>
+        /// <summary>試合 <see cref="StartSession()"/> の前と、初期配置の間は null</summary>
         private Match<Card> match;
 
-        /// <summary>移動モードの状態。試合と同時に作り、試合がないあいだは null。</summary>
+        /// <summary>移動モードの状態 試合と同時に作り、試合がないあいだは null</summary>
         private MoveController controller;
 
-        /// <summary>初期配置で 1P が置く駒。配置を終えたときに、試合の 1P の駒として渡す。</summary>
+        /// <summary>初期配置で 1P が置く駒 配置を終えたときに、試合の 1P の駒として渡す</summary>
         private Piece placingPlayer1Piece;
 
-        /// <summary>初期配置で 2P が置く駒。配置を終えたときに、試合の 2P の駒として渡す。</summary>
+        /// <summary>初期配置で 2P が置く駒 配置を終えたときに、試合の 2P の駒として渡す</summary>
         private Piece placingPlayer2Piece;
 
-        /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
+        /// <summary>初期配置の状態 初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null</summary>
         private PlacementController placement;
 
-        /// <summary>今の試合の先攻 (白)。初期配置を始める前、またはサンプルの試合を始める前に決め、試合を終えるまで変えない (#104)。</summary>
+        /// <summary>今の試合の先攻 (白) 初期配置を始める前、またはサンプルの試合を始める前に決め、試合を終えるまで変えない (#104)</summary>
         private PlayerSide firstPlayer;
 
-        /// <summary>1ターンのコスト。初期配置が終わって試合を作るときに使う。</summary>
+        /// <summary>1ターンのコスト 初期配置が終わって試合を作るときに使う</summary>
         private int currentCostForTurn;
 
-        /// <summary>手番が替わったときのメッセージの形。{0} は手番になった人。仕様に決まりがない補助の表示で、文言は仮。</summary>
+        /// <summary>手番が替わったときのメッセージの形 ({0} は手番になった人) 仕様に決まりがない補助の表示で、文言は仮</summary>
         private const string TurnChangedFormat = "{0} の手番です";
 
-        /// <summary>インスペクターで設定した 1 ターンのコスト。撮影のプレビューが、同じコストで乱数だけ指定して始めるために読む。</summary>
+        /// <summary>インスペクターで設定した 1 ターンのコスト 撮影のプレビューが、同じコストで乱数だけ指定して始めるために読む</summary>
         public int CostPerTurn => costPerTurn;
 
-        /// <summary>初期配置の間か。</summary>
+        /// <summary>初期配置の間か</summary>
         public bool IsPlacing => placement != null;
 
-        /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
+        /// <summary>今の盤 <see cref="StartSession()"/> の前は null</summary>
         public GameBoard Board => board;
 
-        /// <summary>操作するプレイヤー。初期配置の間は次に置く人、試合が始まったら手番の人。<see cref="StartSession()"/> の前は 1P。</summary>
+        /// <summary>操作するプレイヤー (初期配置の間は次に置く人、試合が始まったら手番の人) <see cref="StartSession()"/> の前は 1P</summary>
         public PlayerSide ActivePlayer =>
             placement != null ? placement.CurrentPlayer : match != null ? match.ActivePlayer : PlayerSide.Player1;
 
-        /// <summary>Play の開始時に、インスペクターのコストで試合を始める。</summary>
+        /// <summary>Play の開始時に、インスペクターのコストで試合を始める</summary>
         private void Start()
         {
             if (startWithPlacement) StartPlacement();
             else StartSession();
         }
 
-        /// <summary>有効に戻ったときに、入力の届け先を戻し、ボタンを結ぶ (最初の有効化では Start の前なので、まだ試合がなく何もしない)。</summary>
+        /// <summary>有効に戻ったときに、入力の届け先を戻し、ボタンを結ぶ (最初の有効化では Start の前なので、まだ試合がなく何もしない)</summary>
         private void OnEnable()
         {
             if (endTurnButton != null) endTurnButton.onClick.AddListener(EndTurn);
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
-        /// <summary>無効になったときに、入力の届け先を外す (無効な状態の操作を受けないため)。</summary>
+        /// <summary>無効になったときに、入力の届け先を外す (無効な状態の操作を受けないため)</summary>
         private void OnDisable()
         {
             if (boardInput != null) boardInput.Configure(null, 0, 0);
@@ -175,9 +175,9 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 手番を終えて相手の手番にする (「手番を終える」ボタン)。試合の前 (初期配置の間) と終わったあとは何もしない。
-        /// 手番が替わったら移動モードの選択とハイライトを消し、誰の手番になったかをメッセージで出す。
-        /// 手番を終えられるかの判定は Core (<see cref="Match{TCard}.EndTurn"/>) に任せる。
+        /// 手番を終えて相手の手番にする (「手番を終える」ボタン) 試合の前 (初期配置の間) と終わったあとは何もしない
+        /// 手番が替わったら移動モードの選択とハイライトを消し、誰の手番になったかをメッセージで出す
+        /// 手番を終えられるかの判定は Core (<see cref="Match{TCard}.EndTurn"/>) に任せる
         /// </summary>
         public void EndTurn()
         {
@@ -199,8 +199,8 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// HUD を試合の今の値に合わせる。試合がないあいだ (初期配置の間) は消す。
-        /// 操作の結果を反映するときにだけ呼ぶ。同じ値なら <see cref="HudView"/> が何もしない。
+        /// HUD を試合の今の値に合わせる 試合がないあいだ (初期配置の間) は消す
+        /// 操作の結果を反映するときにだけ呼ぶ 同じ値なら <see cref="HudView"/> が何もしない
         /// </summary>
         private void RefreshHud()
         {
@@ -209,50 +209,50 @@ namespace Chess.Presentation.Match
             else hudView.Show(HudState.From(match));
         }
 
-        /// <summary>「手番を終える」ボタンを、試合の間 (終わっていない間) だけ押せるようにする。</summary>
+        /// <summary>「手番を終える」ボタンを、試合の間 (終わっていない間) だけ押せるようにする</summary>
         private void RefreshEndTurnButton()
         {
             if (endTurnButton == null) return;
             endTurnButton.interactable = match != null && match.IsStarted && !match.IsOver;
         }
 
-        /// <summary>インスペクターで設定した 1 ターンのコストで、試合を始める。</summary>
+        /// <summary>インスペクターで設定した 1 ターンのコストで、試合を始める</summary>
         public void StartSession()
         {
             StartSession(costPerTurn);
         }
 
         /// <summary>
-        /// 空の盤で初期配置を始める。1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
-        /// 置き終えたら試合を作り、移動モードの操作 (<see cref="MoveController"/>) に移る。
-        /// 順番と相手の配置の見え方は #8 が決まるまでの仮の扱い (1P→2P の順、互いの配置が見える)。
+        /// 空の盤で初期配置を始める 1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
+        /// 置き終えたら試合を作り、移動モードの操作 (<see cref="MoveController"/>) に移る
+        /// 順番と相手の配置の見え方は #8 が決まるまでの仮の扱い (1P→2P の順、互いの配置が見える)
         /// </summary>
         public void StartPlacement()
         {
             StartPlacement(costPerTurn);
         }
 
-        /// <summary>指定のコストで初期配置を始める。配置が終わったあとの移動モードで使うコスト。</summary>
-        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
-        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        /// <summary>指定のコストで初期配置を始める 配置が終わったあとの移動モードで使うコスト</summary>
+        /// <param name="costForTurn">1ターンのコストの量 0 以上</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき</exception>
         public void StartPlacement(int costForTurn)
         {
             StartPlacement(costForTurn, null);
         }
 
         /// <summary>
-        /// 指定のコストと乱数で初期配置を始める。先攻 (白) は配置の前にここで決めるので、置いた駒から色が付き、途中で変わらない (#104)。
+        /// 指定のコストと乱数で初期配置を始める 先攻 (白) は配置の前にここで決めるので、置いた駒から色が付き、途中で変わらない (#104)
         /// </summary>
-        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
-        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
-        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        /// <param name="costForTurn">1ターンのコストの量 0 以上</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数 null なら実行ごとに違う乱数を使う</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき</exception>
         public void StartPlacement(int costForTurn, System.Random firstPlayerRandom)
         {
             if (costForTurn < 0) throw new System.ArgumentOutOfRangeException(nameof(costForTurn), costForTurn, "コストは 0 以上。");
             GameConfig config = GameConfig.Standard;
             board = new GameBoard(config);
             currentCostForTurn = costForTurn;
-            // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める。初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
+            // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める 初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
             firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
             match = null;
             controller = null;
@@ -265,22 +265,22 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// サンプルの盤面と、指定のコストで試合を作って始め、表示と入力に渡す。
-        /// 表示の部品 (駒、強調表示の板) はここで1回だけ作り、以降の操作では作らない (docs/decisions/0013)。
+        /// サンプルの盤面と、指定のコストで試合を作って始め、表示と入力に渡す
+        /// 表示の部品 (駒、強調表示の板) はここで1回だけ作り、以降の操作では作らない (docs/decisions/0013)
         /// </summary>
-        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
-        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        /// <param name="costForTurn">1ターンのコストの量 0 以上</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき</exception>
         public void StartSession(int costForTurn)
         {
             StartSession(costForTurn, null);
         }
 
         /// <summary>
-        /// サンプルの盤面と、指定のコストと乱数で試合を作って始める。
-        /// 先攻の割り当て (Q-06) に使う乱数を外から渡せるので、撮影 (Editor のプレビュー) では先攻を固定できる (乱数は注入する、docs/architecture.md)。
+        /// サンプルの盤面と、指定のコストと乱数で試合を作って始める
+        /// 先攻の割り当て (Q-06) に使う乱数を外から渡せるので、撮影 (Editor のプレビュー) では先攻を固定できる (乱数は注入する、docs/architecture.md)
         /// </summary>
-        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
-        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
+        /// <param name="costForTurn">1ターンのコストの量 0 以上</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数 null なら実行ごとに違う乱数を使う</param>
         public void StartSession(int costForTurn, System.Random firstPlayerRandom)
         {
             // 白黒 (先攻) は試合を始める前に乱数 (Q-06) で決める (#104)
@@ -294,18 +294,18 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 今の盤 (初期配置が済んだもの) と 1 ターンのコストで試合を作って始め、移動モードの状態を試合につなぐ。
-        /// 作るのは試合の始めの 1 回だけで、操作のたびには作らない。
+        /// 今の盤 (初期配置が済んだもの) と 1 ターンのコストで試合を作って始め、移動モードの状態を試合につなぐ
+        /// 作るのは試合の始めの 1 回だけで、操作のたびには作らない
         /// </summary>
-        /// <param name="config">設定。</param>
-        /// <param name="player1Piece">盤上にある 1P の駒。</param>
-        /// <param name="player2Piece">盤上にある 2P の駒。</param>
-        /// <exception cref="System.ArgumentOutOfRangeException">1 ターンのコストが負のとき。</exception>
+        /// <param name="config">設定</param>
+        /// <param name="player1Piece">盤上にある 1P の駒</param>
+        /// <param name="player2Piece">盤上にある 2P の駒</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">1 ターンのコストが負のとき</exception>
         private void StartMatch(GameConfig config, Piece player1Piece, Piece player2Piece)
         {
-            // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
+            // シャッフルの乱数 山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
             var random = new System.Random();
-            // 先攻 (白) は始める前に決めたものを使う (Q-06、#104)。手番は「手番を終える」ボタンで替える (#80)
+            // 先攻 (白) は始める前に決めたものを使う (Q-06、#104) 手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
@@ -318,7 +318,7 @@ namespace Chess.Presentation.Match
             RefreshHud();
         }
 
-        /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
+        /// <summary>表示と入力を今の盤に合わせて準備する 強調表示の板は最初の1回だけ作られる</summary>
         private void PrepareView()
         {
             if (highlightView != null)
@@ -334,8 +334,8 @@ namespace Chess.Presentation.Match
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
-        /// <summary>マスが選ばれたとき。初期配置か移動モードの操作に渡し (判定は Core)、結果を表示に反映する。</summary>
-        /// <param name="position">選ばれたマス。</param>
+        /// <summary>マスが選ばれたとき 初期配置か移動モードの操作に渡し (判定は Core)、結果を表示に反映する</summary>
+        /// <param name="position">選ばれたマス</param>
         public void OnSquareSelected(BoardPosition position)
         {
             if (placement != null)
@@ -347,7 +347,7 @@ namespace Chess.Presentation.Match
             Apply(controller.SelectSquare(position));
         }
 
-        /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
+        /// <summary>盤の外が選ばれたとき 移動モードを抜け、メッセージも消す (Cancelled のときと同じ)</summary>
         public void OnSelectionCleared()
         {
             if (placement != null || controller == null) return;
@@ -358,10 +358,10 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 初期配置の結果を表示に反映する。置けたら駒の表示と、次の人の置けるマスの強調表示を直す。
-        /// 置けなかったときは盤が変わらないので、何も直さない。最後の駒を置いたら、配置が済んだ盤で試合を作り、移動モードに移る。
+        /// 初期配置の結果を表示に反映する 置けたら駒の表示と、次の人の置けるマスの強調表示を直す
+        /// 置けなかったときは盤が変わらないので、何も直さない 最後の駒を置いたら、配置が済んだ盤で試合を作り、移動モードに移る
         /// </summary>
-        /// <param name="result">何が起きたか。</param>
+        /// <param name="result">何が起きたか</param>
         private void ApplyPlacement(PlacementResult result)
         {
             if (result == PlacementResult.Rejected || result == PlacementResult.Ignored) return;
@@ -374,8 +374,8 @@ namespace Chess.Presentation.Match
             RefreshHighlight();
         }
 
-        /// <summary>操作の結果を表示に反映する。</summary>
-        /// <param name="result">何が起きたか。</param>
+        /// <summary>操作の結果を表示に反映する</summary>
+        /// <param name="result">何が起きたか</param>
         private void Apply(SquareSelectionResult result)
         {
             switch (result)
@@ -404,8 +404,8 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 移動モードなら真上、そうでなければ斜め見下ろしにする。移動モードの状態から決めるので、
-        /// コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)。
+        /// 移動モードなら真上、そうでなければ斜め見下ろしにする 移動モードの状態から決めるので、
+        /// コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)
         /// </summary>
         private void RefreshCamera()
         {
@@ -413,7 +413,7 @@ namespace Chess.Presentation.Match
             cameraRig.SetView(controller.IsMoveMode ? CameraViewKind.TopDown : CameraViewKind.Oblique);
         }
 
-        /// <summary>移動モードなら強調表示を出し、そうでなければ消す。</summary>
+        /// <summary>移動モードなら強調表示を出し、そうでなければ消す</summary>
         private void RefreshHighlight()
         {
             if (highlightView == null) return;

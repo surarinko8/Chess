@@ -3,12 +3,12 @@ using System;
 namespace Chess.Core.Cards
 {
     /// <summary>
-    /// 回復カード (docs/design/game-design.md「カードの種類」の回復、docs/decisions/0018)。種類は <see cref="CardKind.Heal"/> に決まる。
-    /// 使った駒の体力を <see cref="Amount"/> だけ回復する。回復の上限と戦闘不能の扱いは駒の体力 (PieceHealth) に従う。
-    /// 体力が満タンでも使える (上限で切られるだけ)。満タンで効果がないことは、画面 (#26) が注意書きを出せるよう
-    /// <see cref="HasNoEffect"/> で使う前に問い合わせられる。
-    /// 各駒の具体的な回復カードは、名前と値を変えたこのクラスのインスタンスとして作れる (#13)。
-    /// 継承したクラスは使える条件 (<see cref="Card.CanApply"/>) だけを足せ、効果 (Apply) は上書きできない。
+    /// 回復カード (docs/design/game-design.md「カードの種類」の回復、docs/decisions/0018) 種類は <see cref="CardKind.Heal"/> に決まる
+    /// 使った駒の体力を <see cref="Amount"/> だけ回復する 回復の上限と戦闘不能の扱いは駒の体力 (PieceHealth) に従う
+    /// 体力が満タンでも使える (上限で切られるだけ) 満タンで効果がないことは、画面 (#26) が注意書きを出せるよう
+    /// <see cref="HasNoEffect"/> で使う前に問い合わせられる
+    /// 各駒の具体的な回復カードは、名前と値を変えたこのクラスのインスタンスとして作れる (#13)
+    /// 継承したクラスは使える条件 (<see cref="Card.CanApply"/>) だけを足せ、効果 (Apply) は上書きできない
     /// 効果は部品「回復する」(<see cref="HealEffect"/>) 1 つの並びで表す (docs/decisions/0024)
     /// </summary>
     public class HealCard : Card
@@ -16,15 +16,15 @@ namespace Chess.Core.Cards
         /// <summary>回復の部品 並び (<see cref="Card.Effects"/>) の唯一の部品で、問い合わせと効果が同じ量を使うよう持っておく</summary>
         private readonly HealEffect _heal;
 
-        /// <summary>回復量。1 以上。</summary>
+        /// <summary>回復量 1 以上</summary>
         public int Amount => _heal.Amount;
 
-        /// <summary>回復カードを作る。</summary>
-        /// <param name="name">名前。</param>
-        /// <param name="cost">使うときのコスト。0 以上。</param>
-        /// <param name="deckType">デッキタイプ。</param>
-        /// <param name="amount">回復量。1 以上。</param>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が 1 未満のとき (ほかは <see cref="Card"/> と同じ)。</exception>
+        /// <summary>回復カードを作る</summary>
+        /// <param name="name">名前</param>
+        /// <param name="cost">使うときのコスト 0 以上</param>
+        /// <param name="deckType">デッキタイプ</param>
+        /// <param name="amount">回復量 1 以上</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が 1 未満のとき (ほかは <see cref="Card"/> と同じ)</exception>
         public HealCard(string name, int cost, DeckType deckType, int amount)
             : this(name, cost, deckType, new HealEffect(amount))
         {
@@ -41,29 +41,29 @@ namespace Chess.Core.Cards
             _heal = heal;
         }
 
-        /// <summary>使った場合に実際に回復する量を返す。状態は変えない。</summary>
-        /// <param name="context">使う場面。</param>
-        /// <returns>上限で切った後の回復量。満タンか戦闘不能なら 0。</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき。</exception>
+        /// <summary>使った場合に実際に回復する量を返す 状態は変えない</summary>
+        /// <param name="context">使う場面</param>
+        /// <returns>上限で切った後の回復量 満タンか戦闘不能なら 0</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき</exception>
         public int PreviewHealAmount(CardContext context)
         {
             return _heal.PreviewAmount(context);
         }
 
-        /// <summary>使っても体力が変わらない (満タンか戦闘不能) かを返す。画面 (#26) が注意書きを出すのに使う。</summary>
-        /// <param name="context">使う場面。</param>
-        /// <returns>回復する量が 0 なら true。</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき。</exception>
+        /// <summary>使っても体力が変わらない (満タンか戦闘不能) かを返す 画面 (#26) が注意書きを出すのに使う</summary>
+        /// <param name="context">使う場面</param>
+        /// <returns>回復する量が 0 なら true</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき</exception>
         public bool HasNoEffect(CardContext context)
         {
             return PreviewHealAmount(context) == 0;
         }
 
         /// <summary>
-        /// 使った駒の体力を回復する。継承したクラスが上書きすると <see cref="PreviewHealAmount"/> / <see cref="HasNoEffect"/> と
-        /// 実際の効果がずれるので sealed にしている。継承では <see cref="Card.CanApply"/> (使える条件) だけを足せる。
+        /// 使った駒の体力を回復する 継承したクラスが上書きすると <see cref="PreviewHealAmount"/> / <see cref="HasNoEffect"/> と
+        /// 実際の効果がずれるので sealed にしている 継承では <see cref="Card.CanApply"/> (使える条件) だけを足せる
         /// </summary>
-        /// <param name="context">使う場面。</param>
+        /// <param name="context">使う場面</param>
         protected internal sealed override void Apply(CardContext context)
         {
             // 並びは回復の部品だけなので、基底の既定 (部品を順に実行する) がそのまま回復になる

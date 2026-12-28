@@ -26,6 +26,13 @@ namespace Chess.Core.Tests.Board
         }
 
         [Test]
+        public void Opponent_Player1の相手はPlayer2_Player2の相手はPlayer1()
+        {
+            Assert.That(PlayerSide.Player1.Opponent(), Is.EqualTo(PlayerSide.Player2));
+            Assert.That(PlayerSide.Player2.Opponent(), Is.EqualTo(PlayerSide.Player1));
+        }
+
+        [Test]
         public void TryPlaceInitial_自分の手前の列に置ける()
         {
             var board = new GameBoard(Config);

@@ -3,6 +3,7 @@ using Chess.Core.Board;
 using Chess.Core.Pieces;
 using Chess.Presentation.Layout;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Chess.Presentation.Board
 {
@@ -33,13 +34,15 @@ namespace Chess.Presentation.Board
         [Tooltip("駒のモデル。名前を PieceKind (Pawn, Knight, Bishop, Rook, Queen, King) と一致させる。")]
         private GameObject[] piecePrefabs = new GameObject[0];
 
-        /// <summary>1P の駒に使うマテリアル (白)。</summary>
+        /// <summary>先攻の人の駒に使うマテリアル (白)。以前は 1P の駒用だったので、保存済みの設定を引き継ぐ (#104)。</summary>
         [SerializeField]
-        private Material player1Material;
+        [FormerlySerializedAs("player1Material")]
+        private Material whiteMaterial;
 
-        /// <summary>2P の駒に使うマテリアル (黒)。</summary>
+        /// <summary>後攻の人の駒に使うマテリアル (黒)。以前は 2P の駒用だったので、保存済みの設定を引き継ぐ (#104)。</summary>
         [SerializeField]
-        private Material player2Material;
+        [FormerlySerializedAs("player2Material")]
+        private Material blackMaterial;
 
         /// <summary>前回表示したときの駒の位置を覚えておき、変わった駒だけを伝える。</summary>
         private readonly PiecePlacementTracker tracker = new PiecePlacementTracker();
@@ -56,19 +59,25 @@ namespace Chess.Presentation.Board
         /// <summary>今表示している盤。まだ何も表示していなければ null。</summary>
         private GameBoard board;
 
+        /// <summary>今の表示で先攻 (白) のプレイヤー。駒の色を決める。</summary>
+        private PlayerSide firstPlayer;
+
         /// <summary>
         /// 盤の状態を表示する。前回と同じ盤なら、変わった駒だけを直す。
-        /// 前回と違う盤 (新しい試合) なら、前の駒を片付けてから、すべての駒を作る。
+        /// 前回と違う盤 (新しい試合) か先攻が違うなら、前の駒を片付けてから、すべての駒を作る。
+        /// 駒の色は先攻の人が白、後攻の人が黒。同じ試合の間は先攻が変わらないので、色も途中で変わらない (#104)。
         /// </summary>
         /// <param name="gameBoard">表示する盤。</param>
+        /// <param name="first">先攻 (白) のプレイヤー。</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="gameBoard"/> が null のとき。</exception>
-        public void Show(GameBoard gameBoard)
+        public void Show(GameBoard gameBoard, PlayerSide first)
         {
             if (gameBoard == null) throw new System.ArgumentNullException(nameof(gameBoard));
-            if (!ReferenceEquals(board, gameBoard))
+            if (!ReferenceEquals(board, gameBoard) || firstPlayer != first)
             {
                 Clear();
                 board = gameBoard;
+                firstPlayer = first;
             }
             tracker.Sync(board, this);
         }
@@ -163,7 +172,7 @@ namespace Chess.Presentation.Board
         }
 
         /// <summary>
-        /// 駒のすべてのレンダラーのマテリアルを、持ち主のマテリアルに差し替える (docs/decisions/0010)。
+        /// 駒のすべてのレンダラーのマテリアルを、持ち主の色 (先攻なら白、後攻なら黒) のマテリアルに差し替える (docs/decisions/0010)。
         /// 生成したインスタンスの sharedMaterials を差し替えるだけなので、モデルのアセットは変わらず、マテリアルの複製も作らない。
         /// 駒を作るときに1回だけ行う。
         /// </summary>
@@ -171,10 +180,10 @@ namespace Chess.Presentation.Board
         /// <param name="owner">駒の持ち主。</param>
         private void ApplyOwnerMaterial(GameObject instance, PlayerSide owner)
         {
-            Material material = owner == PlayerSide.Player1 ? player1Material : player2Material;
+            Material material = PieceColorRule.IsWhite(owner, firstPlayer) ? whiteMaterial : blackMaterial;
             if (material == null)
             {
-                Debug.LogWarning($"{owner} のマテリアルが {nameof(BoardView)} に設定されていないため、モデルの色のまま表示します。", this);
+                Debug.LogWarning($"{owner} の駒の色のマテリアルが {nameof(BoardView)} に設定されていないため、モデルの色のまま表示します。", this);
                 return;
             }
 

@@ -43,7 +43,13 @@ namespace Chess.Editor.Preview
             InsufficientCost,
 
             /// <summary>初期配置の途中 (1P の駒を置いたあとで、2P の置けるマスの板が出る)。</summary>
-            Placement
+            Placement,
+
+            /// <summary>2P が先攻 (白) の、何も選んでいない普通の状態。駒の色が先攻に合うことを撮影で確かめる (#104)。</summary>
+            ObliquePlayer2First,
+
+            /// <summary>2P が先攻 (白) の、初期配置の途中。配置の間から駒に色が付くことを撮影で確かめる (#104)。</summary>
+            PlacementPlayer2First
         }
 
         /// <summary>
@@ -62,6 +68,8 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
             { "Assets/Scenes/Review/BoardOblique.unity", PreviewState.None },
             { "Assets/Scenes/Review/BoardPlacement.unity", PreviewState.Placement },
+            { "Assets/Scenes/Review/BoardObliquePlayer2First.unity", PreviewState.ObliquePlayer2First },
+            { "Assets/Scenes/Review/BoardPlacementPlayer2First.unity", PreviewState.PlacementPlayer2First },
         };
 
         /// <summary>
@@ -148,7 +156,7 @@ namespace Chess.Editor.Preview
                     foreach (BoardView view in FindInScene<BoardView>(scene))
                     {
                         if (!view.enabled || !view.gameObject.activeInHierarchy) continue;
-                        view.Show(SampleBoard.Create(GameConfig.Standard));
+                        view.Show(SampleBoard.Create(GameConfig.Standard), PlayerSide.Player1);
                     }
                 }
             }
@@ -166,18 +174,19 @@ namespace Chess.Editor.Preview
         private static void ApplyState(MatchSession session, PreviewState state)
         {
             // 初期配置は、1P の駒を実際の操作と同じ経路で置いて、2P の置けるマスを出す
-            if (state == PreviewState.Placement)
+            if (state == PreviewState.Placement || state == PreviewState.PlacementPlayer2First)
             {
-                session.StartPlacement();
+                session.StartPlacement(session.CostPerTurn, CreateRandomFirst(state == PreviewState.PlacementPlayer2First ? PlayerSide.Player2 : PlayerSide.Player1));
                 session.OnSquareSelected(new BoardPosition(session.Board.Width / 2 - 1, 0));
                 return;
             }
 
             // コスト不足は、コストが 0 のターンで駒を選んで作る
-            // 先攻は 1P に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう 1P が先攻になる乱数を渡す
-            System.Random firstIsPlayer1 = CreateRandomFirstPlayer1();
-            if (state == PreviewState.InsufficientCost) session.StartSession(0, firstIsPlayer1);
-            else session.StartSession(session.CostPerTurn, firstIsPlayer1);
+            // 先攻は撮影用に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
+            // 2P が先攻の状態だけ 2P、それ以外は 1P
+            System.Random first = CreateRandomFirst(state == PreviewState.ObliquePlayer2First ? PlayerSide.Player2 : PlayerSide.Player1);
+            if (state == PreviewState.InsufficientCost) session.StartSession(0, first);
+            else session.StartSession(session.CostPerTurn, first);
 
             if (state == PreviewState.None) return;
             if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
@@ -186,13 +195,15 @@ namespace Chess.Editor.Preview
             }
         }
 
-        /// <summary>白黒の割り当てで最初に 1P が先攻 (白) になる乱数を作る。Match は最初に Next(2) を 1 回引き、0 なら 1P が先攻。</summary>
-        /// <returns>最初の Next(2) が 0 になる乱数。</returns>
-        private static System.Random CreateRandomFirstPlayer1()
+        /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る。最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻。</summary>
+        /// <param name="first">先攻にしたいプレイヤー。</param>
+        /// <returns>最初の Next(2) の結果が <paramref name="first"/> を先攻にする乱数。</returns>
+        private static System.Random CreateRandomFirst(PlayerSide first)
         {
+            int wanted = first == PlayerSide.Player1 ? 0 : 1;
             for (int seed = 0; ; seed++)
             {
-                if (new System.Random(seed).Next(2) == 0) return new System.Random(seed);
+                if (new System.Random(seed).Next(2) == wanted) return new System.Random(seed);
             }
         }
 

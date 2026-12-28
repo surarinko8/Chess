@@ -5,3 +5,5 @@ Assets/Scenes/Board.unity
 Assets/Scenes/Review/BoardInsufficientCost.unity
 Assets/Scenes/Review/BoardOblique.unity
 Assets/Scenes/Review/BoardPlacement.unity
+Assets/Scenes/Review/BoardObliquePlayer2First.unity
+Assets/Scenes/Review/BoardPlacementPlayer2First.unity

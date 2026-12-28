@@ -131,8 +131,8 @@ namespace Chess.Presentation.Match
         /// <summary>初期配置の状態。初期配置でないとき (サンプルの盤面で始めたとき、配置が終わったあと) は null。</summary>
         private PlacementController placement;
 
-        /// <summary>次の試合の先攻の割り当てに使う、外から渡された乱数。なければ null (試合を作るときに乱数を作る)。</summary>
-        private System.Random matchRandom;
+        /// <summary>今の試合の先攻 (白)。初期配置を始める前、またはサンプルの試合を始める前に決め、試合を終えるまで変えない (#104)。</summary>
+        private PlayerSide firstPlayer;
 
         /// <summary>1ターンのコスト。初期配置が終わって試合を作るときに使う。</summary>
         private int currentCostForTurn;
@@ -237,10 +237,23 @@ namespace Chess.Presentation.Match
         /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
         public void StartPlacement(int costForTurn)
         {
+            StartPlacement(costForTurn, null);
+        }
+
+        /// <summary>
+        /// 指定のコストと乱数で初期配置を始める。先攻 (白) は配置の前にここで決めるので、置いた駒から色が付き、途中で変わらない (#104)。
+        /// </summary>
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="costForTurn"/> が負のとき。</exception>
+        public void StartPlacement(int costForTurn, System.Random firstPlayerRandom)
+        {
             if (costForTurn < 0) throw new System.ArgumentOutOfRangeException(nameof(costForTurn), costForTurn, "コストは 0 以上。");
             GameConfig config = GameConfig.Standard;
             board = new GameBoard(config);
             currentCostForTurn = costForTurn;
+            // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める。初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
+            firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
             match = null;
             controller = null;
             placingPlayer1Piece = new Piece(player1Kind, PlayerSide.Player1, config);
@@ -270,7 +283,8 @@ namespace Chess.Presentation.Match
         /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
         public void StartSession(int costForTurn, System.Random firstPlayerRandom)
         {
-            matchRandom = firstPlayerRandom;
+            // 白黒 (先攻) は試合を始める前に乱数 (Q-06) で決める (#104)
+            firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
             placement = null;
@@ -291,16 +305,13 @@ namespace Chess.Presentation.Match
         {
             // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
             var random = new System.Random();
-            // 先攻の割り当て用。渡されていなければ実行ごとに違う乱数 (一度使ったら捨てる。初期配置のあとの試合は常に乱数)
-            System.Random firstRandom = matchRandom ?? new System.Random();
-            matchRandom = null;
-            // 先攻 (白) は乱数で割り当てる (Q-06)。手番は「手番を終える」ボタンで替える (#80)
+            // 先攻 (白) は始める前に決めたものを使う (Q-06、#104)。手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
                 new FixedCostSupply(currentCostForTurn),
-                firstRandom);
+                firstPlayer);
             match.Start();
             controller = new MoveController(match);
             RefreshEndTurnButton();
@@ -319,7 +330,7 @@ namespace Chess.Presentation.Match
             RefreshEndTurnButton();
             RefreshHud();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
-            if (boardView != null) boardView.Show(board);
+            if (boardView != null) boardView.Show(board, firstPlayer);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -354,7 +365,7 @@ namespace Chess.Presentation.Match
         private void ApplyPlacement(PlacementResult result)
         {
             if (result == PlacementResult.Rejected || result == PlacementResult.Ignored) return;
-            if (boardView != null) boardView.Show(board);
+            if (boardView != null) boardView.Show(board, firstPlayer);
             if (result == PlacementResult.Completed)
             {
                 placement = null;
@@ -371,7 +382,7 @@ namespace Chess.Presentation.Match
             {
                 case SquareSelectionResult.Moved:
                     // 駒の位置が変わったので、駒の表示を直す (動いた駒の位置だけが変わる)
-                    if (boardView != null) boardView.Show(board);
+                    if (boardView != null) boardView.Show(board, firstPlayer);
                     if (messageView != null) messageView.Hide();
                     // 移動でコストが減るので、HUD を直す
                     RefreshHud();

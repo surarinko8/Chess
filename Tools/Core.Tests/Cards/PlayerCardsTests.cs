@@ -297,5 +297,41 @@ namespace Chess.Core.Tests.Cards
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(5, 5, 5, 5, false, 0, 3, 3, 5, 1, 2));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(5, 5, 5, 5, false, 30, 3, 3, 5, 0, 2));
         }
+
+        [Test]
+        public void 使ったカードはその手番のあいだ記録され_手番を始め直すと消える()
+        {
+            var cards = Make(10, 10, out _);
+            cards.DrawFree(3);
+            var used = cards.Hand[0];
+            var notUsed = cards.Hand[1];
+
+            cards.TryPlay(used, 1);
+
+            Assert.That(cards.HasPlayedThisTurn(used), Is.True);
+            Assert.That(cards.HasPlayedThisTurn(notUsed), Is.False);
+            cards.StartTurn();
+            Assert.That(cards.HasPlayedThisTurn(used), Is.False);
+        }
+
+        [Test]
+        public void 使えなかったカードは記録しない()
+        {
+            var cards = Make(10, 0, out _);
+            cards.DrawFree(1);
+            var card = cards.Hand[0];
+
+            Assert.That(cards.TryPlay(card, 1), Is.EqualTo(PlayResult.NotEnoughCost));
+
+            Assert.That(cards.HasPlayedThisTurn(card), Is.False);
+        }
+
+        [Test]
+        public void 手札の上限を読める()
+        {
+            var cards = Make(10, 0, out _);
+
+            Assert.That(cards.HandLimit, Is.EqualTo(Config.HandLimit));
+        }
     }
 }

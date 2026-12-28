@@ -242,5 +242,36 @@ namespace Chess.Core.Tests.Turns
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new FixedCostSupply(-1));
         }
+
+        [Test]
+        public void Add_この手番の残りに足す_1ターンの量を超えてもよい()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+
+            cost.Add(2);
+
+            Assert.That(cost.Remaining, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Add_足した分は次のターンには残らない()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.Add(2);
+
+            cost.StartTurn(2);
+
+            Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Add_負の量は例外()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => cost.Add(-1));
+        }
     }
 }

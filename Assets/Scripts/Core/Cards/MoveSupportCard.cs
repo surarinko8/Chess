@@ -6,7 +6,10 @@ namespace Chess.Core.Cards
     /// </summary>
     public abstract class MoveSupportCard : Card
     {
-        /// <summary>種類を移動補助にして作る。</summary>
+        /// <summary>
+        /// 種類を移動補助にして作る。
+        /// 部品の並びは空になるので、このコンストラクタを使うときは Apply を上書きする
+        /// </summary>
         /// <param name="name">名前。</param>
         /// <param name="cost">使うときのコスト。0 以上。</param>
         /// <param name="deckType">デッキタイプ。</param>

@@ -10,7 +10,10 @@ namespace Chess.Core.Cards
     /// </summary>
     public class SpecialCard : Card
     {
-        /// <summary>種類を特殊にして作る。</summary>
+        /// <summary>
+        /// 種類を特殊にして作る。
+        /// 部品の並びは空になるので、このコンストラクタを使うときは Apply を上書きする
+        /// </summary>
         /// <param name="name">名前。</param>
         /// <param name="cost">使うときのコスト。0 以上。</param>
         /// <param name="deckType">デッキタイプ。</param>

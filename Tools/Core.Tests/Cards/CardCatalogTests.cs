@@ -134,7 +134,7 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(match.TryUseCard(PlayerSide.Player1, pavilion), Is.EqualTo(MatchActionResult.Success));
 
-            // 3 枚から使って 2 枚になり、3 枚引いて 5 枚。ドローのコストは払わない
+            // 3 枚から使って 2 枚になり、3 枚引いて 5 枚 ドローのコストは払わない
             Assert.That(player.Hand.Count, Is.EqualTo(Config.HandLimit));
             Assert.That(player.DeckCount, Is.EqualTo(10 + 1 - 3 - 3));
             Assert.That(player.RemainingCost, Is.EqualTo(10 - 6));
@@ -159,7 +159,7 @@ namespace Chess.Core.Tests.Cards
         public void 王の祝宴_山札が空なら捨て札を切り直して引く()
         {
             var pavilion = CardCatalog.Get(CardCatalog.KingPavilion);
-            // 1P の山札は 4 枚。3 枚配ると残りは 1 枚
+            // 1P の山札は 4 枚 3 枚配ると残りは 1 枚
             var match = MakeStarted(new[] { Filler, Filler, Filler, pavilion }, Fillers(10));
             var player = match.GetPlayer(PlayerSide.Player1);
 
@@ -256,7 +256,7 @@ namespace Chess.Core.Tests.Cards
         public void 公平の天秤_手札が相手以上なら引かないが使える()
         {
             var scale = CardCatalog.Get(CardCatalog.CommonBalanceScale);
-            // 2P (後攻) は 4 枚、1P は 3 枚。2P が天秤を使うと 3 枚で相手と同じなので引かない
+            // 2P (後攻) は 4 枚、1P は 3 枚 2P が天秤を使うと 3 枚で相手と同じなので引かない
             var match = MakeStarted(Fillers(10), Fillers(10).Append(scale));
             match.EndTurn(PlayerSide.Player1);
             var player = match.GetPlayer(PlayerSide.Player2);

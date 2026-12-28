@@ -32,6 +32,7 @@ namespace Chess.Core.Cards
         /// <summary>
         /// 共通の項目を決めて作る。継承したカードから呼ぶ。ふつうは種類ごとの中間クラスを継承する。
         /// 中間クラスを通さずに直接継承するときは、種類と効果を合わせるのは継承した側の責任 (docs/decisions/0018)。
+        /// 部品の並びは空になるので、このコンストラクタを使うときは <see cref="Apply"/> を上書きする
         /// </summary>
         /// <param name="name">名前。空白だけは不可。</param>
         /// <param name="kind">効果の種類。</param>
@@ -104,6 +105,7 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面。</param>
         /// <returns>効果を与えられるなら true。</returns>
         /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき。</exception>
+        /// <exception cref="InvalidOperationException">試合の中の場面 (プレイヤーを持つ場面) が要る部品を持つカードを、駒と盤だけの場面で確かめたとき</exception>
         public virtual bool CanApply(CardContext context)
         {
             if (context == null)

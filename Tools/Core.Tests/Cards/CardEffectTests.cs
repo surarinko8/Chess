@@ -362,7 +362,7 @@ namespace Chess.Core.Tests.Cards
         public void 効果で引くとき山札が空なら捨て札を切り直して引く()
         {
             var draw = new SpecialCard("仮のドロー", 0, DeckType.Common, new CardEffect[] { new DrawEffect(2) });
-            // 1P の山札は 4 枚。3 枚配ると残りは 1 枚
+            // 1P の山札は 4 枚 3 枚配ると残りは 1 枚
             var match = MakeStarted(new[] { Filler, Filler, Filler, draw }, Fillers(10));
             var player = match.GetPlayer(PlayerSide.Player1);
 
@@ -441,7 +441,7 @@ namespace Chess.Core.Tests.Cards
         [Test]
         public void 試合から攻撃カードを使うと範囲の相手の駒にダメージを与える()
         {
-            // 2P の駒は (3, 7)。1P の駒 (3, 0) から見た位置によらない絶対範囲で当てる
+            // 2P の駒は (3, 7) 1P の駒 (3, 0) から見た位置によらない絶対範囲で当てる
             var attack = new AttackCard("仮の攻撃", 1, DeckType.Common, new AbsoluteRange(new[] { new BoardPosition(3, 7) }), 3, false);
             var match = MakeStarted(Fillers(10).Append(attack), Fillers(10));
 

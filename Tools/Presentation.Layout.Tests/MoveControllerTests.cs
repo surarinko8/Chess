@@ -325,15 +325,15 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
-        public void コストがゼロでも移動モードに入り全マスが払えない扱いになる()
+        public void 払える行き先が1つもなければ移動モードに入らずコスト不足を返す()
         {
             Make(new BoardPosition(3, 0), new BoardPosition(4, 0), 0);
 
             var result = controller.SelectSquare(new BoardPosition(3, 0));
 
-            Assert.That(result, Is.EqualTo(SquareSelectionResult.EnteredMoveMode));
-            Assert.That(controller.MoveSquares, Is.Not.Empty);
-            Assert.That(controller.MoveSquares.All(square => !square.IsAffordable), Is.True);
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
+            Assert.That(controller.IsMoveMode, Is.False);
+            Assert.That(controller.MoveSquares, Is.Empty);
         }
 
         [Test]
@@ -347,7 +347,7 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
-        public void 移動してコストが尽きたら全マスが払えない扱いになる()
+        public void 移動してコストが尽きたら次の駒は選べない()
         {
             // コスト 2 の手番で、1 マス 1 のキングが 2 回動く
             Make(new BoardPosition(3, 0), new BoardPosition(4, 0), CostPerTurn, PieceKind.King);
@@ -360,21 +360,21 @@ namespace Chess.Presentation.Layout.Tests
 
             var result = controller.SelectSquare(new BoardPosition(3, 2));
 
-            Assert.That(result, Is.EqualTo(SquareSelectionResult.EnteredMoveMode));
-            Assert.That(controller.MoveSquares.All(square => !square.IsAffordable), Is.True);
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
+            Assert.That(controller.IsMoveMode, Is.False);
         }
 
         [Test]
         public void 払えない行き先を選ぶとコスト不足を返す()
         {
-            // ナイトは 1 回につき 2。コスト 1 では行き先があっても払えない
-            Make(new BoardPosition(3, 0), new BoardPosition(4, 0), 1);
-            controller.SelectSquare(new BoardPosition(3, 0));
+            // ルークは 1 マス 1。コスト 2 では 5 マス先は払えないが、近いマスが払えるので移動モードに入る
+            Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
+            controller.SelectSquare(new BoardPosition(0, 0));
 
-            var result = controller.SelectSquare(new BoardPosition(4, 2));
+            var result = controller.SelectSquare(new BoardPosition(0, 5));
 
             Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
-            Assert.That(MinePosition, Is.EqualTo(new BoardPosition(3, 0)));
+            Assert.That(MinePosition, Is.EqualTo(new BoardPosition(0, 0)));
         }
 
         [Test]

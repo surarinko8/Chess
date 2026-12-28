@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Config;
-using Chess.Core.Moves;
 using Chess.Core.Pieces;
 using Chess.Presentation.Board;
 using Chess.Presentation.Layout;
@@ -40,7 +39,7 @@ namespace Chess.Editor.Preview
             /// <summary>操作するプレイヤーの駒を選んだ移動モード (移動先の板が出る)。</summary>
             MoveMode,
 
-            /// <summary>コストが 0 のときに駒を選び、払えない行き先を選んだ状態 (行き先が灰色になり、コスト不足のメッセージが出る)</summary>
+            /// <summary>コストが 0 のときに駒を選んだ状態 (移動モードに入らず、コスト不足のメッセージが出る)</summary>
             InsufficientCost,
 
             /// <summary>2P が先攻 (クイーン) で駒を選んだ移動モード 近いマスは払え、遠いマスは払えないので、色の見分けとコストの数字を撮影で確かめる (#91)</summary>
@@ -186,7 +185,7 @@ namespace Chess.Editor.Preview
                 return;
             }
 
-            // コスト不足は、コストが 0 のターンで駒を選び、払えない行き先を選んで作る
+            // コスト不足は、コストが 0 のターンで駒を選んで作る
             // 先攻は撮影用に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
             // 2P が先攻の状態だけ 2P、それ以外は 1P
             bool player2First = state == PreviewState.ObliquePlayer2First || state == PreviewState.MoveCostMixed;
@@ -198,21 +197,7 @@ namespace Chess.Editor.Preview
             if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
             {
                 session.OnSquareSelected(position);
-                if (state == PreviewState.InsufficientCost) SelectFirstDestination(session, position);
             }
-        }
-
-        /// <summary>
-        /// 駒の規則の最初の行き先を選ぶ コストが足りないときの、払えない行き先を選んだ状態を作る
-        /// </summary>
-        /// <param name="session">試合の持ち主</param>
-        /// <param name="from">選んでいる駒のマス</param>
-        private static void SelectFirstDestination(MatchSession session, BoardPosition from)
-        {
-            if (!session.Board.TryGetPieceAt(from, out Piece piece)) return;
-            var options = new List<MoveOption>();
-            MoveRules.For(piece.Kind).GetMoveOptions(session.Board, piece, options);
-            if (options.Count > 0) session.OnSquareSelected(options[0].Destination);
         }
 
         /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る。最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻。</summary>

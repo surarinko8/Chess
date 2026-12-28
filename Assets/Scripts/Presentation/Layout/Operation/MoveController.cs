@@ -127,11 +127,11 @@ namespace Chess.Presentation.Layout
 
         /// <summary>
         /// 駒の移動モードに入る 行き先とコストは試合に問い合わせ、払えないものも含めて光らせるマスにする
-        /// 行き先がまったくなければ入らない 払えるものが 1 つもなくても入る (どのマスにいくらかかるかを見せるため、#91)
+        /// 行き先がまったくなければ入らない 払える行き先が 1 つもないときも入らず、コスト不足を返す (以前の動き。ユーザーの判断、#91)
         /// </summary>
         /// <param name="piece">選んだ駒 (手番の人の駒)。</param>
         /// <param name="position">その駒のいるマス。</param>
-        /// <returns>入れたら <see cref="SquareSelectionResult.EnteredMoveMode"/> 行き先がなければ <see cref="SquareSelectionResult.NoDestination"/></returns>
+        /// <returns>入れたら <see cref="SquareSelectionResult.EnteredMoveMode"/> 払えるものがなければ <see cref="SquareSelectionResult.InsufficientCost"/> 行き先がなければ <see cref="SquareSelectionResult.NoDestination"/></returns>
         private SquareSelectionResult TryEnterMoveMode(Piece piece, BoardPosition position)
         {
             // 前の選択を残さない
@@ -141,12 +141,20 @@ namespace Chess.Presentation.Layout
 
             // 払えるかは、残りのコストとの比較だけ コストの規則は Core にあり、ここでは払える量の上限を読むだけにする
             int remaining = match.GetPlayer(match.ActivePlayer).RemainingCost;
+            bool anyAffordable = false;
             for (int i = 0; i < moveOptions.Count; i++)
             {
                 MoveOption option = moveOptions[i];
-                moveSquares.Add(new MoveSquare(option.Destination, option.Cost, option.Cost <= remaining));
+                bool affordable = option.Cost <= remaining;
+                anyAffordable |= affordable;
+                moveSquares.Add(new MoveSquare(option.Destination, option.Cost, affordable));
             }
             moveOptions.Clear();
+            if (!anyAffordable)
+            {
+                moveSquares.Clear();
+                return SquareSelectionResult.InsufficientCost;
+            }
             SelectedPiece = piece;
             SelectedPosition = position;
             return SquareSelectionResult.EnteredMoveMode;

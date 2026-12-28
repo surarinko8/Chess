@@ -29,7 +29,7 @@ Tools/
 ├── ensure-meta.sh   .meta の作成・検査
 ├── capture.sh       シーンのスクリーンショット撮影
 ├── publish-shots.sh スクリーンショットを review-assets ブランチに上げて PR 用の Markdown を出す
-├── review-checkout.sh  ユーザーのレビュー用の作業フォルダ (../worktrees/review) に PR か main を取り出す
+├── review-checkout.sh  ユーザーのレビュー用の作業フォルダ (../worktrees/review) に、main の最新に PR をマージした状態か main を取り出す
 ├── board.sh         Issue のボード (GitHub Projects) の状態を変える
 ├── issue-check.sh   Issue の受け入れ条件にチェックを付ける
 └── setup-*.sh       ラベルとボードの初期設定

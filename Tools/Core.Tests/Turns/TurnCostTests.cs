@@ -6,7 +6,7 @@ namespace Chess.Core.Tests.Turns
 {
     public class TurnCostTests
     {
-        /// <summary>ターン番号をそのまま量にする、増加する決め方のテスト用実装。</summary>
+        /// <summary>ターン番号をそのまま量にする、増加する決め方のテスト用実装</summary>
         private sealed class IncreasingSupply : ICostSupply
         {
             public int AmountForTurn(int turn) => turn;

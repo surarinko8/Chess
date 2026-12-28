@@ -10,12 +10,12 @@ using NUnit.Framework;
 
 namespace Chess.Core.Tests.Cards
 {
-    /// <summary>カードを使う入り口 (CardActions.TryUse) のテスト。</summary>
+    /// <summary>カードを使う入り口 (CardActions.TryUse) のテスト</summary>
     public class CardActionsTests
     {
         private static readonly GameConfig Config = GameConfig.Standard;
 
-        /// <summary>効果を与えた回数と、そのときの手札・捨て札・コストの残りを記録する仮のカード。</summary>
+        /// <summary>効果を与えた回数と、そのときの手札・捨て札・コストの残りを記録する仮のカード</summary>
         private sealed class RecordingCard : SpecialCard
         {
             public bool Applicable = true;
@@ -79,7 +79,7 @@ namespace Chess.Core.Tests.Cards
             Assert.That(cards.DiscardCount, Is.EqualTo(1));
             Assert.That(card.AppliedCount, Is.EqualTo(1));
             Assert.That(card.LastContext, Is.SameAs(context));
-            // 効果を与えるときには、もうコストを払い、手札から捨て札に移っている (#21 で決めた順番)。
+            // 効果を与えるときには、もうコストを払い、手札から捨て札に移っている (#21 で決めた順番)
             Assert.That(card.CostRemainingWhenApplied, Is.EqualTo(3));
             Assert.That(card.WasInHandWhenApplied, Is.False);
             Assert.That(card.DiscardCountWhenApplied, Is.EqualTo(1));
@@ -137,7 +137,7 @@ namespace Chess.Core.Tests.Cards
         [Test]
         public void カードの型を絞った手札からも使える()
         {
-            // #23 の Match<TCard> が where TCard : Card を付けるだけで呼べるよう、TryUse はジェネリックにしてある。
+            // #23 の Match<TCard> が where TCard : Card を付けるだけで呼べるよう、TryUse はジェネリックにしてある
             var card = new HealCard("仮の回復", 1, DeckType.Bishop, 3);
             var pile = new DeckPile<HealCard>(new[] { card }, new Random(1));
             var cost = new TurnCost(new FixedCostSupply(5));
@@ -185,7 +185,7 @@ namespace Chess.Core.Tests.Cards
         [Test]
         public void 同じカードは同じインスタンスで表し_デッキ検査は参照で数える()
         {
-            // docs/decisions/0018: 同じ定義のインスタンスを使い回し、参照で比べる (Equals は上書きしない)。
+            // docs/decisions/0018: 同じ定義のインスタンスを使い回し、参照で比べる (Equals は上書きしない)
             var cards = new List<Card>();
             for (var i = 0; i < 10; i++)
             {
@@ -196,7 +196,7 @@ namespace Chess.Core.Tests.Cards
             }
             Assert.That(DeckRules.IsValid(cards, Config), Is.True);
 
-            // 4 枚目に同じインスタンスを入れると無効。
+            // 4 枚目に同じインスタンスを入れると無効
             cards[29] = cards[0];
             Assert.That(DeckRules.IsValid(cards, Config), Is.False);
         }

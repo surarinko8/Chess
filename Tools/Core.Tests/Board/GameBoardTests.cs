@@ -90,7 +90,7 @@ namespace Chess.Core.Tests.Board
         [Test]
         public void Place_同じ種類と持ち主でも別の駒として扱う()
         {
-            // 駒は参照で区別する (docs/decisions/0007)。中身が同じでも別の駒。
+            // 駒は参照で区別する (docs/decisions/0007) 中身が同じでも別の駒
             var board = CreateBoard();
             var a = CreatePiece(PlayerSide.Player1, PieceKind.Bishop);
             var b = CreatePiece(PlayerSide.Player1, PieceKind.Bishop);
@@ -122,7 +122,7 @@ namespace Chess.Core.Tests.Board
         [Test]
         public void Place_駒のいるマスには置けない()
         {
-            // #11 の決定までは仮に、別の駒がいるマスには置けないとする。
+            // #11 の決定までは仮に、別の駒がいるマスには置けないとする
             var board = CreateBoard();
             board.Place(CreatePiece(PlayerSide.Player1), new BoardPosition(0, 0));
 
@@ -185,7 +185,7 @@ namespace Chess.Core.Tests.Board
         [Test]
         public void TryMove_敵の駒のいるマスへは失敗し位置は変わらない()
         {
-            // #11 の決定までは仮に「入れない」とする。
+            // #11 の決定までは仮に「入れない」とする
             var board = CreateBoard();
             var mine = CreatePiece(PlayerSide.Player1);
             var enemy = CreatePiece(PlayerSide.Player2);
@@ -214,7 +214,7 @@ namespace Chess.Core.Tests.Board
         [Test]
         public void TryMoveTo_盤の中の空いたマスへ動かせる()
         {
-            // 盤は駒の種類ごとの規則を見ない (規則は IMoveRule、docs/decisions/0021)。離れたマスへも動かせる
+            // 盤は駒の種類ごとの規則を見ない (規則は IMoveRule、docs/decisions/0021) 離れたマスへも動かせる
             var board = CreateBoard();
             var piece = CreatePiece();
             board.Place(piece, new BoardPosition(0, 0));

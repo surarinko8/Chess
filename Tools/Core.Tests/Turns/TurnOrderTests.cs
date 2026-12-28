@@ -8,7 +8,7 @@ namespace Chess.Core.Tests.Turns
 {
     public class TurnOrderTests
     {
-        /// <summary>Next の結果を決めた並びで返す乱数。どちらが白になるかをシードに頼らず固定する。</summary>
+        /// <summary>Next の結果を決めた並びで返す乱数 どちらが白になるかをシードに頼らず固定する</summary>
         private sealed class FixedRandom : Random
         {
             private readonly Queue<int> _values;
@@ -122,7 +122,7 @@ namespace Chess.Core.Tests.Turns
         {
             var order = new TurnOrder(PlayerSide.Player1, 15);
 
-            // 合わせて 29 手番では、まだ後攻の 15 回目の手番が残っている。
+            // 合わせて 29 手番では、まだ後攻の 15 回目の手番が残っている
             for (var i = 0; i < 29; i++)
             {
                 order.EndTurn();

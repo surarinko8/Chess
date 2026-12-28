@@ -17,7 +17,7 @@ namespace Chess.Core.Tests.Matches
     {
         private static readonly GameConfig Config = GameConfig.Standard;
 
-        /// <summary>Next の結果を決めた値で返す乱数。どちらが白 (先攻) になるかを固定する。0 なら 1P、1 なら 2P が白。</summary>
+        /// <summary>Next が決めた値を返し、白 (先攻) を固定する乱数 0 なら 1P、1 なら 2P が白</summary>
         private sealed class FixedRandom : Random
         {
             private readonly int _value;
@@ -30,7 +30,7 @@ namespace Chess.Core.Tests.Matches
             public override int Next(int maxValue) => _value;
         }
 
-        /// <summary>ターン番号の 10 倍を量にする決め方。何ターン目の量が補充されたかを見分けるため。問い合わせの回数と最大のターン番号も記録する。</summary>
+        /// <summary>ターン番号の 10 倍を量にする決め方 (何ターン目の量が補充されたかを見分けるため) 問い合わせの回数と最大のターン番号も記録する</summary>
         private sealed class TurnTimesTenSupply : ICostSupply
         {
             public int MaxTurnAsked { get; private set; }
@@ -46,21 +46,21 @@ namespace Chess.Core.Tests.Matches
         }
 
         /// <summary>
-        /// テスト用のカード。番号で見分け、効果を与えた回数と場面を記録する。
-        /// 効果を与えられるか (<see cref="Applicable"/>) をテストから切り替えられる。
+        /// テスト用のカード 番号で見分け、効果を与えた回数と場面を記録する
+        /// 効果を与えられるか (<see cref="Applicable"/>) をテストから切り替えられる
         /// </summary>
         private sealed class TestCard : SpecialCard
         {
-            /// <summary>デッキの中の番号。1P は 1 から、2P は 101 から。</summary>
+            /// <summary>デッキの中の番号 1P は 1 から、2P は 101 から</summary>
             public int Number { get; }
 
-            /// <summary>CanApply が返す値。</summary>
+            /// <summary>CanApply が返す値</summary>
             public bool Applicable = true;
 
-            /// <summary>効果を与えた回数。</summary>
+            /// <summary>効果を与えた回数</summary>
             public int AppliedCount;
 
-            /// <summary>最後に効果を与えたときの場面。</summary>
+            /// <summary>最後に効果を与えたときの場面</summary>
             public CardContext LastContext;
 
             public TestCard(int number, int cost) : base("仮のカード" + number, cost, DeckType.Common)
@@ -77,22 +77,22 @@ namespace Chess.Core.Tests.Matches
             }
         }
 
-        /// <summary>山札に入れるカードのコスト。</summary>
+        /// <summary>山札に入れるカードのコスト</summary>
         private const int CardCost = 2;
 
-        /// <summary>番号 start から count 枚のカードを作る。</summary>
+        /// <summary>番号 start から count 枚のカードを作る</summary>
         private static IEnumerable<TestCard> Cards(int start, int count)
         {
             return Enumerable.Range(start, count).Select(n => new TestCard(n, CardCost)).ToList();
         }
 
-        /// <summary>手札の番号の並び。</summary>
+        /// <summary>手札の番号の並び</summary>
         private static int[] Numbers(IEnumerable<TestCard> hand)
         {
             return hand.Select(c => c.Number).ToArray();
         }
 
-        /// <summary>失敗した操作で変わってはいけない値 (コストの残り・手札・山札・捨て札の枚数) をまとめて取る。</summary>
+        /// <summary>失敗した操作で変わってはいけない値 (コストの残り・手札・山札・捨て札の枚数) をまとめて取る</summary>
         private static (int Cost, int Hand, int Deck, int Discard) Snapshot(PlayerState<TestCard> player)
         {
             return (player.RemainingCost, player.Hand.Count, player.DeckCount, player.DiscardCount);
@@ -103,8 +103,8 @@ namespace Chess.Core.Tests.Matches
         private GameBoard _board;
 
         /// <summary>
-        /// 1P の駒を (3, 0)、2P の駒を (3, 7) に置いた盤で試合を作る。デッキは 30 枚 (シード固定でシャッフル)。
-        /// 1P の駒は、既定では上下左右と斜めに1マスずつ1コストで動けるキング (#89 の規則)。
+        /// 1P の駒を (3, 0)、2P の駒を (3, 7) に置いた盤で試合を作る デッキは 30 枚 (シード固定でシャッフル)
+        /// 1P の駒は、既定では上下左右と斜めに1マスずつ1コストで動けるキング (#89 の規則)
         /// </summary>
         private Match<TestCard> Make(int whiteRandom = 0, ICostSupply supply = null, int deckSize = 30, int turnLimit = 15,
             PieceKind kind1 = PieceKind.King)
@@ -218,7 +218,7 @@ namespace Chess.Core.Tests.Matches
             Assert.That(white2.ActivePlayer, Is.EqualTo(PlayerSide.Player2));
         }
 
-        /// <summary>先攻を指定して、1P を (3, 0)、2P を (3, 7) に置いた盤で試合を作る。</summary>
+        /// <summary>先攻を指定して、1P を (3, 0)、2P を (3, 7) に置いた盤で試合を作る</summary>
         private Match<TestCard> MakeWithFirst(PlayerSide firstPlayer)
         {
             var config = Config;
@@ -301,7 +301,7 @@ namespace Chess.Core.Tests.Matches
         [Test]
         public void 開始_デッキをシャッフルしてから配る()
         {
-            // シャッフルしなければ、山札の一番上 (末尾) の 30, 29, 28 が配られる。
+            // シャッフルしなければ、山札の一番上 (末尾) の 30, 29, 28 が配られる
             var match = MakeStarted();
 
             Assert.That(Numbers(match.GetPlayer(PlayerSide.Player1).Hand), Is.Not.EqualTo(new[] { 30, 29, 28 }));
@@ -365,7 +365,7 @@ namespace Chess.Core.Tests.Matches
             match.EndTurn(PlayerSide.Player1);
             match.EndTurn(PlayerSide.Player2);
 
-            // 量は3だが、持ち越しの1を足して4払える (ナイトの移動は1回2コスト)。
+            // 量は3だが、持ち越しの1を足して4払える (ナイトの移動は1回2コスト)
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(4, 2)), Is.EqualTo(MatchActionResult.Success));
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(5, 4)), Is.EqualTo(MatchActionResult.Success));
             Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(0));
@@ -455,7 +455,7 @@ namespace Chess.Core.Tests.Matches
 
         // ---- 移動とドロー ----
 
-        /// <summary>1P の駒の今のマス。</summary>
+        /// <summary>1P の駒の今のマス</summary>
         private BoardPosition Piece1Position
         {
             get
@@ -551,7 +551,7 @@ namespace Chess.Core.Tests.Matches
         {
             var match = MakeStarted(supply: new FixedCostSupply(10), kind1: PieceKind.Rook);
 
-            // 2P のクイーンが (3, 7) にいるので、その先や上は行けない。手前の (3, 6) までは行ける
+            // 2P のクイーンが (3, 7) にいるので、その先や上は行けない 手前の (3, 6) までは行ける
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 7)), Is.EqualTo(MatchActionResult.CannotMove));
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 6)), Is.EqualTo(MatchActionResult.Success));
             Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(4));
@@ -987,7 +987,7 @@ namespace Chess.Core.Tests.Matches
 
         // ---- 打ち切り ----
 
-        /// <summary>手番を、終えた回数だけ進める。手番の人が終える。</summary>
+        /// <summary>手番を、終えた回数だけ進める 手番の人が終える</summary>
         private static void EndTurns(Match<TestCard> match, int count)
         {
             for (var i = 0; i < count; i++)
@@ -1027,7 +1027,7 @@ namespace Chess.Core.Tests.Matches
         public void 打ち切り_回復しても削られた記録で比べる()
         {
             var match = MakeStarted();
-            // 1P の駒は 4 まで削られたあと 20 に戻った。2P の駒は 12 のまま。今の体力なら 1P の方が多いが、最低値では 1P の方が削られている。
+            // 1P の駒は 4 まで削られて 20 に戻り、2P の駒は 12 のまま 今の体力は 1P が多いが、最低値では 1P の方が削られている
             _piece1.Health.Damage(16);
             _piece1.Health.Heal(16);
             _piece2.Health.Damage(8);
@@ -1071,7 +1071,7 @@ namespace Chess.Core.Tests.Matches
             var supply = new TurnTimesTenSupply();
             var match = MakeStarted(supply: supply);
             EndTurns(match, 29);
-            // 後攻が最後の手番でコストを使っておく。手番を始め直すと残りが補充されて戻るので、補充の有無を見分けられる。
+            // 後攻が最後の手番でコストを使っておく 手番を始め直すと残りが補充されて戻るので、補充の有無を見分けられる
             Assert.That(match.TryDraw(match.SecondPlayer), Is.EqualTo(MatchActionResult.Success));
             var firstCost = match.GetPlayer(match.FirstPlayer).RemainingCost;
             var secondCost = match.GetPlayer(match.SecondPlayer).RemainingCost;

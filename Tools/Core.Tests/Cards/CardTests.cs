@@ -7,7 +7,7 @@ namespace Chess.Core.Tests.Cards
 {
     public class CardTests
     {
-        /// <summary>基底を継承した仮のカード。各駒の具体的なカードは #13 で決める。</summary>
+        /// <summary>基底を継承した仮のカード 各駒の具体的なカードは #13 で決める</summary>
         private sealed class TestCard : Card
         {
             public TestCard(string name, CardKind kind, int cost, DeckType deckType)
@@ -22,7 +22,7 @@ namespace Chess.Core.Tests.Cards
             }
         }
 
-        /// <summary>種類ごとの中間クラスが種類を決めることを確かめるための仮のカード。</summary>
+        /// <summary>種類ごとの中間クラスが種類を決めることを確かめるための仮のカード</summary>
         private sealed class TestAttack : AttackCard
         {
             public TestAttack() : base("仮の攻撃", 1, DeckType.Rook, new AbsoluteRange(new Chess.Core.Board.BoardPosition[0]), 1, false)
@@ -30,7 +30,7 @@ namespace Chess.Core.Tests.Cards
             }
         }
 
-        /// <summary>移動補助の仮のカード。</summary>
+        /// <summary>移動補助の仮のカード</summary>
         private sealed class TestMoveSupport : MoveSupportCard
         {
             public TestMoveSupport() : base("仮の移動補助", 1, DeckType.Knight)
@@ -44,7 +44,7 @@ namespace Chess.Core.Tests.Cards
             }
         }
 
-        /// <summary>特殊の仮のカード。</summary>
+        /// <summary>特殊の仮のカード</summary>
         private sealed class TestSpecial : SpecialCard
         {
             public TestSpecial() : base("仮の特殊", 1, DeckType.Queen)

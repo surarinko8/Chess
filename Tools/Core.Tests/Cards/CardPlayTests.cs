@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Chess.Core.Tests.Cards
 {
-    /// <summary>手札のカードをコストを払って使う (PlayerCards.TryPlay) のテスト。</summary>
+    /// <summary>手札のカードをコストを払って使う (PlayerCards.TryPlay) のテスト</summary>
     public class CardPlayTests
     {
         private static PlayerCards<int> MakeWithHand(int handSize, int cost, out TurnCost turnCost)

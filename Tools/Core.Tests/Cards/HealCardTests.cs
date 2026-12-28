@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Chess.Core.Tests.Cards
 {
-    /// <summary>回復カード (HealCard) のテスト。体力は既存の PieceHealth を使う。</summary>
+    /// <summary>回復カード (HealCard) のテスト 体力は既存の PieceHealth を使う</summary>
     public class HealCardTests
     {
         private static readonly GameConfig Config = GameConfig.Standard;
@@ -132,7 +132,7 @@ namespace Chess.Core.Tests.Cards
             Assert.That(card.HasNoEffect(context), Is.True);
         }
 
-        /// <summary>使える条件だけを足した回復カード。Apply は HealCard で sealed なので上書きできない。</summary>
+        /// <summary>使える条件だけを足した回復カード Apply は HealCard で sealed なので上書きできない</summary>
         private sealed class ConditionalHealCard : HealCard
         {
             public bool Allowed;

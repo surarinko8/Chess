@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>対戦中の常時表示の値と文字列 (<see cref="HudState"/>) のテスト (Issue #81)。</summary>
+    /// <summary>対戦中の常時表示の値と文字列 (<see cref="HudState"/>) のテスト (Issue #81)</summary>
     public class HudStateTests
     {
         private GameConfig config;
@@ -32,7 +32,7 @@ namespace Chess.Presentation.Layout.Tests
             match.Start();
         }
 
-        /// <summary>回復カードだけの山札。</summary>
+        /// <summary>回復カードだけの山札</summary>
         private static DeckPile<Card> Deck()
         {
             var heal = new HealCard("回復", 2, DeckType.Common, 1);

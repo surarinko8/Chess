@@ -10,7 +10,7 @@ namespace Chess.Core.Tests.Results
     {
         private static readonly GameConfig Config = GameConfig.Standard;
 
-        /// <summary>指定の量のダメージを受けた体力を作る。0 ならダメージなし。</summary>
+        /// <summary>指定の量のダメージを受けた体力を作る 0 ならダメージなし</summary>
         private static PieceHealth Damaged(int amount)
         {
             var health = new PieceHealth(Config);
@@ -62,7 +62,7 @@ namespace Chess.Core.Tests.Results
         [Test]
         public void 体力0_打ち切りと重なっても体力0の決着を優先する()
         {
-            // 2P の駒は 1P の駒より削られていないが、1P の駒が 0 なので最低値の比較はしない。
+            // 2P の駒は 1P の駒より削られていないが、1P の駒が 0 なので最低値の比較はしない
             var result = MatchJudge.Judge(Damaged(20), Damaged(1), turnLimitReached: true);
 
             Assert.That(result.Outcome, Is.EqualTo(MatchOutcome.Player2Won));
@@ -90,8 +90,8 @@ namespace Chess.Core.Tests.Results
         [Test]
         public void 打ち切り_今の体力ではなく試合中の最低値で比べる()
         {
-            // 1P の駒は 2 まで削られたあと 18 まで回復した。2P の駒は 10 まで削られたまま。
-            // 今の体力 (18 と 10) なら 1P の勝ちだが、最低値 (2 と 10) では 2P の勝ち。
+            // 1P の駒は 2 まで削られたあと 18 まで回復し、2P の駒は 10 まで削られたまま
+            // 今の体力 (18 と 10) なら 1P の勝ちだが、最低値 (2 と 10) では 2P の勝ち
             var player1 = Damaged(18);
             player1.Heal(16);
             var player2 = Damaged(10);

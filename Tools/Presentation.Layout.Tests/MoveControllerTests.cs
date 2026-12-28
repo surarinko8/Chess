@@ -13,10 +13,10 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>移動モードの状態遷移 (<see cref="MoveController"/>) のテスト (Issue #25、#73 で試合 (Match) を通す形にした)。</summary>
+    /// <summary>移動モードの状態遷移 (<see cref="MoveController"/>) のテスト (Issue #25、#73 で試合 (Match) を通す形にした)</summary>
     public class MoveControllerTests
     {
-        /// <summary>1 ターンのコスト。ナイトの移動 1 回ぶん (1 回につき 2、#89)。</summary>
+        /// <summary>1 ターンのコスト ナイトの移動 1 回ぶん (1 回につき 2、#89)</summary>
         private const int CostPerTurn = 2;
 
         private GameConfig config;
@@ -34,8 +34,8 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         /// <summary>
-        /// 1P の駒 (既定はナイト) と 2P の駒 (クイーン) を置いた盤で、1P が先攻の試合を始め、移動モードの状態を作る。
-        /// 山札は、コストを使う手段として回復カード (コスト 2) だけを入れる。
+        /// 1P の駒 (既定はナイト) と 2P の駒 (クイーン) を置いた盤で、1P が先攻の試合を始め、移動モードの状態を作る
+        /// 山札は、コストを使う手段として回復カード (コスト 2) だけを入れる
         /// </summary>
         private void Make(BoardPosition minePosition, BoardPosition enemyPosition, int costPerTurn, PieceKind mineKind = PieceKind.Knight)
         {
@@ -49,17 +49,17 @@ namespace Chess.Presentation.Layout.Tests
             controller = new MoveController(match);
         }
 
-        /// <summary>回復カードだけの山札。</summary>
+        /// <summary>回復カードだけの山札</summary>
         private static DeckPile<Card> Deck()
         {
             var heal = new HealCard("回復", 2, DeckType.Common, 1);
             return new DeckPile<Card>(Enumerable.Repeat<Card>(heal, 10), new Random(1));
         }
 
-        /// <summary>1P のコストの残り。</summary>
+        /// <summary>1P のコストの残り</summary>
         private int RemainingCost => match.GetPlayer(PlayerSide.Player1).RemainingCost;
 
-        /// <summary>1P の駒の今のマス。</summary>
+        /// <summary>1P の駒の今のマス</summary>
         private BoardPosition MinePosition
         {
             get
@@ -90,7 +90,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void 自分の駒を選ぶと移動モードに入り移動先は駒の規則で盤の外と駒のいるマスを含まない()
         {
-            // ナイト (3,0) の L 字の行き先のうち、(1,1) は駒で塞ぐ。(5,-1) などは盤の外
+            // ナイト (3,0) の L 字の行き先のうち、(1,1) は駒で塞ぐ (5,-1) などは盤の外
             board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player2, config), new BoardPosition(1, 1));
 
             var result = controller.SelectSquare(new BoardPosition(3, 0));
@@ -247,10 +247,10 @@ namespace Chess.Presentation.Layout.Tests
             // キングは (3,0) から (2,1) へも (3,1) から (2,1) へも動けるので、古い一覧のまま動かしてしまわないかを確かめられる
             Make(new BoardPosition(3, 0), new BoardPosition(4, 0), CostPerTurn, PieceKind.King);
             controller.SelectSquare(new BoardPosition(3, 0));
-            // 別の入力 (CPU、オンラインなど) が試合を通して動かす。(3,0) → (3,1)。選んだときの位置が古くなる
+            // 別の入力 (CPU、オンラインなど) が試合を通して (3,0) → (3,1) へ動かすので、選んだときの位置が古くなる
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 1)), Is.EqualTo(MatchActionResult.Success));
 
-            // 古い位置 (3,0) のときの移動先 (2,1) を選ぶ。一覧は古い位置から求めたものなので、動かさずに取り消す
+            // 古い位置 (3,0) のときの移動先 (2,1) を選ぶ 一覧は古い位置から求めたものなので、動かさずに取り消す
             var result = controller.SelectSquare(new BoardPosition(2, 1));
 
             Assert.That(result, Is.EqualTo(SquareSelectionResult.Cancelled));
@@ -278,7 +278,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void 試合の駒でなければ自分の持ち主の駒でも選べない()
         {
-            // 試合が動かすのは各プレイヤーの駒 1 つだけ (docs/design/game-design.md「概要」)。それ以外の駒を選ぶと、動かす駒を取り違える
+            // 試合が動かすのは各プレイヤーの駒 1 つだけ (docs/design/game-design.md「概要」) それ以外の駒を選ぶと、動かす駒を取り違える
             board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player1, config), new BoardPosition(0, 5));
 
             var result = controller.SelectSquare(new BoardPosition(0, 5));
@@ -367,7 +367,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void 払えない行き先を選ぶとコスト不足を返す()
         {
-            // ルークは 1 マス 1。コスト 2 では 5 マス先は払えないが、近いマスが払えるので移動モードに入る
+            // ルークは 1 マス 1 なので、コスト 2 では 5 マス先は払えないが、近いマスが払えるので移動モードに入る
             Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
             controller.SelectSquare(new BoardPosition(0, 0));
 
@@ -380,7 +380,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void 動ける先がない駒は移動モードに入らない()
         {
-            // ナイト (0,7) の L 字の行き先 (1,5) と (2,6) を駒で塞ぐ。ほかは盤の外
+            // ナイト (0,7) の L 字の行き先 (1,5) と (2,6) を駒で塞ぐ ほかは盤の外
             Make(new BoardPosition(0, 7), new BoardPosition(1, 5), CostPerTurn);
             board.Place(new Piece(PieceKind.Pawn, PlayerSide.Player2, config), new BoardPosition(2, 6));
 

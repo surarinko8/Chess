@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Chess.Core.Tests.Moves
 {
     /// <summary>
-    /// 駒の種類ごとの移動の規則 (<see cref="IMoveRule"/>) のテスト (docs/design/game-design.md「動ける範囲と移動のコスト」「特殊能力」、#89、docs/decisions/0021)。
+    /// 駒の種類ごとの移動の規則 (<see cref="IMoveRule"/>) のテスト (docs/design/game-design.md「動ける範囲と移動のコスト」「特殊能力」、#89、docs/decisions/0021)
     /// </summary>
     public class MoveRulesTests
     {
@@ -18,7 +18,7 @@ namespace Chess.Core.Tests.Moves
 
         private static Piece Make(PieceKind kind, PlayerSide owner = PlayerSide.Player1) => new Piece(kind, owner, Config);
 
-        /// <summary>駒を1つだけ置いた 8×8 の盤を作る。</summary>
+        /// <summary>駒を1つだけ置いた 8×8 の盤を作る</summary>
         private static (GameBoard board, Piece piece) Single(PieceKind kind, int x, int y, PlayerSide owner = PlayerSide.Player1)
         {
             var board = new GameBoard(Config);
@@ -27,7 +27,7 @@ namespace Chess.Core.Tests.Moves
             return (board, piece);
         }
 
-        /// <summary>駒の種類の規則で、行き先とコストの一覧を新しいバッファに取る。</summary>
+        /// <summary>駒の種類の規則で、行き先とコストの一覧を新しいバッファに取る</summary>
         private static List<MoveOption> Options(GameBoard board, Piece piece)
         {
             var results = new List<MoveOption>();
@@ -37,7 +37,7 @@ namespace Chess.Core.Tests.Moves
 
         private static MoveOption O(int x, int y, int cost) => new MoveOption(new BoardPosition(x, y), cost);
 
-        /// <summary>盤の外を少し含めた、すべての座標。</summary>
+        /// <summary>盤の外を少し含めた、すべての座標</summary>
         private static IEnumerable<BoardPosition> AllSquaresWithMargin()
         {
             for (int x = -2; x < Config.BoardWidth + 2; x++)
@@ -50,8 +50,8 @@ namespace Chess.Core.Tests.Moves
         }
 
         /// <summary>
-        /// 一覧 (GetMoveOptions) と1マスの問い合わせ (TryGetMoveCost) が食い違わないことを、盤の外も含めた全マスで確かめる。
-        /// Match は問い合わせで移動し、画面は一覧で光らせるので、ずれると光ったマスへ動けなくなる。
+        /// 一覧 (GetMoveOptions) と1マスの問い合わせ (TryGetMoveCost) が食い違わないことを、盤の外も含めた全マスで確かめる
+        /// Match は問い合わせで移動し、画面は一覧で光らせるので、ずれると光ったマスへ動けなくなる
         /// </summary>
         private static void AssertQueryMatchesOptions(GameBoard board, Piece piece)
         {

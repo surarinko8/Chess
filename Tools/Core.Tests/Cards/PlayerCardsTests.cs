@@ -187,7 +187,7 @@ namespace Chess.Core.Tests.Cards
         public void デッキ検査_枚数が違うか4枚入りなら無効()
         {
             var tooFew = Enumerable.Range(0, 29).ToList();
-            // 0 を 4 枚、1〜8 を 3 枚ずつ、9 を 2 枚 (計 30 枚)。
+            // 0 を 4 枚、1〜8 を 3 枚ずつ、9 を 2 枚 (計 30 枚)
             var fourCopies = new[] { 0, 0, 0, 0, 9, 9 }.Concat(Enumerable.Range(1, 8).SelectMany(i => new[] { i, i, i })).ToList();
 
             Assert.That(DeckRules.IsValid(tooFew, Config), Is.False);

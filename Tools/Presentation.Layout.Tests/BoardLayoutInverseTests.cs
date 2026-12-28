@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>クリックした位置 (盤のローカル座標の X, Z) からマスを求める逆変換のテスト (Issue #25)。</summary>
+    /// <summary>クリックした位置 (盤のローカル座標の X, Z) からマスを求める逆変換のテスト (Issue #25)</summary>
     public class BoardLayoutInverseTests
     {
         private static readonly BoardLayout Layout = BoardLayout.Standard; // 1マス 1.25
@@ -25,7 +25,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void TryGetSquareAt_マスの縁の内側は同じマスになる()
         {
-            // マス (2, 3) の中心は (2.5, 3.75)。縁は ±0.625
+            // マス (2, 3) の中心は (2.5, 3.75)、縁は ±0.625
             Assert.That(Layout.TryGetSquareAt(2.5f - 0.62f, 3.75f + 0.62f, 8, 8, out var p), Is.True);
             Assert.That(p, Is.EqualTo(new BoardPosition(2, 3)));
             Assert.That(Layout.TryGetSquareAt(2.5f + 0.62f, 3.75f - 0.62f, 8, 8, out p), Is.True);
@@ -35,7 +35,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void TryGetSquareAt_マスの境界は大きい側のマスに入る()
         {
-            // 列 0 と列 1 の境界は X = 0.625。境界はちょうど1つのマスに属する (どちらでもない・両方、にならない)
+            // 列 0 と列 1 の境界は X = 0.625 で、境界はちょうど1つのマスに属する (どちらでもない・両方、にならない)
             Assert.That(Layout.TryGetSquareAt(0.625f, 0f, 8, 8, out var p), Is.True);
             Assert.That(p, Is.EqualTo(new BoardPosition(1, 0)));
             Assert.That(Layout.TryGetSquareAt(0f, 0.625f, 8, 8, out p), Is.True);
@@ -45,7 +45,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void TryGetSquareAt_盤の外周の外側は見つからない()
         {
-            // 列 7 の外側の縁は 8.75 + 0.625 = 9.375。原点側の縁は -0.625
+            // 列 7 の外側の縁は 8.75 + 0.625 = 9.375、原点側の縁は -0.625
             Assert.That(Layout.TryGetSquareAt(9.375f, 0f, 8, 8, out _), Is.False);
             Assert.That(Layout.TryGetSquareAt(0f, 9.375f, 8, 8, out _), Is.False);
             Assert.That(Layout.TryGetSquareAt(-0.63f, 0f, 8, 8, out _), Is.False);
@@ -64,7 +64,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void TryGetSquareAt_盤の広さは引数で決まり正方形でなくてもよい()
         {
-            // 幅 4、高さ 2 の盤。列 3・行 1 が最後のマス
+            // 幅 4、高さ 2 の盤で、列 3・行 1 が最後のマス
             Assert.That(Layout.TryGetSquareAt(3 * 1.25f, 1 * 1.25f, 4, 2, out var p), Is.True);
             Assert.That(p, Is.EqualTo(new BoardPosition(3, 1)));
             Assert.That(Layout.TryGetSquareAt(4 * 1.25f, 0f, 4, 2, out _), Is.False);

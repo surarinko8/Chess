@@ -39,7 +39,7 @@ namespace Chess.Presentation.Layout.Tests
         [Test]
         public void Evaluate_イージングで始まりと終わりはゆっくり()
         {
-            // 時間の 10% では、直線の補間 (10%) より進みが小さい。90% では直線より進んでいる
+            // 時間の 10% では、直線の補間 (10%) より進みが小さく、90% では直線より進んでいる
             float early = CameraTransition.Evaluate(From, To, 0.1f, 1f).Y - From.Y;
             float late = CameraTransition.Evaluate(From, To, 0.9f, 1f).Y - From.Y;
             Assert.That(early, Is.LessThan(1f));
@@ -88,7 +88,7 @@ namespace Chess.Presentation.Layout.Tests
         {
             var a = new CameraPose(0f, 0f, 0f, 0f, 350f);
             var b = new CameraPose(0f, 0f, 0f, 0f, 10f);
-            // 350 から 10 へは、逆回り (340 度) ではなく +20 度。中間は 360 (= 0)
+            // 350 から 10 へは、逆回り (340 度) ではなく +20 度回り、中間は 360 (= 0)
             Assert.That(CameraPose.Lerp(a, b, 0.5f).Yaw, Is.EqualTo(360f).Within(1e-3f));
             Assert.That(CameraPose.Lerp(b, a, 0.5f).Yaw, Is.EqualTo(0f).Within(1e-3f));
         }

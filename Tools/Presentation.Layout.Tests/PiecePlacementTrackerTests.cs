@@ -8,22 +8,22 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>盤の駒の差分 (<see cref="PiecePlacementTracker"/>) のテスト (Issue #25、docs/decisions/0013)。</summary>
+    /// <summary>盤の駒の差分 (<see cref="PiecePlacementTracker"/>) のテスト (Issue #25、docs/decisions/0013)</summary>
     public class PiecePlacementTrackerTests
     {
-        /// <summary>受け取った通知を順に記録する。</summary>
+        /// <summary>受け取った通知を順に記録する</summary>
         private sealed class RecordingListener : IPiecePlacementListener
         {
-            /// <summary>受け取った通知 ("種類 駒 マス" の形)。</summary>
+            /// <summary>受け取った通知 ("種類 駒 マス" の形)</summary>
             public readonly List<string> Events = new List<string>();
 
-            /// <summary>現れた通知を記録する。</summary>
+            /// <summary>現れた通知を記録する</summary>
             public void OnPieceAppeared(Piece piece, BoardPosition position) => Events.Add($"Appeared {piece} {position}");
 
-            /// <summary>動いた通知を記録する。</summary>
+            /// <summary>動いた通知を記録する</summary>
             public void OnPieceMoved(Piece piece, BoardPosition position) => Events.Add($"Moved {piece} {position}");
 
-            /// <summary>消えた通知を記録する。</summary>
+            /// <summary>消えた通知を記録する</summary>
             public void OnPieceRemoved(Piece piece) => Events.Add($"Removed {piece}");
         }
 

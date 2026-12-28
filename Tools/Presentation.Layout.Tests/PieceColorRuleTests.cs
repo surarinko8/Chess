@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>駒の色 (先攻なら白、後攻なら黒) の対応 (<see cref="PieceColorRule"/>) のテスト (Issue #104)。</summary>
+    /// <summary>駒の色 (先攻なら白、後攻なら黒) の対応 (<see cref="PieceColorRule"/>) のテスト (Issue #104)</summary>
     public class PieceColorRuleTests
     {
         [Test]

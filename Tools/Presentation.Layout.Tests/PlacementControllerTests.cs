@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Chess.Presentation.Layout.Tests
 {
-    /// <summary>初期配置の操作の状態 (<see cref="PlacementController"/>) のテスト (Issue #54)。</summary>
+    /// <summary>初期配置の操作の状態 (<see cref="PlacementController"/>) のテスト (Issue #54)</summary>
     public class PlacementControllerTests
     {
         private GameConfig config;

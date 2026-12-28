@@ -13,7 +13,7 @@ namespace Chess.Core.Tests.Turns
     {
         private static readonly GameConfig Config = new GameConfig(3, 3, 10, 30, false);
 
-        /// <summary>8×8 の盤。ルークやナイトの移動を確かめるのに使う。</summary>
+        /// <summary>8×8 の盤 ルークやナイトの移動を確かめるのに使う</summary>
         private static readonly GameConfig Wide = GameConfig.Standard;
 
         private static (GameBoard board, TurnCost cost, Piece piece) Setup(int amount, int x = 1, int y = 1)

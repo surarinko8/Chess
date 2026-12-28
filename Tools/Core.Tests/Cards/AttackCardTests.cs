@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Chess.Core.Tests.Cards
 {
-    /// <summary>攻撃カード (AttackCard) と攻撃範囲 (RelativeRange / AbsoluteRange) のテスト。</summary>
+    /// <summary>攻撃カード (AttackCard) と攻撃範囲 (RelativeRange / AbsoluteRange) のテスト</summary>
     public class AttackCardTests
     {
         private static readonly GameConfig Config = GameConfig.Standard;
@@ -31,7 +31,7 @@ namespace Chess.Core.Tests.Cards
         private static AttackCard Attack(AttackRange range, int damage = 3, bool friendly = false, int cost = 1)
             => new AttackCard("仮の攻撃", cost, DeckType.Common, range, damage, friendly);
 
-        /// <summary>カードを手札に 1 枚持ち、十分なコストで使う (Apply は Core の外から呼べないので TryUse 経由)。</summary>
+        /// <summary>カードを手札に 1 枚持ち、十分なコストで使う (Apply は Core の外から呼べないので TryUse 経由)</summary>
         private static void Use(AttackCard card, CardContext context)
         {
             var result = CardActions.TryUse(HandWith(card, 10, out _), card, context);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Presentation.Layout;
+using TMPro;
 using UnityEngine;
 
 namespace Chess.Presentation.Board
@@ -36,6 +37,10 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private Material movableMaterial;
 
+        /// <summary>コストが足りず払えない移動先のマスに重ねる板のマテリアル (灰色、半透明) 数字は出したまま、払えるマスと見分ける (#91)</summary>
+        [SerializeField]
+        private Material unaffordableMaterial;
+
         /// <summary>選んでいる駒のマスに重ねる板のマテリアル (Okabe-Ito の Blue、半透明)。</summary>
         [SerializeField]
         private Material selectedMaterial;
@@ -49,6 +54,12 @@ namespace Chess.Presentation.Board
 
         /// <summary>マスごとの板。添え字は 行 × 盤の幅 + 列。<see cref="Build"/> の前は空。</summary>
         private MeshRenderer[] panels = new MeshRenderer[0];
+
+        /// <summary>
+        /// 板ごとのコストの数字 添え字は <see cref="panels"/> と同じ 板の Prefab の子の TextMeshPro で、コストを出すマスだけ表示する (#91)
+        /// 板の Prefab に文字がなければ要素は null で、数字は出さない
+        /// </summary>
+        private TMP_Text[] costTexts = new TMP_Text[0];
 
         /// <summary>板を作ったときの盤の列の数。</summary>
         private int boardWidth;
@@ -81,6 +92,7 @@ namespace Chess.Presentation.Board
             boardWidth = width;
             boardHeight = height;
             panels = new MeshRenderer[width * height];
+            costTexts = new TMP_Text[width * height];
 
             BoardLayout layout = BoardLayout.Standard;
             float size = layout.SquareSize * PanelRatio;
@@ -98,6 +110,10 @@ namespace Chess.Presentation.Board
                     // GameObject は有効のまま、レンダラーだけを止める。SetActive より切り替えが軽い (OnEnable などの通知や階層の更新が起きない)
                     panel.enabled = false;
                     panels[ToIndex(position)] = panel;
+                    // 数字の文字は Prefab の子 作るときに 1 回だけ探し、以降は GetComponent しない
+                    TMP_Text costText = panel.GetComponentInChildren<TMP_Text>(true);
+                    if (costText != null) costText.enabled = false;
+                    costTexts[ToIndex(position)] = costText;
                 }
             }
         }
@@ -106,14 +122,16 @@ namespace Chess.Presentation.Board
         /// 強調表示を出す。今の表示は置き換える。盤の外のマスは無視する。
         /// </summary>
         /// <param name="selectedPosition">選んでいる駒のマス。</param>
-        /// <param name="movablePositions">移動できるマス (Core の判定の結果)。</param>
-        public void Show(BoardPosition selectedPosition, IReadOnlyList<BoardPosition> movablePositions)
+        /// <param name="moveSquares">光らせる移動先 (Core の判定の結果) マスごとにコストの数字を出し、払えないマスは別の色にする</param>
+        public void Show(BoardPosition selectedPosition, IReadOnlyList<MoveSquare> moveSquares)
         {
             Hide();
             Enable(selectedPosition, selectedMaterial);
-            for (int i = 0; i < movablePositions.Count; i++)
+            for (int i = 0; i < moveSquares.Count; i++)
             {
-                Enable(movablePositions[i], movableMaterial);
+                MoveSquare square = moveSquares[i];
+                Enable(square.Position, square.IsAffordable ? movableMaterial : unaffordableMaterial);
+                ShowCost(square.Position, square.Cost);
             }
         }
 
@@ -139,8 +157,25 @@ namespace Chess.Presentation.Board
                 // 外から先に消されていることがある (Editor のプレビューの片付けなど)
                 MeshRenderer panel = panels[index];
                 if (panel != null) panel.enabled = false;
+                TMP_Text costText = costTexts[index];
+                if (costText != null) costText.enabled = false;
             }
             shownIndices.Clear();
+        }
+
+        /// <summary>
+        /// マスの板の上に、コストの数字を出す 板を <see cref="Enable"/> で出したあとに呼ぶ 盤の外のマスは無視する
+        /// 文字は数値をそのまま書き込み (SetText)、文字列を作らない (docs/decisions/0012)
+        /// </summary>
+        /// <param name="position">マス</param>
+        /// <param name="cost">出すコスト</param>
+        private void ShowCost(BoardPosition position, int cost)
+        {
+            if (position.X < 0 || position.X >= boardWidth || position.Y < 0 || position.Y >= boardHeight) return;
+            TMP_Text costText = costTexts[ToIndex(position)];
+            if (costText == null) return;
+            costText.SetText("{0}", cost);
+            costText.enabled = true;
         }
 
         /// <summary>マスの板を、指定のマテリアルで表示する。</summary>
@@ -188,6 +223,7 @@ namespace Chess.Presentation.Board
                 else DestroyImmediate(panel.gameObject);
             }
             panels = new MeshRenderer[0];
+            costTexts = new TMP_Text[0];
             shownIndices.Clear();
             boardWidth = 0;
             boardHeight = 0;

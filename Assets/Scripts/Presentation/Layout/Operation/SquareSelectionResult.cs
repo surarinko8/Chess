@@ -17,10 +17,10 @@ namespace Chess.Presentation.Layout
         /// <summary>移動せずに移動モードを抜けた (同じ駒をもう一度選んだ、移動先でないマスを選んだ、選んだあとに状態が変わって試合が移動を断った)。</summary>
         Cancelled,
 
-        /// <summary>コストが足りず、移動モードに入れなかった。「コストが不足している」と見せる。</summary>
+        /// <summary>コストが足りず、動けなかった (払える行き先が 1 つもない駒を選んだ、または払えない行き先を選んだ) 「コストが不足している」と見せる 移動モードが続くかは <see cref="MoveController.IsMoveMode"/> で見る</summary>
         InsufficientCost,
 
-        /// <summary>コストはあるが、駒の周りに動けるマスがなく、移動モードに入れなかった。</summary>
+        /// <summary>駒の周りに行けるマスがなく、移動モードに入れなかった</summary>
         NoDestination
     }
 }

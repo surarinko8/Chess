@@ -74,7 +74,7 @@ namespace Chess.Presentation.Layout.Tests
         {
             Assert.That(controller.IsMoveMode, Is.False);
             Assert.That(controller.SelectedPiece, Is.Null);
-            Assert.That(controller.MovablePositions, Is.Empty);
+            Assert.That(controller.MoveSquares, Is.Empty);
         }
 
         [Test]
@@ -99,32 +99,64 @@ namespace Chess.Presentation.Layout.Tests
             Assert.That(controller.IsMoveMode, Is.True);
             Assert.That(controller.SelectedPiece, Is.SameAs(mine));
             Assert.That(controller.SelectedPosition, Is.EqualTo(new BoardPosition(3, 0)));
-            Assert.That(controller.MovablePositions.ToArray(),
+            Assert.That(controller.MoveSquares.Select(square => square.Position).ToArray(),
                 Is.EquivalentTo(new[] { new BoardPosition(4, 2), new BoardPosition(2, 2), new BoardPosition(5, 1) }));
         }
 
         [Test]
-        public void 移動先は試合の一覧と同じ()
+        public void 光らせるマスは試合の行き先と同じ並びでコストを持つ()
         {
             controller.SelectSquare(new BoardPosition(3, 0));
 
-            var expected = new List<BoardPosition>();
-            match.GetMovablePositions(expected);
-            Assert.That(controller.MovablePositions.ToArray(), Is.EqualTo(expected.ToArray()));
+            var expected = new List<MoveOption>();
+            match.GetMoveOptions(expected);
+            Assert.That(controller.MoveSquares.Select(square => (square.Position, square.Cost)).ToArray(),
+                Is.EqualTo(expected.Select(option => (option.Destination, option.Cost)).ToArray()));
         }
 
         [Test]
-        public void 移動先は残りのコストで払えるマスだけ()
+        public void 払えないマスも光らせ払えるかを見分ける()
         {
-            // ルークは 1 マスにつき 1。コスト 2 なら 2 マス先まで
+            // ルークは 1 マスにつき 1 コスト 2 なら 2 マス先までが払え、3 マス先からは払えない
             Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
 
             controller.SelectSquare(new BoardPosition(0, 0));
 
-            Assert.That(controller.MovablePositions.ToArray(), Is.EquivalentTo(new[]
+            MoveSquare[] squares = controller.MoveSquares.ToArray();
+            Assert.That(squares.Where(square => square.IsAffordable).Select(square => square.Position).ToArray(), Is.EquivalentTo(new[]
             {
                 new BoardPosition(0, 1), new BoardPosition(0, 2), new BoardPosition(1, 0), new BoardPosition(2, 0),
             }));
+            MoveSquare far = squares.Single(square => square.Position == new BoardPosition(0, 5));
+            Assert.That(far.IsAffordable, Is.False);
+            Assert.That(far.Cost, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void 払えないマスを選ぶとコスト不足を返し動かず移動モードも続く()
+        {
+            Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
+            controller.SelectSquare(new BoardPosition(0, 0));
+
+            var result = controller.SelectSquare(new BoardPosition(0, 5));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
+            Assert.That(MinePosition, Is.EqualTo(new BoardPosition(0, 0)));
+            Assert.That(RemainingCost, Is.EqualTo(CostPerTurn));
+            Assert.That(controller.IsMoveMode, Is.True);
+        }
+
+        [Test]
+        public void 払えないマスを選んだあと払えるマスを選べば動ける()
+        {
+            Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
+            controller.SelectSquare(new BoardPosition(0, 0));
+            controller.SelectSquare(new BoardPosition(0, 5));
+
+            var result = controller.SelectSquare(new BoardPosition(0, 2));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.Moved));
+            Assert.That(MinePosition, Is.EqualTo(new BoardPosition(0, 2)));
         }
 
         [Test]
@@ -138,7 +170,7 @@ namespace Chess.Presentation.Layout.Tests
             Assert.That(MinePosition, Is.EqualTo(new BoardPosition(4, 2)));
             Assert.That(RemainingCost, Is.EqualTo(CostPerTurn - KnightMoveRule.CostPerMove));
             Assert.That(controller.IsMoveMode, Is.False);
-            Assert.That(controller.MovablePositions, Is.Empty);
+            Assert.That(controller.MoveSquares, Is.Empty);
         }
 
         [Test]
@@ -293,7 +325,7 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
-        public void コストが足りないときは移動モードに入らず理由が返る()
+        public void 払える行き先が1つもなければ移動モードに入らずコスト不足を返す()
         {
             Make(new BoardPosition(3, 0), new BoardPosition(4, 0), 0);
 
@@ -301,7 +333,7 @@ namespace Chess.Presentation.Layout.Tests
 
             Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
             Assert.That(controller.IsMoveMode, Is.False);
-            Assert.That(controller.MovablePositions, Is.Empty);
+            Assert.That(controller.MoveSquares, Is.Empty);
         }
 
         [Test]
@@ -329,18 +361,20 @@ namespace Chess.Presentation.Layout.Tests
             var result = controller.SelectSquare(new BoardPosition(3, 2));
 
             Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
+            Assert.That(controller.IsMoveMode, Is.False);
         }
 
         [Test]
-        public void 行き先はあるがどれもコストが足りなければ理由はコスト不足()
+        public void 払えない行き先を選ぶとコスト不足を返す()
         {
-            // ナイトは 1 回につき 2。コスト 1 では行き先があっても払えない
-            Make(new BoardPosition(3, 0), new BoardPosition(4, 0), 1);
+            // ルークは 1 マス 1。コスト 2 では 5 マス先は払えないが、近いマスが払えるので移動モードに入る
+            Make(new BoardPosition(0, 0), new BoardPosition(7, 7), CostPerTurn, PieceKind.Rook);
+            controller.SelectSquare(new BoardPosition(0, 0));
 
-            var result = controller.SelectSquare(new BoardPosition(3, 0));
+            var result = controller.SelectSquare(new BoardPosition(0, 5));
 
             Assert.That(result, Is.EqualTo(SquareSelectionResult.InsufficientCost));
-            Assert.That(controller.IsMoveMode, Is.False);
+            Assert.That(MinePosition, Is.EqualTo(new BoardPosition(0, 0)));
         }
 
         [Test]

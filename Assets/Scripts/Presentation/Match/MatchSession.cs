@@ -388,7 +388,7 @@ namespace Chess.Presentation.Match
                     RefreshHud();
                     break;
                 case SquareSelectionResult.InsufficientCost:
-                    // 移動モードに入らず、板も出さずに、理由を出す
+                    // 払えない行き先を選んだとき 移動モードと板はそのままで、理由だけを出す
                     if (messageView != null) messageView.Show(InsufficientCostMessage, messageSeconds);
                     break;
                 case SquareSelectionResult.NoDestination:
@@ -423,7 +423,7 @@ namespace Chess.Presentation.Match
             }
             else if (controller != null && controller.IsMoveMode)
             {
-                highlightView.Show(controller.SelectedPosition, controller.MovablePositions);
+                highlightView.Show(controller.SelectedPosition, controller.MoveSquares);
             }
             else
             {

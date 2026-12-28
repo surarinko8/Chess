@@ -121,8 +121,8 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: f6dfd13e103a2864ebb3a1be41af5bb2, type: 3}
   - {fileID: 919132149155446097, guid: 01c114d05177ba64e8de97a8be5f936a, type: 3}
   - {fileID: 919132149155446097, guid: fc1346f8925ee0c4cb423fab2a8740a3, type: 3}
-  player1Material: {fileID: 2100000, guid: 4db1610040aa6054d98ac00a2bba0241, type: 2}
-  player2Material: {fileID: 2100000, guid: b59084d6ecedbc440a7c79e233e1e8fc, type: 2}
+  whiteMaterial: {fileID: 2100000, guid: 4db1610040aa6054d98ac00a2bba0241, type: 2}
+  blackMaterial: {fileID: 2100000, guid: b59084d6ecedbc440a7c79e233e1e8fc, type: 2}
 --- !u!1 &4797315291001794188
 GameObject:
   m_ObjectHideFlags: 0
@@ -169,6 +169,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Board.SquareHighlightView
   panelPrefab: {fileID: 7020013020000690506, guid: c56e0de8da023d9478d6646c9bcd35ae, type: 3}
   movableMaterial: {fileID: 2100000, guid: 467e86b44d1dee046af80de884bbe047, type: 2}
+  unaffordableMaterial: {fileID: 2100000, guid: c76c7f35266ceb849857fc6c09142bbd, type: 2}
   selectedMaterial: {fileID: 2100000, guid: 5b623aa5d28d19c458ecd927f7dc45b3, type: 2}
   heightOffset: 0.01
 --- !u!1001 &6217163335239953697

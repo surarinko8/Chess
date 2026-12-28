@@ -42,7 +42,8 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 ```
 
 1. `Assets/Scripts` の `.meta` 抜け・取り残しの検出 (`Tools/ensure-meta.sh --check`)
-2. `Tools/Chess.Tools.slnx` のビルドとテスト。Core (`Assets/Scripts/Core`) と表示用の計算 (`Assets/Scripts/Presentation/Layout`) を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` の参照、新しすぎる構文、public なメンバーの `<summary>` 抜けで失敗する。
+2. コメントの文末の「。」の検出 (`Tools/check-comment-period.mjs`)。`Assets` と `Tools` の C#、`Tools` の `.sh` / `.mjs`、`.claude/hooks` の `.mjs` で、行頭がコメントの行 (`//`、`///`、` *`、`#`) が「。」で終わっていれば、ファイルと行番号を出して失敗する。
+3. `Tools/Chess.Tools.slnx` のビルドとテスト。Core (`Assets/Scripts/Core`) と表示用の計算 (`Assets/Scripts/Presentation/Layout`) を netstandard2.1 / C# 9 / 警告はエラー扱い でビルドするので、`UnityEngine` の参照、新しすぎる構文、public なメンバーの `<summary>` 抜けで失敗する。
 
 同じゲートが GitHub Actions (`.github/workflows/gate.yml`) でも PR ごとに動き、結果が PR の Checks に出る。
 
@@ -83,6 +84,8 @@ Tools/gate.sh --filter BoardPosition   # 一部のテストだけ (dotnet test �
 - **メソッド・プロパティ・フィールド・定数**: public か private かに関係なく `/// <summary>` を付ける。引数や戻り値に条件があれば `<param>` / `<returns>`、例外を投げるなら `<exception>` も書く。
 - **わかりにくい処理**: 処理のまとまりの前に、**なぜ**そうしているかを `//` で書く。対象の例: 計算式、条件分岐の意図、順番に意味がある処理、Unity の制約への対処、パフォーマンスのための工夫。
 - コードを読めばわかることは書かない (`i++; // i を増やす` のようなもの)。
+- 文末に「。」を付けない (`<summary>` などの XML コメントや、`.sh` / `.mjs` のコメントも同じ)。文字列 (例外のメッセージ、画面の文言、ログ) は対象外。
+- 同じ行に2文以上続けたくなったら、コメントが長すぎないかを疑い、まず短くできないか見直す。それでも残るときは、文の間を半角の空白で区切る (例: `/// 駒を動かす 盤の外へは動かさない`)。
 - `docs/decisions/` の決定に基づく箇所には、その番号を書く (例: `// docs/decisions/0002 によりカードの効果は部品の組み合わせで表す`)。
 - Core の public なメンバーの `<summary>` 抜けはゲートで検出される。それ以外 (private、Unity 側) はゲートで検出されないので、PR を出す前に自分で確認する。
 

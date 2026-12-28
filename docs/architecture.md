@@ -27,6 +27,7 @@ Tools/
 ├── Presentation.Layout.Tests/  その NUnit のテスト (net9.0)
 ├── gate.sh          検証ゲート (CI でも同じものを実行する)
 ├── ensure-meta.sh   .meta の作成・検査
+├── check-comment-period.mjs  コメントの文末の「。」の検出 (ゲートで実行する)
 ├── capture.sh       シーンのスクリーンショット撮影
 ├── publish-shots.sh スクリーンショットを review-assets ブランチに上げて PR 用の Markdown を出す
 ├── review-checkout.sh  ユーザーのレビュー用の作業フォルダ (../worktrees/review) に、main の最新に PR をマージした状態か main を取り出す

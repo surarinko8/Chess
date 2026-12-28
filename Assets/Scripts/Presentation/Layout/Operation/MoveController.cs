@@ -17,7 +17,7 @@ namespace Chess.Presentation.Layout
     /// ここが持つのは「今どの駒を選んでいるか」という操作の状態と、その遷移だけ。
     /// 選べるのは手番の人の駒 (試合が動かす駒) だけで、操作した人はその駒の持ち主として試合に渡す。
     /// 移動先は駒の種類ごとの規則で決まる行き先 (残りのコストで払えるもの) で、選んだ行き先をそのまま試合に渡して動かす (#89、docs/decisions/0021)。
-    /// 行き先ごとのコストの表示と、払えない行き先の見分けは #91 で足す。
+    /// 光らせるマスには払えない行き先も含め、マスごとのコストと払えるかを渡す (#91) 払えない行き先を選んだときはコスト不足を返し、移動モードは続ける
     /// UnityEngine を使わないので、Tools/Presentation.Layout.Tests で Unity を起動せずにテストできる。
     /// </para>
     /// </summary>
@@ -26,16 +26,13 @@ namespace Chess.Presentation.Layout
         /// <summary>操作する試合。盤とコストと手番はここから読み、変更はここの操作を通す。</summary>
         private readonly Match<Card> match;
 
-        /// <summary>Core が移動先を書き込むバッファ。クリックのたびに作らず使い回す (docs/decisions/0016)。移動モードでないときは空。</summary>
-        private readonly List<BoardPosition> movablePositions = new List<BoardPosition>();
+        /// <summary>光らせるマス (払えないものも含む) クリックのたびに作らず使い回す (docs/decisions/0016) 移動モードでないときは空</summary>
+        private readonly List<MoveSquare> moveSquares = new List<MoveSquare>();
 
         /// <summary>バッファの読み取り専用の包み。外へ出す用に 1 つだけ作り、バッファの変更がそのまま見える。</summary>
-        private readonly IReadOnlyList<BoardPosition> movablePositionsView;
+        private readonly IReadOnlyList<MoveSquare> moveSquaresView;
 
-        /// <summary>
-        /// 払えない行き先も含めた一覧を受け取る作業用のバッファ。動けるマスがないときに、理由 (コスト不足か、行き先がないか) を見分けるのに使う。
-        /// クリックのたびに作らず使い回す (docs/decisions/0016)。使い終わったら空にする。
-        /// </summary>
+        /// <summary>Core が行き先とコストを書き込む作業用のバッファ クリックのたびに作らず使い回す (docs/decisions/0016) 使い終わったら空にする</summary>
         private readonly List<MoveOption> moveOptions = new List<MoveOption>();
 
         /// <summary>移動モードで選んでいる駒。移動モードでなければ null。</summary>
@@ -47,8 +44,11 @@ namespace Chess.Presentation.Layout
         /// <summary>移動モードか。</summary>
         public bool IsMoveMode => SelectedPiece != null;
 
-        /// <summary>移動できるマスの一覧 (Core の <see cref="Match{TCard}.GetMovablePositions"/> の結果)。移動モードでなければ空。</summary>
-        public IReadOnlyList<BoardPosition> MovablePositions => movablePositionsView;
+        /// <summary>
+        /// 光らせるマスの一覧 行き先ごとのコストと、今のコストで払えるかを持つ (Core の <see cref="Match{TCard}.GetMoveOptions"/> の結果)
+        /// 払えないマスも含む 移動モードでなければ空
+        /// </summary>
+        public IReadOnlyList<MoveSquare> MoveSquares => moveSquaresView;
 
         /// <summary>
         /// 操作するプレイヤー。試合の手番の人 (<see cref="Match{TCard}.ActivePlayer"/>) で、その人の駒だけが選べる。
@@ -62,14 +62,14 @@ namespace Chess.Presentation.Layout
         public MoveController(Match<Card> match)
         {
             this.match = match ?? throw new ArgumentNullException(nameof(match));
-            movablePositionsView = movablePositions.AsReadOnly();
+            moveSquaresView = moveSquares.AsReadOnly();
         }
 
         /// <summary>
         /// マスが選ばれたときの遷移。
         /// <list type="bullet">
-        /// <item>移動モード中: 移動先のマスなら動く。それ以外のマス (同じ駒、敵の駒、空のマスなど) なら抜ける。</item>
-        /// <item>移動モードでない: 手番の人の駒なら移動モードに入る。コスト不足・動ける先なしのときは入らない。それ以外は何もしない。</item>
+        /// <item>移動モード中: 払える移動先のマスなら動く 払えない移動先のマスなら、移動モードのままコスト不足を返す それ以外のマス (同じ駒、敵の駒、空のマスなど) なら抜ける</item>
+        /// <item>移動モードでない: 手番の人の駒なら移動モードに入る 行き先がまったくないときは入らない それ以外は何もしない</item>
         /// <item>試合の前後は、移動モードに入らない。</item>
         /// </list>
         /// </summary>
@@ -87,9 +87,10 @@ namespace Chess.Presentation.Layout
             if (IsMoveMode)
             {
                 // 移動先のマスを選んだなら動く。この確認は、Core が返した一覧との照合だけで、移動の可否は Core が決める
-                if (Contains(movablePositions, position))
+                if (TryFindSquare(position, out MoveSquare square))
                 {
-                    return MoveSelectedPiece(position);
+                    // 払えないマスは動かず、移動モードも抜けない (ほかのマスを選び直せるように)
+                    return square.IsAffordable ? MoveSelectedPiece(position) : SquareSelectionResult.InsufficientCost;
                 }
                 // 同じ駒・敵の駒・空のマスのどれでも抜ける (各プレイヤーの駒は 1 つなので、別の自分の駒への切り替えはない)
                 Cancel();
@@ -109,7 +110,7 @@ namespace Chess.Presentation.Layout
         {
             SelectedPiece = null;
             SelectedPosition = default;
-            movablePositions.Clear();
+            moveSquares.Clear();
         }
 
         /// <summary>
@@ -125,27 +126,27 @@ namespace Chess.Presentation.Layout
         }
 
         /// <summary>
-        /// 駒の移動モードに入る。移動できるマスは試合に問い合わせる。
-        /// 空なら、コスト不足か動ける先がないかのどちらかなので、理由を分けて返す。
-        /// 払えない行き先も含めた一覧が空でなければ、行き先はあるのにコストが足りない (コストの比べ方は Core に任せ、ここでは件数だけを見る)。
+        /// 駒の移動モードに入る 行き先とコストは試合に問い合わせ、払えないものも含めて光らせるマスにする
+        /// 行き先がまったくなければ入らない 払えるものが 1 つもなくても入る (どのマスにいくらかかるかを見せるため、#91)
         /// </summary>
         /// <param name="piece">選んだ駒 (手番の人の駒)。</param>
         /// <param name="position">その駒のいるマス。</param>
-        /// <returns>入れたら <see cref="SquareSelectionResult.EnteredMoveMode"/>。入れなければ理由。</returns>
+        /// <returns>入れたら <see cref="SquareSelectionResult.EnteredMoveMode"/> 行き先がなければ <see cref="SquareSelectionResult.NoDestination"/></returns>
         private SquareSelectionResult TryEnterMoveMode(Piece piece, BoardPosition position)
         {
-            match.GetMovablePositions(movablePositions);
-            if (movablePositions.Count == 0)
+            // 前の選択を残さない
+            Cancel();
+            match.GetMoveOptions(moveOptions);
+            if (moveOptions.Count == 0) return SquareSelectionResult.NoDestination;
+
+            // 払えるかは、残りのコストとの比較だけ コストの規則は Core にあり、ここでは払える量の上限を読むだけにする
+            int remaining = match.GetPlayer(match.ActivePlayer).RemainingCost;
+            for (int i = 0; i < moveOptions.Count; i++)
             {
-                // 前の選択を残さない
-                Cancel();
-                match.GetMoveOptions(moveOptions);
-                bool hasDestination = moveOptions.Count > 0;
-                moveOptions.Clear();
-                return hasDestination
-                    ? SquareSelectionResult.InsufficientCost
-                    : SquareSelectionResult.NoDestination;
+                MoveOption option = moveOptions[i];
+                moveSquares.Add(new MoveSquare(option.Destination, option.Cost, option.Cost <= remaining));
             }
+            moveOptions.Clear();
             SelectedPiece = piece;
             SelectedPosition = position;
             return SquareSelectionResult.EnteredMoveMode;
@@ -154,10 +155,10 @@ namespace Chess.Presentation.Layout
         /// <summary>
         /// 選んでいる駒を移動先へ動かし、移動モードを抜ける。移動先は行き先として試合に渡す (#89)。
         /// 動かせたかは試合 (<see cref="Match{TCard}.TryMoveTo"/>) の結果で決め、動かせなかったとき
-        /// (コストが尽きた、駒の位置が変わった、試合が終わったなど) は Cancelled を返す。
+        /// (駒の位置が変わった、試合が終わったなど) は Cancelled を返す 選んでから別の手段でコストが減って払えなくなっていたときは InsufficientCost を返す
         /// </summary>
         /// <param name="destination">移動先のマス (一覧に含まれるもの)。</param>
-        /// <returns>動かせたら Moved、動かせなかったら Cancelled。</returns>
+        /// <returns>動かせたら Moved、コストが足りなければ InsufficientCost、それ以外で動かせなければ Cancelled</returns>
         private SquareSelectionResult MoveSelectedPiece(BoardPosition destination)
         {
             Piece piece = SelectedPiece;
@@ -172,21 +173,26 @@ namespace Chess.Presentation.Layout
             }
 
             // 操作した人は選んだ駒の持ち主。手番でない・試合が終わった・コストが尽きたなどは試合が断る
-            return match.TryMoveTo(piece.Owner, destination) == MatchActionResult.Success
-                ? SquareSelectionResult.Moved
-                : SquareSelectionResult.Cancelled;
+            MatchActionResult result = match.TryMoveTo(piece.Owner, destination);
+            if (result == MatchActionResult.Success) return SquareSelectionResult.Moved;
+            return result == MatchActionResult.NotEnoughCost ? SquareSelectionResult.InsufficientCost : SquareSelectionResult.Cancelled;
         }
 
-        /// <summary>一覧にマスが含まれるか。</summary>
-        /// <param name="positions">一覧。</param>
+        /// <summary>光らせているマスの中から、指定のマスを探す</summary>
         /// <param name="position">探すマス。</param>
-        /// <returns>含まれていれば true。</returns>
-        private static bool Contains(IReadOnlyList<BoardPosition> positions, BoardPosition position)
+        /// <param name="square">見つかったマスの情報 見つからなければ既定値</param>
+        /// <returns>見つかれば true</returns>
+        private bool TryFindSquare(BoardPosition position, out MoveSquare square)
         {
-            for (int i = 0; i < positions.Count; i++)
+            for (int i = 0; i < moveSquares.Count; i++)
             {
-                if (positions[i] == position) return true;
+                if (moveSquares[i].Position == position)
+                {
+                    square = moveSquares[i];
+                    return true;
+                }
             }
+            square = default;
             return false;
         }
     }

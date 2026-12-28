@@ -349,6 +349,62 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
+        public void ナイトは手番で使わなかったコストを1まで次の自分の手番に持ち越す()
+        {
+            var match = MakeStarted(kind1: PieceKind.Knight);
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ナイトの持ち越した分は1手番の量を超えて使える()
+        {
+            var match = MakeStarted(kind1: PieceKind.Knight);
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+
+            // 量は3だが、持ち越しの1を足して4払える (ナイトの移動は1回2コスト)。
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(4, 2)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(5, 4)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ナイトは持ち越した分を使わずに終えてもたまらない()
+        {
+            var match = MakeStarted(kind1: PieceKind.Knight);
+            for (var i = 0; i < 2; i++)
+            {
+                match.EndTurn(PlayerSide.Player1);
+                match.EndTurn(PlayerSide.Player2);
+            }
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ナイト以外は使わなかったコストを持ち越さない()
+        {
+            var match = MakeStarted(kind1: PieceKind.King);
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(3));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).RemainingCost, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ナイトの持ち越しは自分のコストにだけ加わる()
+        {
+            var match = MakeStarted(kind1: PieceKind.Knight);
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).RemainingCost, Is.EqualTo(3));
+        }
+
+        [Test]
         public void 手番の開始時にドローのコストが1枚目に戻る()
         {
             var match = MakeStarted(supply: new FixedCostSupply(10));

@@ -1,4 +1,5 @@
 using System;
+using Chess.Core.Board;
 using Chess.Core.Pieces;
 
 namespace Chess.Core.Turns
@@ -43,7 +44,7 @@ namespace Chess.Core.Turns
                 throw new ArgumentOutOfRangeException(nameof(turnLimit), turnLimit, "ターン数は 1 以上。");
             }
             FirstPlayer = firstPlayer;
-            SecondPlayer = Opponent(firstPlayer);
+            SecondPlayer = firstPlayer.Opponent();
             TurnLimit = turnLimit;
             ActivePlayer = firstPlayer;
             TurnNumber = 1;
@@ -91,14 +92,6 @@ namespace Chess.Core.Turns
             }
             TurnNumber++;
             ActivePlayer = FirstPlayer;
-        }
-
-        /// <summary>相手のプレイヤーを返す。</summary>
-        /// <param name="side">プレイヤー。</param>
-        /// <returns>もう一方のプレイヤー。</returns>
-        private static PlayerSide Opponent(PlayerSide side)
-        {
-            return side == PlayerSide.Player1 ? PlayerSide.Player2 : PlayerSide.Player1;
         }
     }
 }

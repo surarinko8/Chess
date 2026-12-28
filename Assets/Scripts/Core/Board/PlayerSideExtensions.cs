@@ -38,5 +38,13 @@ namespace Chess.Core.Board
         {
             return side == PlayerSide.Player1 ? Direction.Up : Direction.Down;
         }
+
+        /// <summary>相手のプレイヤーを返す 手番の順番 (TurnOrder) とカードの場面 (Match.TryUseCard) が共用する</summary>
+        /// <param name="side">プレイヤー</param>
+        /// <returns>もう一方のプレイヤー</returns>
+        public static PlayerSide Opponent(this PlayerSide side)
+        {
+            return side == PlayerSide.Player1 ? PlayerSide.Player2 : PlayerSide.Player1;
+        }
     }
 }

@@ -339,7 +339,7 @@ namespace Chess.Core.Matches
             }
             var player = GetPlayer(actor);
             // 効果の部品が使った人と相手の手札・山札・コストに触れられるよう、両者の状態を場面に入れる (docs/decisions/0024)
-            var context = new CardContext(card, player, GetPlayer(OpponentOf(actor)), Board);
+            var context = new CardContext(card, player, GetPlayer(actor.Opponent()), Board);
             var playResult = CardActions.TryUse(player.Cards, card, context);
             switch (playResult)
             {
@@ -389,14 +389,6 @@ namespace Chess.Core.Matches
             // 「自分の手番が来るたびに増える」コストの量をそのまま引ける。
             player.Cost.StartTurn(_order.TurnNumber);
             player.Cards.StartTurn();
-        }
-
-        /// <summary>相手のプレイヤーを返す</summary>
-        /// <param name="side">どちらのプレイヤーか</param>
-        /// <returns>もう一方のプレイヤー</returns>
-        private static PlayerSide OpponentOf(PlayerSide side)
-        {
-            return side == PlayerSide.Player1 ? PlayerSide.Player2 : PlayerSide.Player1;
         }
 
         /// <summary>操作してよいかを確かめる。試合の終わりを手番より先に見る (終わったあとは誰の操作も断るため)。</summary>

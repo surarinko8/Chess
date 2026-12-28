@@ -47,6 +47,19 @@ namespace Chess.Core.Tests.Turns
         }
 
         [Test]
+        public void 先攻の抽選_乱数の結果で白になる方が決まる()
+        {
+            Assert.That(TurnOrder.ChooseFirstPlayer(new FixedRandom(0)), Is.EqualTo(PlayerSide.Player1));
+            Assert.That(TurnOrder.ChooseFirstPlayer(new FixedRandom(1)), Is.EqualTo(PlayerSide.Player2));
+        }
+
+        [Test]
+        public void 先攻の抽選_乱数がnullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => TurnOrder.ChooseFirstPlayer(null));
+        }
+
+        [Test]
         public void 先攻後攻_乱数の結果で白になった方が先攻()
         {
             Assert.That(TurnOrder.CreateRandom(new FixedRandom(0), 15).FirstPlayer, Is.EqualTo(PlayerSide.Player1));

@@ -59,12 +59,22 @@ namespace Chess.Core.Turns
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="turnLimit"/> が 0 以下のとき。</exception>
         public static TurnOrder CreateRandom(Random random, int turnLimit)
         {
+            return new TurnOrder(ChooseFirstPlayer(random), turnLimit);
+        }
+
+        /// <summary>
+        /// 乱数で先攻 (白) を決める。初期配置の前に白黒を決めて駒に色を付けるため、順番を作る前に単独で引けるようにしている (#104)
+        /// </summary>
+        /// <param name="random">割り当てに使う乱数。Next(2) が 0 なら 1P、1 なら 2P が白。</param>
+        /// <returns>先攻 (白) のプレイヤー。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="random"/> が null のとき。</exception>
+        public static PlayerSide ChooseFirstPlayer(Random random)
+        {
             if (random == null)
             {
                 throw new ArgumentNullException(nameof(random));
             }
-            var white = random.Next(2) == 0 ? PlayerSide.Player1 : PlayerSide.Player2;
-            return new TurnOrder(white, turnLimit);
+            return random.Next(2) == 0 ? PlayerSide.Player1 : PlayerSide.Player2;
         }
 
         /// <summary>

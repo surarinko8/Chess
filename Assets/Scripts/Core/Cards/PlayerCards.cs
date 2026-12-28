@@ -26,6 +26,9 @@ namespace Chess.Core.Cards
         /// <summary>ドローに払うコスト。移動・カード使用と共用。</summary>
         private readonly TurnCost _cost;
 
+        /// <summary>この手番に使ったカード 「1回の手番に1枚だけ使える」の確かめに使う 手番ごとに作り直さず、空にして使い回す</summary>
+        private readonly List<TCard> _playedThisTurn = new List<TCard>();
+
         /// <summary>手札。</summary>
         public IReadOnlyList<TCard> Hand => _hand;
 
@@ -37,6 +40,9 @@ namespace Chess.Core.Cards
 
         /// <summary>この手番でコストを払ってドローした回数。</summary>
         public int DrawsThisTurn { get; private set; }
+
+        /// <summary>手札の上限枚数 (GameConfig.HandLimit) 効果の部品が「上限まで引く」に使う</summary>
+        public int HandLimit => _config.HandLimit;
 
         /// <summary>作る。</summary>
         /// <param name="pile">山札と捨て札。</param>
@@ -50,10 +56,22 @@ namespace Chess.Core.Cards
             _config = config ?? throw new ArgumentNullException(nameof(config));
         }
 
-        /// <summary>手番の始めにドロー回数を 0 に数え直す。呼ぶのはターン進行 (#23)。</summary>
+        /// <summary>
+        /// 手番の始めにドロー回数を 0 に数え直す。呼ぶのはターン進行 (#23)。
+        /// この手番に使ったカードの記録も消す
+        /// </summary>
         public void StartTurn()
         {
             DrawsThisTurn = 0;
+            _playedThisTurn.Clear();
+        }
+
+        /// <summary>このカードを今の手番で使ったか (<see cref="TryPlay"/> で成功したか) を返す 手番を始め直すと false に戻る</summary>
+        /// <param name="card">調べるカード</param>
+        /// <returns>使っていれば true</returns>
+        public bool HasPlayedThisTurn(TCard card)
+        {
+            return _playedThisTurn.Contains(card);
         }
 
         /// <summary>次のドローに払うコスト (1 枚目か 2 枚目以降かで変わる)。</summary>
@@ -88,6 +106,7 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// コストなしで最大 count 枚引く。最初の手札と後攻の追加ドロー用 (配る処理は #23)。
+        /// カードの効果で引くときもこれを使う (効果で引くときはコストを払わず、ドローの回数にも数えない #107 で決定)
         /// 手札の上限か、引けるカードがなくなったら止める。ドロー回数は増やさない。
         /// </summary>
         /// <param name="count">引きたい枚数。</param>
@@ -132,6 +151,7 @@ namespace Chess.Core.Cards
             }
             _cost.TryPay(cost);
             Discard(card);
+            _playedThisTurn.Add(card);
             return PlayResult.Success;
         }
 

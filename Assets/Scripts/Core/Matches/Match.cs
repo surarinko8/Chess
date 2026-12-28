@@ -321,6 +321,7 @@ namespace Chess.Core.Matches
         /// <summary>
         /// 手番の人が手札のカードを使う。コストを払って捨て札に置き、手番の人の駒と盤を場面にして効果を与える
         /// (順番と、失敗したときに何も変えないことは <see cref="CardActions.TryUse"/> に従う。docs/decisions/0018)。
+        /// 効果はカードの部品の並びを順に実行して与え、場面には使った人と相手の状態も入る (docs/decisions/0024)
         /// </summary>
         /// <param name="actor">操作した人。</param>
         /// <param name="card">使うカード。操作した人の手札にあること。</param>
@@ -337,7 +338,9 @@ namespace Chess.Core.Matches
                 return refusal;
             }
             var player = GetPlayer(actor);
-            var playResult = CardActions.TryUse(player.Cards, card, new CardContext(player.Piece, Board));
+            // 効果の部品が使った人と相手の手札・山札・コストに触れられるよう、両者の状態を場面に入れる (docs/decisions/0024)
+            var context = new CardContext(card, player, GetPlayer(actor.Opponent()), Board);
+            var playResult = CardActions.TryUse(player.Cards, card, context);
             switch (playResult)
             {
                 case PlayResult.Success: return MatchActionResult.Success;

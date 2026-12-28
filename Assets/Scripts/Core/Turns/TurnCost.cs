@@ -65,6 +65,21 @@ namespace Chess.Core.Turns
             _carried = Math.Min(Remaining, carryLimit);
         }
 
+        /// <summary>
+        /// この手番の残りに足す カードの効果 (「この手番に使えるコスト +2」など、#107) が使う
+        /// 1 ターンの量を超えてよい 次の <see cref="StartTurn"/> で残りは置き換わるので、足した分は持ち越しの決まり (<see cref="EndTurn"/>) の分しか残らない
+        /// </summary>
+        /// <param name="amount">足す量 0 以上</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が負のとき</exception>
+        public void Add(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "足す量は 0 以上");
+            }
+            Remaining += amount;
+        }
+
         /// <summary>残りで払えるかを調べる。残りは変えない。</summary>
         /// <param name="amount">払う量。</param>
         /// <returns>払えれば true。</returns>

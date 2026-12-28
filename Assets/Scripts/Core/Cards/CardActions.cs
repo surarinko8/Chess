@@ -20,12 +20,18 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面。</param>
         /// <returns>結果。</returns>
         /// <exception cref="ArgumentNullException">引数のいずれかが null のとき。</exception>
+        /// <exception cref="ArgumentException">場面が使うカード (<see cref="CardContext.Card"/>) を持ち、それが <paramref name="card"/> と違うとき</exception>
         public static PlayResult TryUse<TCard>(PlayerCards<TCard> cards, TCard card, CardContext context)
             where TCard : Card
         {
             if (cards == null) throw new ArgumentNullException(nameof(cards));
             if (card == null) throw new ArgumentNullException(nameof(card));
             if (context == null) throw new ArgumentNullException(nameof(context));
+            // 「1回の手番に1枚だけ」などの部品は場面のカードで確かめるので、使うカードと食い違うと別のカードを確かめてしまう
+            if (context.Card != null && !ReferenceEquals(context.Card, card))
+            {
+                throw new ArgumentException("場面のカードと使うカードが違う", nameof(context));
+            }
 
             // 効果を与えられるかを先に確かめる。払った後に与えられないと分かると、コストと手札を元に戻す処理が要るため。
             if (!card.CanApply(context))

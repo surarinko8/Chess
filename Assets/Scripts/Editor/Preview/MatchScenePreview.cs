@@ -24,7 +24,7 @@ namespace Chess.Editor.Preview
     /// </para>
     /// <para>
     /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す。
-    /// シーンに保存されている部品 (メッセージの Canvas) は、保存の前に保存されている状態 (非表示。カメラは斜め見下ろし) に戻し、保存の後に出し直す。
+    /// シーンに保存されている部品 (メッセージと HUD の Canvas) は、保存の前に保存されている状態 (非表示。カメラは斜め見下ろし) に戻し、保存の後に出し直す。
     /// </para>
     /// </summary>
     [InitializeOnLoad]
@@ -226,6 +226,12 @@ namespace Chess.Editor.Preview
             foreach (MessageView message in FindInScene<MessageView>(scene))
             {
                 message.Hide();
+            }
+
+            // HUD も同じく、保存される状態 (非表示で文字は空) に戻す
+            foreach (HudView hud in FindInScene<HudView>(scene))
+            {
+                hud.Hide();
             }
 
             // 移動モードのプレビューで真上に動いたカメラを、保存されている状態 (斜め見下ろし) に戻す

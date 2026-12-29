@@ -11,3 +11,5 @@ Assets/Scenes/Review/BoardMoveCostMixed.unity
 Assets/Scenes/Review/BoardResultDefeat.unity
 Assets/Scenes/Review/BoardResultTurnLimit.unity
 Assets/Scenes/Review/BoardResultDraw.unity
+Assets/Scenes/PieceSelect.unity
+Assets/Scenes/Review/PieceSelectChosen.unity

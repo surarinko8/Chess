@@ -406,6 +406,8 @@ MonoBehaviour:
   messageView: {fileID: 1382055753}
   hudView: {fileID: 857279054}
   resultView: {fileID: 853390896}
+  matchSetup: {fileID: 11400000, guid: 9ccd8e2f281090d429f94093d9916c92, type: 2}
+  selectSceneName: PieceSelect
   cameraRig: {fileID: 1823688470}
   startWithPlacement: 1
   player1Kind: 1
@@ -726,13 +728,37 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 514625202849128826, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_text
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 3414887274119495619, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_text
+      value: 
+      objectReference: {fileID: 0}
     - target: {fileID: 3739797572084897855, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
       propertyPath: m_Camera
       value: 
       objectReference: {fileID: 1823688466}
+    - target: {fileID: 3739797572084897855, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4237019405298788175, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
       propertyPath: m_Name
       value: HudUi
+      objectReference: {fileID: 0}
+    - target: {fileID: 4970551609305179221, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_text
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 8793528541078568791, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_text
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 9114292427498951786, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+      propertyPath: m_text
+      value: 
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

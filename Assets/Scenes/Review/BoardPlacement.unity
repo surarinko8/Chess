@@ -406,6 +406,8 @@ MonoBehaviour:
   messageView: {fileID: 1382055753}
   hudView: {fileID: 1587703979}
   resultView: {fileID: 473605670}
+  matchSetup: {fileID: 11400000, guid: 9ccd8e2f281090d429f94093d9916c92, type: 2}
+  selectSceneName: PieceSelect
   cameraRig: {fileID: 1823688470}
   startWithPlacement: 1
   player1Kind: 1

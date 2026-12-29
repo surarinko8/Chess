@@ -28,6 +28,25 @@ namespace Chess.Core.Cards
             HealCount++;
         }
 
+        /// <summary>
+        /// この手番に自分の駒が移動した回数 (風車への突撃の「この手番に自分の駒が移動していれば」、#108)
+        /// 通常の移動もカードによる移動も数える (ユーザーの判断) 移動終了時の既定の処理 (Timings.MoveCountRule) が数え、自分のターン開始時に 0 に戻す (docs/decisions/0026)
+        /// 相手の手番のあいだは、前の自分の手番の回数のまま (相手の効果で動かされた分は足される) 読むのは自分の手番だけにする
+        /// </summary>
+        public int MovesThisTurn { get; private set; }
+
+        /// <summary>この手番に移動した回数を 1 増やす 移動終了時の処理が呼ぶ</summary>
+        internal void CountMove()
+        {
+            MovesThisTurn++;
+        }
+
+        /// <summary>この手番に移動した回数を 0 に戻す 自分のターン開始時の処理が呼ぶ</summary>
+        internal void ResetMoves()
+        {
+            MovesThisTurn = 0;
+        }
+
         /// <summary>どちらのプレイヤーか</summary>
         public abstract PlayerSide Side { get; }
 

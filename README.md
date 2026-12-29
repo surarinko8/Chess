@@ -25,8 +25,10 @@ docs/design/            ゲームの仕様
 docs/decisions/         実装方法の決定記録
 docs/architecture.md    コードの構成
 docs/orchestration.md   サブエージェントへの振り分けとサイズの基準
-CLAUDE.md               Claude Code が従う開発ルール
-.claude/                Claude Code のスキル、サブエージェント、フック、権限設定
+AGENTS.md               エージェント (Claude Code、Codex) が従う開発ルール
+CLAUDE.md               Claude Code だけのルール (AGENTS.md を読み込む)
+.agents/skills/         スキル (Claude Code と Codex 共通の正)
+.claude/                Claude Code のスキル (.agents/skills の写し)、サブエージェント、フック、権限設定
 .github/                Issue と PR のテンプレート、CI
 ```
 

@@ -1,3 +1,6 @@
+using Chess.Core.Board;
+using Chess.Core.Pieces;
+
 namespace Chess.Core.Cards
 {
     /// <summary>
@@ -19,6 +22,18 @@ namespace Chess.Core.Cards
         {
             Forward = forward;
             Right = right;
+        }
+
+        /// <summary>駒のマスから見たこの相対位置を、盤の位置に直す 駒からの範囲 (<see cref="RelativeRange"/>、<see cref="RayRange"/>) が共用する</summary>
+        /// <param name="origin">駒のマス</param>
+        /// <param name="owner">駒の持ち主 前方の向きを決める</param>
+        /// <returns>盤の位置 盤の外のこともある</returns>
+        internal BoardPosition ToBoard(BoardPosition origin, PlayerSide owner)
+        {
+            // GetForward は Up / Down のどちらかなので、前方の符号だけ取り出して座標の計算に使う
+            // 前方が下向きのとき、前方に向かって右は盤の X が減る向きになる
+            var sign = owner.GetForward() == Direction.Up ? 1 : -1;
+            return new BoardPosition(origin.X + sign * Right, origin.Y + sign * Forward);
         }
     }
 }

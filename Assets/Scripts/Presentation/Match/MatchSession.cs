@@ -8,6 +8,7 @@ using Chess.Presentation.Board;
 using Chess.Presentation.Layout;
 using Chess.Presentation.Ui;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Chess.Presentation.Match
@@ -82,6 +83,17 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private ResultView resultView;
 
+        /// <summary>
+        /// 駒の選択のシーンとの受け渡し (Issue #83、docs/decisions/0027) 始まるときに、選ばれた駒があれば 1P と 2P の駒に使う
+        /// null か、選ばれた駒がなければ (盤のシーンを単独で開いたとき) インスペクターの駒を使う
+        /// </summary>
+        [SerializeField]
+        private MatchSetup matchSetup;
+
+        /// <summary>結果の「駒を選び直す」で戻る、駒の選択のシーンの名前 Scenes In Build に登録しておく</summary>
+        [SerializeField]
+        private string selectSceneName = "PieceSelect";
+
         /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
         [SerializeField]
         private CameraRig cameraRig;
@@ -94,12 +106,12 @@ namespace Chess.Presentation.Match
         private bool startWithPlacement = true;
 
         /// <summary>
-        /// 初期配置で 1P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。
+        /// 初期配置で 1P が置く駒の種類 駒の選択のシーン (#83) を通さずに始めたときの既定の値
         /// </summary>
         [SerializeField]
         private PieceKind player1Kind = PieceKind.Knight;
 
-        /// <summary>初期配置で 2P が置く駒の種類。駒の選択 (#27) ができるまでの仮の値。</summary>
+        /// <summary>初期配置で 2P が置く駒の種類 駒の選択のシーン (#83) を通さずに始めたときの既定の値</summary>
         [SerializeField]
         private PieceKind player2Kind = PieceKind.Queen;
 
@@ -163,6 +175,12 @@ namespace Chess.Presentation.Match
         /// <summary>Play の開始時に、インスペクターのコストで試合を始める。</summary>
         private void Start()
         {
+            // 駒の選択のシーンから来たときだけ、選ばれた駒に替える 受け取ると消えるので、次に単独で開いたときは既定の駒に戻る (0027)
+            if (matchSetup != null && matchSetup.TryConsume(out PieceKind selected1, out PieceKind selected2))
+            {
+                player1Kind = selected1;
+                player2Kind = selected2;
+            }
             if (startWithPlacement) StartPlacement();
             else StartSession();
         }
@@ -171,7 +189,11 @@ namespace Chess.Presentation.Match
         private void OnEnable()
         {
             if (endTurnButton != null) endTurnButton.onClick.AddListener(EndTurn);
-            if (resultView != null) resultView.RetryRequested += Restart;
+            if (resultView != null)
+            {
+                resultView.RetryRequested += Restart;
+                resultView.ReselectRequested += ReturnToSelect;
+            }
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -180,7 +202,11 @@ namespace Chess.Presentation.Match
         {
             if (boardInput != null) boardInput.Configure(null, 0, 0);
             if (endTurnButton != null) endTurnButton.onClick.RemoveListener(EndTurn);
-            if (resultView != null) resultView.RetryRequested -= Restart;
+            if (resultView != null)
+            {
+                resultView.RetryRequested -= Restart;
+                resultView.ReselectRequested -= ReturnToSelect;
+            }
         }
 
         /// <summary>
@@ -242,6 +268,16 @@ namespace Chess.Presentation.Match
             player1Kind = match.GetPlayer(PlayerSide.Player1).Piece.Kind;
             player2Kind = match.GetPlayer(PlayerSide.Player2).Piece.Kind;
             StartPlacement(currentCostForTurn);
+        }
+
+        /// <summary>
+        /// 駒の選択のシーンへ戻る (結果の「駒を選び直す」、Issue #83) 試合が終わっていないときは何もしない
+        /// シーンを読み直すので、駒のモデルなどの表示の部品は作り直しになる (docs/decisions/0027)
+        /// </summary>
+        public void ReturnToSelect()
+        {
+            if (match == null || !match.IsOver) return;
+            SceneManager.LoadScene(selectSceneName);
         }
 
         /// <summary>

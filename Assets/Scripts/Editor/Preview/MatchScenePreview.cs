@@ -88,6 +88,9 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardResultDraw.unity", PreviewState.ResultDraw },
         };
 
+        /// <summary>駒の選択のシーン (#83) のうち、1P と 2P の駒を選んだ状態を見せるシーンのパス ほかの選択のシーンは何も選んでいない状態</summary>
+        private const string PieceSelectChosenScene = "Assets/Scenes/Review/PieceSelectChosen.unity";
+
         /// <summary>
         /// プレビューで生成したオブジェクト。片付けのときにこれを消す。
         /// スクリプトの再読み込みで空に戻るが、その前に <see cref="ClearAll"/> で消している。
@@ -150,6 +153,16 @@ namespace Chess.Editor.Preview
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             Clear(scene);
+
+            // 駒の選択の画面は、選んだ状態を撮影するシーンだけ、実際の操作と同じ経路 (Select) で 1P と 2P の駒を選ぶ
+            if (scene.path == PieceSelectChosenScene)
+            {
+                foreach (PieceSelectView select in FindInScene<PieceSelectView>(scene))
+                {
+                    select.Select(PlayerSide.Player1, PieceKind.Pawn);
+                    select.Select(PlayerSide.Player2, PieceKind.Rook);
+                }
+            }
 
             // 生成したものを見分けるため、作る前にシーンにあったオブジェクトを覚えておく
             HashSet<GameObject> before = CollectObjects(scene);
@@ -293,6 +306,12 @@ namespace Chess.Editor.Preview
             foreach (ResultView result in FindInScene<ResultView>(scene))
             {
                 result.Hide();
+            }
+
+            // 駒の選択も、保存される状態 (何も選んでいない) に戻す
+            foreach (PieceSelectView select in FindInScene<PieceSelectView>(scene))
+            {
+                select.ClearSelection();
             }
 
             // HUD も同じく、保存される状態 (非表示で文字は空) に戻す

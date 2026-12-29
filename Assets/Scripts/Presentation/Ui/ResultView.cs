@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Chess.Presentation.Ui
 {
     /// <summary>
-    /// 試合の結果 (勝敗、理由、体力の最低値) と「もう一度」のボタンを出す (Issue #82)。
+    /// 試合の結果 (勝敗、理由、体力の最低値) と「もう一度」と「駒を選び直す」のボタンを出す (Issue #82)
     /// docs/decisions/0023 により、MatchSession が操作の結果を反映するときに <see cref="Show"/> を呼ぶ。
     /// <para>
     /// docs/decisions/0013、0017 により、Canvas・文字・ボタンは Prefab (Assets/Prefabs/Ui/ResultUi.prefab) に置いておき、
@@ -39,8 +39,15 @@ namespace Chess.Presentation.Ui
         [SerializeField]
         private Button retryButton;
 
+        /// <summary>「駒を選び直す」ボタン (Issue #83) 駒の選択のシーンへ戻る</summary>
+        [SerializeField]
+        private Button reselectButton;
+
         /// <summary>「もう一度」が押されたときに呼ばれる。始め直しは試合の持ち主 (MatchSession) が行う。</summary>
         public event Action RetryRequested;
+
+        /// <summary>「駒を選び直す」が押されたときに呼ばれる シーンを移る処理は試合の持ち主 (MatchSession) が行う</summary>
+        public event Action ReselectRequested;
 
         /// <summary>結果を表示しているか。</summary>
         public bool IsShown => canvas != null && canvas.enabled;
@@ -49,18 +56,26 @@ namespace Chess.Presentation.Ui
         private void OnEnable()
         {
             if (retryButton != null) retryButton.onClick.AddListener(OnRetryClicked);
+            if (reselectButton != null) reselectButton.onClick.AddListener(OnReselectClicked);
         }
 
         /// <summary>無効になったときに、ボタンを外す。</summary>
         private void OnDisable()
         {
             if (retryButton != null) retryButton.onClick.RemoveListener(OnRetryClicked);
+            if (reselectButton != null) reselectButton.onClick.RemoveListener(OnReselectClicked);
         }
 
         /// <summary>「もう一度」が押されたことを知らせる。</summary>
         private void OnRetryClicked()
         {
             RetryRequested?.Invoke();
+        }
+
+        /// <summary>「駒を選び直す」が押されたことを知らせる</summary>
+        private void OnReselectClicked()
+        {
+            ReselectRequested?.Invoke();
         }
 
         /// <summary>結果を表示する。</summary>

@@ -41,7 +41,8 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面</param>
         protected internal override void Apply(CardContext context)
         {
-            context.User.Health.Heal(Amount);
+            // 試合の中では回復したときを知らせて回数を数えるので、場面を通して回復する (docs/decisions/0025)
+            context.Heal(context.User, Amount);
         }
     }
 }

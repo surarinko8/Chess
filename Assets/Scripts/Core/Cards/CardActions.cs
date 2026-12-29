@@ -24,9 +24,30 @@ namespace Chess.Core.Cards
         public static PlayResult TryUse<TCard>(PlayerCards<TCard> cards, TCard card, CardContext context)
             where TCard : Card
         {
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            return TryUseWithCost(cards, card, context, card.Cost);
+        }
+
+        /// <summary>
+        /// 払うコストを指定して手番のカードを使う 順番と失敗したときに何も変えないことは <see cref="TryUse"/> と同じ
+        /// 試合がカード使用時の処理で変えたコストを払うために使う (docs/decisions/0025)
+        /// </summary>
+        /// <typeparam name="TCard">手札のカードの型</typeparam>
+        /// <param name="cards">使うプレイヤーの手札とコスト</param>
+        /// <param name="card">使うカード</param>
+        /// <param name="context">使う場面</param>
+        /// <param name="cost">払うコスト 0 以上</param>
+        /// <returns>結果</returns>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        /// <exception cref="ArgumentException">場面が使うカード (<see cref="CardContext.Card"/>) を持ち、それが <paramref name="card"/> と違うとき</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="cost"/> が負のとき</exception>
+        public static PlayResult TryUseWithCost<TCard>(PlayerCards<TCard> cards, TCard card, CardContext context, int cost)
+            where TCard : Card
+        {
             if (cards == null) throw new ArgumentNullException(nameof(cards));
             if (card == null) throw new ArgumentNullException(nameof(card));
             if (context == null) throw new ArgumentNullException(nameof(context));
+            if (cost < 0) throw new ArgumentOutOfRangeException(nameof(cost), cost, "コストは 0 以上");
             // 「1回の手番に1枚だけ」などの部品は場面のカードで確かめるので、使うカードと食い違うと別のカードを確かめてしまう
             if (context.Card != null && !ReferenceEquals(context.Card, card))
             {
@@ -38,7 +59,7 @@ namespace Chess.Core.Cards
             {
                 return PlayResult.CannotApply;
             }
-            var played = cards.TryPlay(card, card.Cost);
+            var played = cards.TryPlay(card, cost);
             if (played != PlayResult.Success)
             {
                 return played;

@@ -12,7 +12,7 @@ namespace Chess.Core.Moves
         /// <summary>行けるマス。</summary>
         public BoardPosition Destination { get; }
 
-        /// <summary>そのマスへ動くときに払うコスト。1 以上。</summary>
+        /// <summary>そのマスへ動くときに払うコスト 0 以上 試合 (Match.GetMoveOptions) の一覧では、移動開始時の処理で変わったあとの値 (docs/decisions/0025)</summary>
         public int Cost { get; }
 
         /// <summary>行けるマスとコストの組を作る。</summary>

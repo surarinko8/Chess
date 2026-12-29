@@ -7,12 +7,25 @@ namespace Chess.Core.Cards
     /// 試合のプレイヤーの状態 (Matches.PlayerState) がこれを継承する 手札の型 (TCard) によらずに部品から触れられるよう、型引数のない基底にしている
     /// 読むものは公開し、状態を変える操作は Core の中 (部品) からだけ呼べる (変更は試合を通す約束、docs/decisions/0019)
     /// しばらく続く効果 (#110) は、ここか PlayerState に欄を足して持つ
+    /// 欄を読んで効果を実際に働かせる処理は、タイミングの処理 (Timings.TimingRule) に書く (docs/decisions/0025)
     /// </summary>
     public abstract class CardPlayer
     {
         /// <summary>Core の中でだけ継承できるようにする 状態を変える操作を外から差し替えさせないため</summary>
         internal CardPlayer()
         {
+        }
+
+        /// <summary>
+        /// この試合で自分の駒が回復した回数 (祈りの数珠のため、#115) 体力が実際に増えたときだけ数える
+        /// 数えるのは回復したときの既定の処理 (Timings.HealCountRule、docs/decisions/0025)
+        /// </summary>
+        public int HealCount { get; private set; }
+
+        /// <summary>回復した回数を 1 増やす 回復したときの処理が呼ぶ</summary>
+        internal void CountHeal()
+        {
+            HealCount++;
         }
 
         /// <summary>どちらのプレイヤーか</summary>

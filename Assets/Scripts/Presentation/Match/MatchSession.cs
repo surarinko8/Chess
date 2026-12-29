@@ -75,6 +75,13 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private HudView hudView;
 
+        /// <summary>
+        /// 試合の結果と「もう一度」(Issue #82)。null なら出さない。
+        /// 試合が終わったことを反映するとき (手番を終える、<see cref="RefreshState"/>) に、ここへ結果を渡す (docs/decisions/0023)。
+        /// </summary>
+        [SerializeField]
+        private ResultView resultView;
+
         /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
         [SerializeField]
         private CameraRig cameraRig;
@@ -164,6 +171,7 @@ namespace Chess.Presentation.Match
         private void OnEnable()
         {
             if (endTurnButton != null) endTurnButton.onClick.AddListener(EndTurn);
+            if (resultView != null) resultView.RetryRequested += Restart;
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -172,6 +180,7 @@ namespace Chess.Presentation.Match
         {
             if (boardInput != null) boardInput.Configure(null, 0, 0);
             if (endTurnButton != null) endTurnButton.onClick.RemoveListener(EndTurn);
+            if (resultView != null) resultView.RetryRequested -= Restart;
         }
 
         /// <summary>
@@ -196,6 +205,43 @@ namespace Chess.Presentation.Match
             RefreshCamera();
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshResult();
+        }
+
+        /// <summary>
+        /// 試合の状態が操作の外 (カードの効果など) で変わったあとに、HUD・結果・「手番を終える」ボタンを今の試合に合わせる。
+        /// 体力が 0 になったときの決着を反映するために使う。撮影のプレビューも、体力を直接変えたあとにこれを呼ぶ。
+        /// </summary>
+        public void RefreshState()
+        {
+            RefreshEndTurnButton();
+            RefreshHud();
+            RefreshResult();
+        }
+
+        /// <summary>
+        /// 試合が終わっていれば結果を出し、そうでなければ消す。操作の結果を反映するときにだけ呼ぶ (docs/decisions/0023)。
+        /// 結果を出している間は盤の操作を受け付けない (<see cref="OnSquareSelected"/>)。
+        /// </summary>
+        private void RefreshResult()
+        {
+            if (resultView == null) return;
+            if (match != null && match.IsOver) resultView.Show(ResultState.From(match));
+            else resultView.Hide();
+        }
+
+        /// <summary>
+        /// 同じ駒の組み合わせで、初期配置から始め直す (結果の「もう一度」、Issue #82)。試合が終わっていないときは何もしない。
+        /// 先攻 (白黒) は始め直すたびに乱数で決め直す (Q-06、#82 のユーザーの判断)。
+        /// 表示の部品 (駒、強調表示の板、HUD、結果) は作り直さず、<see cref="StartPlacement(int, System.Random)"/> と同じく使い回す (docs/decisions/0013)。
+        /// </summary>
+        public void Restart()
+        {
+            if (match == null || !match.IsOver) return;
+            // 駒の組み合わせは終えた試合のものを使う (サンプルの盤面で始めたときも同じ組み合わせになる)
+            player1Kind = match.GetPlayer(PlayerSide.Player1).Piece.Kind;
+            player2Kind = match.GetPlayer(PlayerSide.Player2).Piece.Kind;
+            StartPlacement(currentCostForTurn);
         }
 
         /// <summary>
@@ -329,6 +375,7 @@ namespace Chess.Presentation.Match
             if (messageView != null) messageView.Hide();
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshResult();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board, firstPlayer);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
@@ -344,13 +391,15 @@ namespace Chess.Presentation.Match
                 return;
             }
             if (controller == null) return;
+            // 結果を出している間は盤を操作させない
+            if (match.IsOver) return;
             Apply(controller.SelectSquare(position));
         }
 
         /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
         public void OnSelectionCleared()
         {
-            if (placement != null || controller == null) return;
+            if (placement != null || controller == null || match.IsOver) return;
             controller.Cancel();
             if (messageView != null) messageView.Hide();
             RefreshHighlight();

@@ -25,9 +25,9 @@ description: GitHub Issue の作業を始める。Issue を読み、main から�
    - 実装方法が複数考えられるところは、ここで洗い出して `/choose-approach` で選んでもらう。
 4. `/issue-update` の「着手したとき」を行う (ラベル、ボード、計画のコメント)。
 5. テストを先に書き、`Tools/gate.sh` で失敗することを確認してから実装する。
-   - コメントのルール (CLAUDE.md の「コメント」) に従う。
+   - コメントのルール (AGENTS.md の「コメント」) に従う。
    - `Assets` にファイルを足したら `Tools/ensure-meta.sh` を実行する。
 6. 受け入れ条件を1つ満たすごとに `Tools/gate.sh` を通し、`/issue-update` でチェックを付ける。
-7. 意図ごとにコミットする (書式は CLAUDE.md)。終わったら `/pr-open` に進む。
+7. 意図ごとにコミットする (書式は AGENTS.md)。終わったら `/pr-open` に進む。
 
 作業中に仕様の穴や未決定事項に当たったら、止まってユーザーに選択肢を示す。推測で埋めない。

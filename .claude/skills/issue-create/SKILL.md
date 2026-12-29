@@ -30,6 +30,6 @@ description: 仕様 (docs/design/game-design.md) やユーザーの依頼から�
 - `needs-decision`: ユーザーの判断待ち。エージェントは実装に着手しない
 - `in-progress`: エージェントが作業中
 - サイズ: `size:S` / `size:M` / `size:L` / `size:XL` (`/issue-estimate` で付ける)
-- 領域: `area:core` (dotnet test で検証) / `area:unity` (見た目はスクリーンショットで確認) / `area:harness` (CLAUDE.md、スキル、ゲート、ドキュメント)
+- 領域: `area:core` (dotnet test で検証) / `area:unity` (見た目はスクリーンショットで確認) / `area:harness` (AGENTS.md、スキル、ゲート、ドキュメント)
 
 ラベルが無ければ `Tools/setup-labels.sh` で作る。

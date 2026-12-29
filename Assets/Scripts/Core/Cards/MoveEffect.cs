@@ -9,7 +9,7 @@ namespace Chess.Core.Cards
     /// docs/decisions/0024 の 3-A により、候補のマスは形 (<see cref="MoveShape"/>) が出し、行き先は場面 (<see cref="CardContext.Destination"/>) で受け取る
     /// <para>
     /// 移動のコストは払わない (カードのコストだけ) 試合の中では、移動の種類をカード (Timings.MoveKind.Card) にして移動のタイミングを通る (docs/decisions/0025)
-    /// 移動開始時の処理が断る行き先は候補に入れない 動いた駒は盤が「一度でも動いた駒」として記録するので、ポーンの最初の移動にも数える (docs/decisions/0021)
+    /// 移動開始時の処理が断る行き先は候補に入れない
     /// 動く前にいたマスを場面に記録し、後ろの部品 (陽動の蹄のダメージ) が読む (docs/decisions/0026 の 1-A)
     /// </para>
     /// </summary>

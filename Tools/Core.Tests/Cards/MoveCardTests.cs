@@ -15,7 +15,7 @@ namespace Chess.Core.Tests.Cards
     /// <summary>
     /// 移動補助カードの行き先の選び方 (カードが出す候補のマスから選ぶ、docs/decisions/0024) と、カードによる移動の扱いのテスト (#109)
     /// 候補の問い合わせ (Match.GetCardDestinations)、カード + 行き先の使い方 (Match.TryUseCard)、移動のコスト、
-    /// ポーンの最初の移動、この手番の移動の回数、移動のタイミング (docs/decisions/0025) を確かめる
+    /// ポーンの一番手前の行、この手番の移動の回数、移動のタイミング (docs/decisions/0025) を確かめる
     /// </summary>
     public class MoveCardTests
     {
@@ -226,21 +226,22 @@ namespace Chess.Core.Tests.Cards
             Assert.That(Snapshot(match), Is.EqualTo(before));
         }
 
-        // ---- ポーンの最初の移動 ----
+        // ---- ポーンの一番手前の行 (#123) ----
 
         [Test]
-        public void カードの移動もポーンの最初の移動に数える()
+        public void カードで一番手前の行から出たポーンは前に1マスだけ進める()
         {
-            // 盤の記録 (GameBoard.HasMoved) は #124 で消す予定なので、通常の移動の候補で確かめる
-            var match = MakeStarted(PieceKind.Pawn, (3, 1), (7, 7), new[] { WarDrum });
-
-            Assert.That(match.TryUseCard(PlayerSide.Player1, WarDrum, new BoardPosition(4, 2)), Is.EqualTo(MatchActionResult.Success));
-
-            // 最初の移動を済ませたので、通常の移動で前に 2 マスは進めない
+            // ポーンが前に2マス進めるかは今いる行で決まる (#123)。行軍の太鼓で一番手前の行 (1P は Y=0) を出る
+            var match = MakeStarted(PieceKind.Pawn, (3, 0), (7, 7), new[] { WarDrum });
             var options = new List<MoveOption>();
             match.GetMoveOptions(options);
-            Assert.That(options.Select(o => o.Destination), Does.Contain(new BoardPosition(4, 3)));
-            Assert.That(options.Select(o => o.Destination), Does.Not.Contain(new BoardPosition(4, 4)));
+            Assert.That(options.Select(o => o.Destination), Does.Contain(new BoardPosition(3, 2)));
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, WarDrum, new BoardPosition(4, 1)), Is.EqualTo(MatchActionResult.Success));
+
+            match.GetMoveOptions(options);
+            Assert.That(options.Select(o => o.Destination), Does.Contain(new BoardPosition(4, 2)));
+            Assert.That(options.Select(o => o.Destination), Does.Not.Contain(new BoardPosition(4, 3)));
         }
 
         // ---- この手番の移動 (回数の数え方は MoveCountTests) ----

@@ -170,7 +170,6 @@ namespace Chess.Core.Cards
         /// <summary>
         /// 駒をカードの効果で行き先へ動かす 移動の部品はこれを通して動かす 行けることは呼び出し側が確かめておく
         /// 試合の中では移動中と移動終了時を通る (移動の種類はカード、払ったコストは 0、docs/decisions/0025) 試合の外の場面では盤でじかに動かす
-        /// どちらも盤を通すので、動いた駒は「一度でも動いた駒」として記録される (ポーンの最初の移動、docs/decisions/0021)
         /// </summary>
         /// <param name="piece">動かす駒</param>
         /// <param name="destination">行き先</param>

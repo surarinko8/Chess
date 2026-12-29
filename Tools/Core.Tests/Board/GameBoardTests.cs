@@ -266,55 +266,6 @@ namespace Chess.Core.Tests.Board
         }
 
         [Test]
-        public void HasMoved_置いただけの駒は動いていない()
-        {
-            var board = CreateBoard();
-            var placed = CreatePiece();
-            var initial = CreatePiece(PlayerSide.Player2);
-            board.Place(placed, new BoardPosition(2, 2));
-            Assert.That(board.TryPlaceInitial(initial, 1), Is.True);
-
-            Assert.That(board.HasMoved(placed), Is.False);
-            Assert.That(board.HasMoved(initial), Is.False);
-        }
-
-        [Test]
-        public void HasMoved_行き先指定でも向き指定でも動けば記録する()
-        {
-            var board = CreateBoard();
-            var a = CreatePiece();
-            var b = CreatePiece(PlayerSide.Player2);
-            board.Place(a, new BoardPosition(0, 0));
-            board.Place(b, new BoardPosition(4, 3));
-
-            board.TryMoveTo(a, new BoardPosition(2, 2));
-            board.TryMove(b, Direction.Down);
-
-            Assert.That(board.HasMoved(a), Is.True);
-            Assert.That(board.HasMoved(b), Is.True);
-        }
-
-        [Test]
-        public void HasMoved_動けなかったときは記録しない()
-        {
-            var board = CreateBoard();
-            var piece = CreatePiece();
-            board.Place(piece, new BoardPosition(0, 0));
-
-            board.TryMove(piece, Direction.Down);
-            board.TryMoveTo(piece, new BoardPosition(9, 9));
-
-            Assert.That(board.HasMoved(piece), Is.False);
-        }
-
-        [Test]
-        public void HasMoved_盤上にない駒は動いていない_nullは例外()
-        {
-            Assert.That(CreateBoard().HasMoved(CreatePiece()), Is.False);
-            Assert.Throws<ArgumentNullException>(() => CreateBoard().HasMoved(null));
-        }
-
-        [Test]
         public void Pieces_置いた駒と動かした後の位置を返す()
         {
             var board = CreateBoard();

@@ -1,6 +1,7 @@
 using System;
 using Chess.Core.Board;
 using Chess.Core.Pieces;
+using Chess.Core.Timings;
 
 namespace Chess.Core.Cards
 {
@@ -9,6 +10,7 @@ namespace Chess.Core.Cards
     /// 試合の中では、使ったカード・使ったプレイヤーと相手の状態 (<see cref="CardPlayer"/>)・選んだ行き先も持つ
     /// (効果の部品が手札・山札・コストに触れるため、docs/decisions/0024) 試合の状態を持つのは試合 (Match) で、ここは使う間だけ指す
     /// 駒と盤だけの場面は、攻撃と回復の範囲や問い合わせを試合なしで確かめるために残している
+    /// 試合が作る場面は試合のタイミングにもつなぎ、部品のダメージと回復はタイミングを通る (docs/decisions/0025)
     /// </summary>
     public sealed class CardContext
     {
@@ -33,6 +35,12 @@ namespace Chess.Core.Cards
         /// </summary>
         public BoardPosition? Destination { get; }
 
+        /// <summary>
+        /// 試合のタイミング (docs/decisions/0025) ダメージと回復をタイミングを通して与えるために、試合の中の場面だけが持つ
+        /// 駒と盤だけの場面と、試合の外で作った場面では null
+        /// </summary>
+        internal EffectTimings Timings { get; }
+
         /// <summary>使った駒と盤を指定して作る。</summary>
         /// <param name="user">カードを使った駒。</param>
         /// <param name="board">盤。</param>
@@ -52,6 +60,20 @@ namespace Chess.Core.Cards
         /// <exception cref="ArgumentNullException"><paramref name="destination"/> 以外の引数が null のとき</exception>
         /// <exception cref="ArgumentException">使ったプレイヤーと相手が同じ側のとき</exception>
         public CardContext(Card card, CardPlayer player, CardPlayer opponent, GameBoard board, BoardPosition? destination = null)
+            : this(card, player, opponent, board, destination, null)
+        {
+        }
+
+        /// <summary>試合のタイミングにつないだ場面を作る 作るのは試合 (Match.TryUseCard) だけ</summary>
+        /// <param name="card">使うカード</param>
+        /// <param name="player">カードを使ったプレイヤー</param>
+        /// <param name="opponent">相手のプレイヤー</param>
+        /// <param name="board">盤</param>
+        /// <param name="destination">選んだ行き先のマス 選ばないカードでは null</param>
+        /// <param name="timings">試合のタイミング null ならダメージと回復を駒の体力にじかに与える</param>
+        /// <exception cref="ArgumentNullException"><paramref name="destination"/> と <paramref name="timings"/> 以外の引数が null のとき</exception>
+        /// <exception cref="ArgumentException">使ったプレイヤーと相手が同じ側のとき</exception>
+        internal CardContext(Card card, CardPlayer player, CardPlayer opponent, GameBoard board, BoardPosition? destination, EffectTimings timings)
         {
             Card = card ?? throw new ArgumentNullException(nameof(card));
             Player = player ?? throw new ArgumentNullException(nameof(player));
@@ -63,6 +85,39 @@ namespace Chess.Core.Cards
             }
             User = player.Piece;
             Destination = destination;
+            Timings = timings;
+        }
+
+        /// <summary>
+        /// 駒にダメージを与える 効果の部品はこれを通して与える
+        /// 試合の中ではダメージを与えるとき・受けるときを通して量が変わる (docs/decisions/0025) 試合の外の場面では体力にじかに与える
+        /// </summary>
+        /// <param name="target">ダメージを受ける駒</param>
+        /// <param name="amount">元のダメージの量 1 以上</param>
+        internal void DealDamage(Piece target, int amount)
+        {
+            if (Timings == null)
+            {
+                target.Health.Damage(amount);
+                return;
+            }
+            Timings.DealDamage(Player, target, amount, Card);
+        }
+
+        /// <summary>
+        /// 駒を回復する 効果の部品はこれを通して回復する
+        /// 試合の中では、体力が実際に増えたときに回復したときを知らせる (docs/decisions/0025) 試合の外の場面では体力にじかに与える
+        /// </summary>
+        /// <param name="target">回復する駒</param>
+        /// <param name="amount">回復量 1 以上</param>
+        internal void Heal(Piece target, int amount)
+        {
+            if (Timings == null)
+            {
+                target.Health.Heal(amount);
+                return;
+            }
+            Timings.Heal(target, amount, Card);
         }
     }
 }

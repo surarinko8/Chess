@@ -68,7 +68,8 @@ namespace Chess.Core.Cards
             {
                 if (context.Board.TryGetPieceAt(position, out var piece) && IsTarget(context, piece))
                 {
-                    piece.Health.Damage(Damage);
+                    // 試合の中ではダメージを与えるとき・受けるときを通して量が変わるので、場面を通して与える (docs/decisions/0025)
+                    context.DealDamage(piece, Damage);
                 }
             }
         }

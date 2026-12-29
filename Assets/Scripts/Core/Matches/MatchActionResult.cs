@@ -15,7 +15,7 @@ namespace Chess.Core.Matches
         /// <summary>試合が終わっている。</summary>
         MatchOver,
 
-        /// <summary>行き先がその駒の動ける範囲にない (盤の外・駒のいるマス・途中を駒に遮られたマスを含む、#89)。</summary>
+        /// <summary>行き先がその駒の動ける範囲にない (盤の外・駒のいるマス・途中を駒に遮られたマスを含む、#89)。移動開始時の処理が移動を断ったときも、これになる (docs/decisions/0025)</summary>
         CannotMove,
 
         /// <summary>コストが足りない。</summary>
@@ -30,7 +30,7 @@ namespace Chess.Core.Matches
         /// <summary>使おうとしたカードが手札にない。</summary>
         NotInHand,
 
-        /// <summary>この場面ではカードの効果を与えられない (Card.CanApply が false)。</summary>
+        /// <summary>この場面ではカードの効果を与えられない (Card.CanApply が false)。カード使用時の処理が使用を断ったときも、これになる (docs/decisions/0025)</summary>
         CannotApply,
     }
 }

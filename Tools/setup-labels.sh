@@ -12,7 +12,7 @@ label needs-decision fbca04 "ユーザーの判断待ち。エージェントは
 label in-progress    5319e7 "エージェントが作業中"
 label area:core      0052cc "Assets/Scripts/Core のルール (dotnet test で検証)"
 label area:unity     006b75 "Unity 側の表示・入力 (エディタで確認)"
-label area:harness   bfdadc "CLAUDE.md、スキル、ゲート、ドキュメント"
+label area:harness   bfdadc "AGENTS.md、スキル、ゲート、ドキュメント"
 label size:S         c2e0c6 "想定工数: 小 (Sonnet / low)"
 label size:M         fef2c0 "想定工数: 中 (Sonnet / medium)"
 label size:L         f9d0c4 "想定工数: 大 (Opus / high)"

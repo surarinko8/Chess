@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Chess.Core.Board;
 
 namespace Chess.Core.Cards
 {
@@ -28,6 +29,16 @@ namespace Chess.Core.Cards
 
         /// <summary>効果の部品の並び 使うと先頭から順に実行する 作った後に変わらない</summary>
         public IReadOnlyList<CardEffect> Effects { get; }
+
+        /// <summary>並びの中で最初に行き先を使う部品 候補のマスを出すのに使う なければ null</summary>
+        private readonly CardEffect _destinationEffect;
+
+        /// <summary>
+        /// 行き先を選んで使うカードか (移動補助カード、docs/decisions/0024 の 3-A、#109)
+        /// true のカードは、候補のマス (<see cref="GetDestinations"/>) から選んだ行き先を付けて使う 付けずに使うと使えない (<see cref="CardActions.TryUse"/>)
+        /// false のカードに行き先を付けても使えない
+        /// </summary>
+        public bool UsesDestination => _destinationEffect != null;
 
         /// <summary>
         /// 共通の項目を決めて作る。継承したカードから呼ぶ。ふつうは種類ごとの中間クラスを継承する。
@@ -95,6 +106,35 @@ namespace Chess.Core.Cards
             DeckType = deckType;
             // 配列のまま公開すると書き換えられるので、読み取り専用の包みにして持つ (docs/decisions/0018 によりカードは作った後に変わらない)
             Effects = copied.AsReadOnly();
+            // 部品は作った後に変わらないので、行き先を使う部品は作るときに 1 度だけ探す
+            foreach (var effect in copied)
+            {
+                if (effect.UsesDestination)
+                {
+                    _destinationEffect = effect;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 行き先の候補のマスを、呼び出し側のバッファに書く 状態は変えない (docs/decisions/0024 の 3-A、#109)
+        /// 並びの中で最初に行き先を使う部品が出す 行き先を使わないカードでは空にする
+        /// 試合の中の場面では、移動開始時の処理が断る行き先を含めない (docs/decisions/0025)
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public void GetDestinations(CardContext context, List<BoardPosition> results)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (_destinationEffect == null)
+            {
+                results.Clear();
+                return;
+            }
+            _destinationEffect.GetDestinations(context, results);
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Pieces;
 using Chess.Core.Timings;
@@ -11,7 +12,8 @@ namespace Chess.Core.Cards
     /// (効果の部品が手札・山札・コストに触れるため、docs/decisions/0024) 試合の状態を持つのは試合 (Match) で、ここは使う間だけ指す
     /// 駒と盤だけの場面は、攻撃と回復の範囲や問い合わせを試合なしで確かめるために残している
     /// 試合が作る場面は試合のタイミングにもつなぎ、部品のダメージと回復はタイミングを通る (docs/decisions/0025)
-    /// 前の部品の結果を後の部品が使えるよう、カードを使うあいだの記録 (<see cref="HasHitEnemy"/>) も持つ (docs/decisions/0026)
+    /// 前の部品の結果を後の部品が使えるよう、カードを使うあいだの記録 (<see cref="HasHitEnemy"/>、<see cref="MoveOrigin"/>、<see cref="FollowUpMove"/>) も持つ (docs/decisions/0026)
+    /// 移動の部品が駒を動かすときも、ダメージと回復と同じく場面を通してタイミングを通る (docs/decisions/0025、#109)
     /// </summary>
     public sealed class CardContext
     {
@@ -49,6 +51,23 @@ namespace Chess.Core.Cards
         /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
         /// </summary>
         public bool HasHitEnemy { get; private set; }
+
+        /// <summary>
+        /// カードを使うあいだの記録「カードで移動する前にいたマス」(陽動の蹄、#109、docs/decisions/0026 の 1-A)
+        /// 移動の部品 (<see cref="MoveEffect"/>) が動かす前に書き、後ろに並べた部品 (<see cref="MoveOriginRange"/> の攻撃) が読む まだ動いていなければ null
+        /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
+        /// </summary>
+        public BoardPosition? MoveOrigin { get; private set; }
+
+        /// <summary>
+        /// カードを使うあいだの記録「続けてもう一度動いてよい移動」(千鳥足の行軍、#109、docs/decisions/0028)
+        /// 部品 (<see cref="FollowUpMoveEffect"/>) が書き、試合 (Match) がカードを使い終えたあとに読んで、2 回目を選ぶ途中の状態にする なければ null
+        /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
+        /// </summary>
+        public MoveEffect FollowUpMove { get; private set; }
+
+        /// <summary>候補のマスを確かめるときの作業用のバッファ 使えるかの確かめで一覧を毎回作らないよう、場面ごとに 1 つを初めて使うときに作る</summary>
+        private List<BoardPosition> _scratchPositions;
 
         /// <summary>使った駒と盤を指定して作る。</summary>
         /// <param name="user">カードを使った駒。</param>
@@ -103,12 +122,71 @@ namespace Chess.Core.Cards
             HasHitEnemy = true;
         }
 
+        /// <summary>カードで移動する前にいたマスを記録する 移動の部品が呼ぶ</summary>
+        /// <param name="origin">動く前のマス</param>
+        internal void RecordMoveOrigin(BoardPosition origin)
+        {
+            MoveOrigin = origin;
+        }
+
+        /// <summary>続けてもう一度動いてよい移動を記録する 続きの移動の部品が呼ぶ</summary>
+        /// <param name="move">2 回目の移動の部品</param>
+        internal void RecordFollowUpMove(MoveEffect move)
+        {
+            FollowUpMove = move;
+        }
+
         /// <summary>
         /// 使うあいだの記録を消す 同じ場面で使い直したときに、前に使ったときの記録を後の部品が読まないよう、効果を与える前に呼ぶ
         /// </summary>
         internal void ClearRecord()
         {
             HasHitEnemy = false;
+            MoveOrigin = null;
+            FollowUpMove = null;
+        }
+
+        /// <summary>候補のマスを確かめるときの作業用のバッファ 部品が使い終えたら空にして返す</summary>
+        internal List<BoardPosition> ScratchPositions => _scratchPositions ?? (_scratchPositions = new List<BoardPosition>());
+
+        /// <summary>
+        /// 駒をカードの効果で行き先へ動かしてよいかを返す 状態は変えない
+        /// 試合の中では、移動開始時の処理が断らないかを見る (移動の種類はカード、コストは払わないので 0、docs/decisions/0025) 試合の外の場面ではいつも true
+        /// 盤の上で行けるか (形・空いているか) は呼び出し側が確かめる
+        /// </summary>
+        /// <param name="piece">動かす駒 盤上にあること</param>
+        /// <param name="destination">行き先</param>
+        /// <returns>動かしてよければ true</returns>
+        internal bool CanMoveByCard(Piece piece, BoardPosition destination)
+        {
+            if (Timings == null)
+            {
+                return true;
+            }
+            Board.TryGetPosition(piece, out var from);
+            return Timings.TryGetMoveCost(Player, piece, from, destination, MoveKind.Card, 0, out _);
+        }
+
+        /// <summary>
+        /// 駒をカードの効果で行き先へ動かす 移動の部品はこれを通して動かす 行けることは呼び出し側が確かめておく
+        /// 試合の中では移動中と移動終了時を通る (移動の種類はカード、払ったコストは 0、docs/decisions/0025) 試合の外の場面では盤でじかに動かす
+        /// どちらも盤を通すので、動いた駒は「一度でも動いた駒」として記録される (ポーンの最初の移動、docs/decisions/0021)
+        /// </summary>
+        /// <param name="piece">動かす駒</param>
+        /// <param name="destination">行き先</param>
+        /// <param name="jump">間のマスを飛び越える移動なら true (移動中を止まるマスだけで呼ぶ)</param>
+        /// <exception cref="InvalidOperationException">行き先 (飛び越えない移動では途中のマスも) に入れなかったとき</exception>
+        internal void MoveByCard(Piece piece, BoardPosition destination, bool jump)
+        {
+            if (Timings == null)
+            {
+                if (!Board.TryMoveTo(piece, destination))
+                {
+                    throw new InvalidOperationException("行き先のマスに入れない (行けることを確かめてから動かす): " + destination);
+                }
+                return;
+            }
+            Timings.MovePiece(Player, piece, destination, MoveKind.Card, jump, 0);
         }
 
         /// <summary>

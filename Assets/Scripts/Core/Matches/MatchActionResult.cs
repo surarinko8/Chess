@@ -32,5 +32,14 @@ namespace Chess.Core.Matches
 
         /// <summary>この場面ではカードの効果を与えられない (Card.CanApply が false)。カード使用時の処理が使用を断ったときも、これになる (docs/decisions/0025)</summary>
         CannotApply,
+
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中なので、ほかの操作はできない (ユーザーの判断、docs/decisions/0028)
+        /// 2 回目の行き先を選ぶ (Match.TryFollowUpMove) か、止める (Match.StopFollowUpMove) と、ほかの操作ができるようになる
+        /// </summary>
+        FollowUpMovePending,
+
+        /// <summary>続きの移動を選ぶ途中ではないので、2 回目の行き先を選ぶ操作も止める操作もできない</summary>
+        NoFollowUpMove,
     }
 }

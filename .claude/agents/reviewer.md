@@ -16,7 +16,7 @@ model: sonnet
 
 ## 手順
 
-1. `gh issue view <番号> --comments` で受け入れ条件を読む。CLAUDE.md、docs/architecture.md、docs/design/game-design.md、関係する docs/decisions を読む。
+1. `gh issue view <番号> --comments` で受け入れ条件を読む。AGENTS.md、docs/architecture.md、docs/design/game-design.md、関係する docs/decisions を読む。
 2. 差分を読む。
 
    ```bash
@@ -34,7 +34,7 @@ model: sonnet
    - **決定の記録**: 実装方法の選択に docs/decisions への参照があるか
    - **パッケージ**: 新しいパッケージが、ユーザーの承認なしに追加されていないか
    - **コミット**: 書式 (`[<タグ>]<概要>`) と、1コミット1意図になっているか
-   - **ゲームの処理の軽さ**: CLAUDE.md の「ゲームの処理は軽く保つ」に反する書き方 (操作のたびの生成・破棄、不要な毎フレーム処理、ゲームのスクリプトの `[ExecuteAlways]`、実行時の UI のコード生成、`Find` 系など) があり、ユーザーの判断 (docs/decisions か Issue のコメント) を経ていなければ [必須] にする
+   - **ゲームの処理の軽さ**: AGENTS.md の「ゲームの処理は軽く保つ」に反する書き方 (操作のたびの生成・破棄、不要な毎フレーム処理、ゲームのスクリプトの `[ExecuteAlways]`、実行時の UI のコード生成、`Find` 系など) があり、ユーザーの判断 (docs/decisions か Issue のコメント) を経ていなければ [必須] にする
    - **UML 図の材料**: 構造や流れを変える変更なら、PR の「構造とフロー (UML)」に載せる図の材料 (どのクラスの関係・どの流れを、クラス図かシーケンス図か状態遷移図にすべきか) を報告に含める
    - **バグ**: null、範囲外、状態の更新漏れ、例外の握りつぶしなど
 4. 必要なら、ブランチを手元に取り出さずに `git show origin/<ブランチ名>:<パス>` でファイル全体を読む。

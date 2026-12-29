@@ -24,7 +24,7 @@ namespace Chess.Editor.Preview
     /// </para>
     /// <para>
     /// プレビューで生成したオブジェクトは保存しない印 (HideFlags) を付け、シーンの保存・Play の開始・スクリプトの再読み込みの前に消す
-    /// シーンに保存されている部品 (メッセージと HUD の Canvas) は、保存の前に保存されている状態 (非表示、カメラは斜め見下ろし) に戻し、保存の後に出し直す
+    /// シーンに保存されている部品 (メッセージと HUD の Canvas) は、保存の前に保存されている状態 (非表示 カメラは斜め見下ろし) に戻し、保存の後に出し直す
     /// </para>
     /// </summary>
     [InitializeOnLoad]
@@ -52,7 +52,16 @@ namespace Chess.Editor.Preview
             ObliquePlayer2First,
 
             /// <summary>2P が先攻 (白) の、初期配置の途中 配置の間から駒に色が付くことを撮影で確かめる (#104)</summary>
-            PlacementPlayer2First
+            PlacementPlayer2First,
+
+            /// <summary>2P の駒の体力が 0 になって 1P が勝った結果の画面 (#82)</summary>
+            ResultDefeat,
+
+            /// <summary>打ち切りのターン数まで進み、体力の最低値の比べで 1P が勝った結果の画面 (#82)</summary>
+            ResultTurnLimit,
+
+            /// <summary>両方の駒の体力が同時に 0 になって引き分けた結果の画面 (#82)</summary>
+            ResultDraw
         }
 
         /// <summary>
@@ -74,7 +83,13 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardPlacement.unity", PreviewState.Placement },
             { "Assets/Scenes/Review/BoardObliquePlayer2First.unity", PreviewState.ObliquePlayer2First },
             { "Assets/Scenes/Review/BoardPlacementPlayer2First.unity", PreviewState.PlacementPlayer2First },
+            { "Assets/Scenes/Review/BoardResultDefeat.unity", PreviewState.ResultDefeat },
+            { "Assets/Scenes/Review/BoardResultTurnLimit.unity", PreviewState.ResultTurnLimit },
+            { "Assets/Scenes/Review/BoardResultDraw.unity", PreviewState.ResultDraw },
         };
+
+        /// <summary>駒の選択のシーン (#83) のうち、1P と 2P の駒を選んだ状態を見せるシーンのパス ほかの選択のシーンは何も選んでいない状態</summary>
+        private const string PieceSelectChosenScene = "Assets/Scenes/Review/PieceSelectChosen.unity";
 
         /// <summary>
         /// プレビューで生成したオブジェクト 片付けのときにこれを消す
@@ -102,7 +117,7 @@ namespace Chess.Editor.Preview
         /// <param name="change">Play の状態の変化</param>
         private static void OnPlayModeStateChanged(PlayModeStateChange change)
         {
-            // Play 中にプレビューが残ると、試合の表示と重なる Play に入る前 (シーンが Play 用に複製される前) に消す
+            // Play 中にプレビューが残ると、試合の表示と重なる。Play に入る前 (シーンが Play 用に複製される前) に消す
             if (change == PlayModeStateChange.ExitingEditMode) ClearAll();
             else if (change == PlayModeStateChange.EnteredEditMode) ApplyAll();
         }
@@ -138,6 +153,16 @@ namespace Chess.Editor.Preview
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             Clear(scene);
+
+            // 駒の選択の画面は、選んだ状態を撮影するシーンだけ、実際の操作と同じ経路 (Select) で 1P と 2P の駒を選ぶ
+            if (scene.path == PieceSelectChosenScene)
+            {
+                foreach (PieceSelectView select in FindInScene<PieceSelectView>(scene))
+                {
+                    select.Select(PlayerSide.Player1, PieceKind.Pawn);
+                    select.Select(PlayerSide.Player2, PieceKind.Rook);
+                }
+            }
 
             // 生成したものを見分けるため、作る前にシーンにあったオブジェクトを覚えておく
             HashSet<GameObject> before = CollectObjects(scene);
@@ -186,18 +211,52 @@ namespace Chess.Editor.Preview
             }
 
             // コスト不足は、コストが 0 のターンで駒を選んで作る
-            // 先攻は撮影用に固定する 実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
+            // 先攻は撮影用に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
             // 2P が先攻の状態だけ 2P、それ以外は 1P
             bool player2First = state == PreviewState.ObliquePlayer2First || state == PreviewState.MoveCostMixed;
             System.Random first = CreateRandomFirst(player2First ? PlayerSide.Player2 : PlayerSide.Player1);
             if (state == PreviewState.InsufficientCost) session.StartSession(0, first);
             else session.StartSession(session.CostPerTurn, first);
 
+            if (state == PreviewState.ResultDefeat || state == PreviewState.ResultTurnLimit || state == PreviewState.ResultDraw)
+            {
+                ApplyResult(session, state);
+                return;
+            }
+
             if (state == PreviewState.None) return;
             if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
             {
                 session.OnSquareSelected(position);
             }
+        }
+
+        /// <summary>
+        /// 結果の画面を作る。カードの効果がまだ画面にないので、Core の体力 (<see cref="Piece.Health"/>) を直接減らし、
+        /// 試合の持ち主に反映させる (体力 0 は <see cref="MatchSession.RefreshState"/>、打ち切りは手番を終え続けて進める)
+        /// </summary>
+        /// <param name="session">試合の持ち主 サンプルの試合が始まっていること</param>
+        /// <param name="state">結果の状態</param>
+        private static void ApplyResult(MatchSession session, PreviewState state)
+        {
+            if (!TryFindPieceOf(session.Board, PlayerSide.Player1, out BoardPosition position1)
+                || !TryFindPieceOf(session.Board, PlayerSide.Player2, out BoardPosition position2)) return;
+            session.Board.TryGetPieceAt(position1, out Piece piece1);
+            session.Board.TryGetPieceAt(position2, out Piece piece2);
+
+            if (state == PreviewState.ResultTurnLimit)
+            {
+                // 最低値は 1P が 15、2P が 12 なので、2P をより低く削った 1P の勝ちになる
+                piece1.Health.Damage(piece1.Health.Max - 15);
+                piece2.Health.Damage(piece2.Health.Max - 12);
+                // 先攻と後攻が各自 TurnLimit 回ずつ手番を終えると打ち切りになる (Q-07)。終わったあとの EndTurn は断られるだけ
+                for (int i = 0; i < GameConfig.Standard.DrawTurnLimit * 2; i++) session.EndTurn();
+                return;
+            }
+
+            piece2.Health.Damage(piece2.Health.Max);
+            if (state == PreviewState.ResultDraw) piece1.Health.Damage(piece1.Health.Max);
+            session.RefreshState();
         }
 
         /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る 最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻</summary>
@@ -242,6 +301,17 @@ namespace Chess.Editor.Preview
             foreach (MessageView message in FindInScene<MessageView>(scene))
             {
                 message.Hide();
+            }
+
+            foreach (ResultView result in FindInScene<ResultView>(scene))
+            {
+                result.Hide();
+            }
+
+            // 駒の選択も、保存される状態 (何も選んでいない) に戻す
+            foreach (PieceSelectView select in FindInScene<PieceSelectView>(scene))
+            {
+                select.ClearSelection();
             }
 
             // HUD も同じく、保存される状態 (非表示で文字は空) に戻す

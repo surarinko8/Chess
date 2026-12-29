@@ -97,76 +97,112 @@ namespace Chess.Core.Tests.Moves
         // ---- ポーン ----
 
         [Test]
-        public void ポーン_最初の移動では前に2マスまでと左右と後ろに1マス_1マスにつき1()
+        public void ポーン_一番手前の行では前に2マスまでと左右と後ろに1マス_前に2マスもコスト1()
         {
-            var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
+            var (board, pawn) = Single(PieceKind.Pawn, 3, 0);
 
             Assert.That(Options(board, pawn), Is.EquivalentTo(new[]
             {
-                O(3, 4, 1), O(3, 5, 2), O(2, 3, 1), O(4, 3, 1), O(3, 2, 1),
+                O(3, 1, 1), O(3, 2, 1), O(2, 0, 1), O(4, 0, 1),
             }));
         }
 
         [Test]
-        public void ポーン_2Pの前は盤の下向き()
+        public void ポーン_2Pは盤の上の端が一番手前で前は下向き()
         {
-            var (board, pawn) = Single(PieceKind.Pawn, 3, 3, PlayerSide.Player2);
+            var (board, pawn) = Single(PieceKind.Pawn, 3, Config.BoardHeight - 1, PlayerSide.Player2);
+            int top = Config.BoardHeight - 1;
 
             Assert.That(Options(board, pawn), Is.EquivalentTo(new[]
             {
-                O(3, 2, 1), O(3, 1, 2), O(2, 3, 1), O(4, 3, 1), O(3, 4, 1),
+                O(3, top - 1, 1), O(3, top - 2, 1), O(2, top, 1), O(4, top, 1),
             }));
         }
 
         [Test]
-        public void ポーン_一度移動したあとは前に1マスまで()
+        public void ポーン_自分から見て一番手前でない行では前に1マスだけ()
         {
-            var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
-            Assert.That(board.TryMoveTo(pawn, new BoardPosition(2, 3)), Is.True);
+            var (board1, pawn1) = Single(PieceKind.Pawn, 3, 3);
+            var (board2, pawn2) = Single(PieceKind.Pawn, 3, 3, PlayerSide.Player2);
+            // 1P から見て手前の行 (下端) は 2P から見ると一番奥なので、2P は 1 マスだけ
+            var (board3, pawn3) = Single(PieceKind.Pawn, 3, 0, PlayerSide.Player2);
 
-            Assert.That(Options(board, pawn), Is.EquivalentTo(new[]
-            {
-                O(2, 4, 1), O(1, 3, 1), O(3, 3, 1), O(2, 2, 1),
-            }));
+            Assert.That(Options(board1, pawn1), Is.EquivalentTo(new[] { O(3, 4, 1), O(2, 3, 1), O(4, 3, 1), O(3, 2, 1) }));
+            Assert.That(Options(board2, pawn2), Is.EquivalentTo(new[] { O(3, 2, 1), O(2, 3, 1), O(4, 3, 1), O(3, 4, 1) }));
+            Assert.That(Options(board3, pawn3), Is.EquivalentTo(new[] { O(2, 0, 1), O(4, 0, 1), O(3, 1, 1) }));
         }
 
         [Test]
-        public void ポーン_元の列に戻っても前に2マスは進めない()
+        public void ポーン_前に2マス進むコストは1で_進んだ先では前に1マスだけ()
+        {
+            var (board, pawn) = Single(PieceKind.Pawn, 3, 0);
+            var rule = MoveRules.For(PieceKind.Pawn);
+
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 2), out var cost), Is.True);
+            Assert.That(cost, Is.EqualTo(1));
+            Assert.That(board.TryMoveTo(pawn, new BoardPosition(3, 2)), Is.True);
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 3), out cost), Is.True);
+            Assert.That(cost, Is.EqualTo(1));
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 4), out _), Is.False);
+        }
+
+        [Test]
+        public void ポーン_一番手前の行に戻ればもう一度前に2マス進める()
         {
             var (board, pawn) = Single(PieceKind.Pawn, 3, 0);
             board.TryMoveTo(pawn, new BoardPosition(3, 1));
+            Assert.That(Options(board, pawn).Select(o => o.Destination), Does.Not.Contain(new BoardPosition(3, 3)));
+
             board.TryMoveTo(pawn, new BoardPosition(3, 0));
 
-            Assert.That(MoveRules.For(PieceKind.Pawn).TryGetMoveCost(board, pawn, new BoardPosition(3, 2), out _), Is.False);
+            Assert.That(MoveRules.For(PieceKind.Pawn).TryGetMoveCost(board, pawn, new BoardPosition(3, 2), out var cost), Is.True);
+            Assert.That(cost, Is.EqualTo(1));
         }
 
         [Test]
-        public void ポーン_初期配置は最初の移動に数えない()
+        public void ポーン_一番手前の行は盤の広さで変わる()
+        {
+            var config = new GameConfig(6, 6, 10, 30, false);
+            var board = new GameBoard(config);
+            var p1 = new Piece(PieceKind.Pawn, PlayerSide.Player1, config);
+            var p2 = new Piece(PieceKind.Pawn, PlayerSide.Player2, config);
+            board.Place(p1, new BoardPosition(1, 0));
+            board.Place(p2, new BoardPosition(4, 5));
+
+            Assert.That(Options(board, p1), Does.Contain(O(1, 2, 1)));
+            Assert.That(Options(board, p2), Does.Contain(O(4, 3, 1)));
+            // 8×8 の盤なら一番手前でない行 (6×6 の上端の1つ手前) では 1 マスだけ
+            board.TryMoveTo(p2, new BoardPosition(4, 4));
+            Assert.That(Options(board, p2).Select(o => o.Destination), Does.Not.Contain(new BoardPosition(4, 2)));
+        }
+
+        [Test]
+        public void ポーン_初期配置のすぐあとは前に2マス進める()
         {
             var board = new GameBoard(Config);
             var pawn = Make(PieceKind.Pawn);
             Assert.That(board.TryPlaceInitial(pawn, 3), Is.True);
 
-            Assert.That(Options(board, pawn), Does.Contain(O(3, 2, 2)));
+            Assert.That(Options(board, pawn), Does.Contain(O(3, 2, 1)));
         }
 
         [Test]
         public void ポーン_前の1マス目に駒がいると前へは進めない()
         {
-            var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
-            board.Place(Make(PieceKind.King, PlayerSide.Player2), new BoardPosition(3, 4));
+            var (board, pawn) = Single(PieceKind.Pawn, 3, 0);
+            board.Place(Make(PieceKind.King, PlayerSide.Player2), new BoardPosition(3, 1));
 
-            Assert.That(Options(board, pawn), Is.EquivalentTo(new[] { O(2, 3, 1), O(4, 3, 1), O(3, 2, 1) }));
+            Assert.That(Options(board, pawn), Is.EquivalentTo(new[] { O(2, 0, 1), O(4, 0, 1) }));
         }
 
         [Test]
         public void ポーン_前の2マス目に駒がいると1マスだけ進める()
         {
-            var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
-            board.Place(Make(PieceKind.King, PlayerSide.Player2), new BoardPosition(3, 5));
+            var (board, pawn) = Single(PieceKind.Pawn, 3, 0);
+            board.Place(Make(PieceKind.King, PlayerSide.Player2), new BoardPosition(3, 2));
 
-            Assert.That(Options(board, pawn), Does.Contain(O(3, 4, 1)));
-            Assert.That(Options(board, pawn).Select(o => o.Destination), Does.Not.Contain(new BoardPosition(3, 5)));
+            Assert.That(Options(board, pawn), Does.Contain(O(3, 1, 1)));
+            Assert.That(Options(board, pawn).Select(o => o.Destination), Does.Not.Contain(new BoardPosition(3, 2)));
         }
 
         [Test]

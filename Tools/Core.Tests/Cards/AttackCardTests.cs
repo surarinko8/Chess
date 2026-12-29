@@ -103,7 +103,8 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(card.Kind, Is.EqualTo(CardKind.Attack));
             Assert.That(card.Range, Is.SameAs(range));
-            Assert.That(card.Damage, Is.EqualTo(4));
+            Assert.That(card.Damage, Is.InstanceOf<FixedDamage>());
+            Assert.That(((FixedDamage)card.Damage).Amount, Is.EqualTo(4));
             Assert.That(card.FriendlyFire, Is.True);
         }
 

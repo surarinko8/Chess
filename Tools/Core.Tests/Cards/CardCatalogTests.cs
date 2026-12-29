@@ -64,11 +64,26 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
-        public void IDの一覧は入れた4枚()
+        public void IDの一覧は入れた33枚()
         {
             Assert.That(CardCatalog.Ids, Is.EquivalentTo(new[]
             {
                 CardCatalog.CommonVillageWell, CardCatalog.KingPavilion, CardCatalog.RookBeacon, CardCatalog.CommonBalanceScale,
+                // 攻撃カード (#108)
+                CardCatalog.KnightForkRoad, CardCatalog.KnightLeapingCharge, CardCatalog.KnightJoust, CardCatalog.KnightWindmill,
+                CardCatalog.BishopDiagonalLight, CardCatalog.BishopCandleVigil,
+                CardCatalog.RookArrowSlits, CardCatalog.RookBatteringRam, CardCatalog.RookTrebuchet, CardCatalog.RookFireVolley,
+                CardCatalog.QueenMirrorFlash,
+                CardCatalog.KingEclipse, CardCatalog.KingGrandArmy, CardCatalog.KingFireworks,
+                CardCatalog.CommonLogs, CardCatalog.CommonWhirlwind,
+                // 移動補助カード (#109)
+                CardCatalog.PawnWarDrum, CardCatalog.PawnZigzagMarch,
+                CardCatalog.KnightMountainPass, CardCatalog.KnightRetreat, CardCatalog.KnightFeint,
+                CardCatalog.BishopCloisterTurn, CardCatalog.BishopPrayerStep,
+                CardCatalog.RookIronRuts, CardCatalog.RookSiegeTower,
+                CardCatalog.QueenMasks,
+                CardCatalog.KingSecretPassage,
+                CardCatalog.CommonHiddenPath, CardCatalog.CommonFerry,
             }));
         }
 

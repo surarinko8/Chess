@@ -8,6 +8,7 @@ using Chess.Presentation.Board;
 using Chess.Presentation.Layout;
 using Chess.Presentation.Ui;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Chess.Presentation.Match
@@ -22,12 +23,12 @@ namespace Chess.Presentation.Match
     /// <para>
     /// 仮のもの (決まったら差し替える):
     /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)
-    /// 先攻は乱数で決まる (Q-06) 手番・ターン数・コスト・体力は HUD (<see cref="HudView"/>、#81) に常に出し、手番が替わったときの一時メッセージも残す
+    /// 先攻は乱数で決まる (Q-06) 手番・ターン数・コスト・体力の常時表示は HUD (<see cref="HudView"/>、#81) 手番が替わったときの一時メッセージも残す
     /// 山札は空 (カードの定義は #13、手札の画面は #26) 1 ターンのコストの量はインスペクターの値 (Q-03)
     /// 初期配置の順番は 1P→2P (Q-08)
     /// </para>
     /// <para>
-    /// 入力の方法は知らない <see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
+    /// 入力の方法は知らない。<see cref="ISquareSelectionHandler"/> を通して選ばれたマスだけを受け取るので、
     /// CPU・オンライン・開発用の交互操作も同じ流れに乗せられる
     /// </para>
     /// <para>
@@ -58,7 +59,7 @@ namespace Chess.Presentation.Match
         private SquareHighlightView highlightView;
 
         /// <summary>
-        /// 「手番を終える」ボタン (Assets/Prefabs/Ui/TurnUi.prefab 内のもの) null ならボタンなしで動く
+        /// 「手番を終える」ボタン シーンの Prefab (Assets/Prefabs/Ui/TurnUi.prefab) 内のものを指す null ならボタンなしで動く
         /// 試合の間だけ押せる
         /// </summary>
         [SerializeField]
@@ -75,6 +76,24 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private HudView hudView;
 
+        /// <summary>
+        /// 試合の結果と「もう一度」(Issue #82) null なら出さない
+        /// 試合が終わったことを反映するとき (手番を終える、<see cref="RefreshState"/>) に、ここへ結果を渡す (docs/decisions/0023)
+        /// </summary>
+        [SerializeField]
+        private ResultView resultView;
+
+        /// <summary>
+        /// 駒の選択のシーンとの受け渡し (Issue #83、docs/decisions/0027) 始まるときに、選ばれた駒があれば 1P と 2P の駒に使う
+        /// null か、選ばれた駒がなければ (盤のシーンを単独で開いたとき) インスペクターの駒を使う
+        /// </summary>
+        [SerializeField]
+        private MatchSetup matchSetup;
+
+        /// <summary>結果の「駒を選び直す」で戻る、駒の選択のシーンの名前 Scenes In Build に登録しておく</summary>
+        [SerializeField]
+        private string selectSceneName = "PieceSelect";
+
         /// <summary>視点を切り替えるカメラ null なら視点は切り替えない</summary>
         [SerializeField]
         private CameraRig cameraRig;
@@ -87,12 +106,12 @@ namespace Chess.Presentation.Match
         private bool startWithPlacement = true;
 
         /// <summary>
-        /// 初期配置で 1P が置く駒の種類 駒の選択 (#27) ができるまでの仮の値
+        /// 初期配置で 1P が置く駒の種類 駒の選択のシーン (#83) を通さずに始めたときの既定の値
         /// </summary>
         [SerializeField]
         private PieceKind player1Kind = PieceKind.Knight;
 
-        /// <summary>初期配置で 2P が置く駒の種類 駒の選択 (#27) ができるまでの仮の値</summary>
+        /// <summary>初期配置で 2P が置く駒の種類 駒の選択のシーン (#83) を通さずに始めたときの既定の値</summary>
         [SerializeField]
         private PieceKind player2Kind = PieceKind.Queen;
 
@@ -101,7 +120,7 @@ namespace Chess.Presentation.Match
         private bool topDownInMoveMode = true;
 
         /// <summary>
-        /// 1ターンのコストの量 (Q-03 が未決定のため仮の値) 決まったら GameConfig か ICostSupply の実装から渡す
+        /// 1ターンのコストの量 仮の値で、仕様では未決定 (Q-03) 決まったら GameConfig か ICostSupply の実装から渡す
         /// 移動は 1 コストなので、動作確認では 1 以上にする
         /// </summary>
         [SerializeField]
@@ -113,7 +132,7 @@ namespace Chess.Presentation.Match
         [Min(0.5f)]
         private float messageSeconds = 3f;
 
-        /// <summary>今の盤 (初期配置の間は配置中の盤、そのあとは試合の盤) <see cref="StartSession()"/> の前は null</summary>
+        /// <summary>今の盤 初期配置の間は配置中の盤、そのあとは試合の盤 <see cref="StartSession()"/> の前は null</summary>
         private GameBoard board;
 
         /// <summary>試合 <see cref="StartSession()"/> の前と、初期配置の間は null</summary>
@@ -137,7 +156,7 @@ namespace Chess.Presentation.Match
         /// <summary>1ターンのコスト 初期配置が終わって試合を作るときに使う</summary>
         private int currentCostForTurn;
 
-        /// <summary>手番が替わったときのメッセージの形 ({0} は手番になった人) 仕様に決まりがない補助の表示で、文言は仮</summary>
+        /// <summary>手番が替わったときのメッセージの形 {0} は手番になった人 仕様に決まりがない補助の表示で、文言は仮</summary>
         private const string TurnChangedFormat = "{0} の手番です";
 
         /// <summary>インスペクターで設定した 1 ターンのコスト 撮影のプレビューが、同じコストで乱数だけ指定して始めるために読む</summary>
@@ -149,13 +168,19 @@ namespace Chess.Presentation.Match
         /// <summary>今の盤 <see cref="StartSession()"/> の前は null</summary>
         public GameBoard Board => board;
 
-        /// <summary>操作するプレイヤー (初期配置の間は次に置く人、試合が始まったら手番の人) <see cref="StartSession()"/> の前は 1P</summary>
+        /// <summary>操作するプレイヤー 初期配置の間は次に置く人、試合が始まったら手番の人 <see cref="StartSession()"/> の前は 1P</summary>
         public PlayerSide ActivePlayer =>
             placement != null ? placement.CurrentPlayer : match != null ? match.ActivePlayer : PlayerSide.Player1;
 
         /// <summary>Play の開始時に、インスペクターのコストで試合を始める</summary>
         private void Start()
         {
+            // 駒の選択のシーンから来たときだけ、選ばれた駒に替える 受け取ると消えるので、次に単独で開いたときは既定の駒に戻る (0027)
+            if (matchSetup != null && matchSetup.TryConsume(out PieceKind selected1, out PieceKind selected2))
+            {
+                player1Kind = selected1;
+                player2Kind = selected2;
+            }
             if (startWithPlacement) StartPlacement();
             else StartSession();
         }
@@ -164,6 +189,11 @@ namespace Chess.Presentation.Match
         private void OnEnable()
         {
             if (endTurnButton != null) endTurnButton.onClick.AddListener(EndTurn);
+            if (resultView != null)
+            {
+                resultView.RetryRequested += Restart;
+                resultView.ReselectRequested += ReturnToSelect;
+            }
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -172,6 +202,11 @@ namespace Chess.Presentation.Match
         {
             if (boardInput != null) boardInput.Configure(null, 0, 0);
             if (endTurnButton != null) endTurnButton.onClick.RemoveListener(EndTurn);
+            if (resultView != null)
+            {
+                resultView.RetryRequested -= Restart;
+                resultView.ReselectRequested -= ReturnToSelect;
+            }
         }
 
         /// <summary>
@@ -196,6 +231,53 @@ namespace Chess.Presentation.Match
             RefreshCamera();
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshResult();
+        }
+
+        /// <summary>
+        /// 試合の状態が操作の外 (カードの効果など) で変わったあとに、HUD・結果・「手番を終える」ボタンを今の試合に合わせる
+        /// 体力が 0 になったときの決着を反映するために使う 撮影のプレビューも、体力を直接変えたあとにこれを呼ぶ
+        /// </summary>
+        public void RefreshState()
+        {
+            RefreshEndTurnButton();
+            RefreshHud();
+            RefreshResult();
+        }
+
+        /// <summary>
+        /// 試合が終わっていれば結果を出し、そうでなければ消す 操作の結果を反映するときにだけ呼ぶ (docs/decisions/0023)
+        /// 結果を出している間は盤の操作を受け付けない (<see cref="OnSquareSelected"/>)
+        /// </summary>
+        private void RefreshResult()
+        {
+            if (resultView == null) return;
+            if (match != null && match.IsOver) resultView.Show(ResultState.From(match));
+            else resultView.Hide();
+        }
+
+        /// <summary>
+        /// 同じ駒の組み合わせで、初期配置から始め直す (結果の「もう一度」、Issue #82) 試合が終わっていないときは何もしない
+        /// 先攻 (白黒) は始め直すたびに乱数で決め直す (Q-06、#82 のユーザーの判断)
+        /// 表示の部品 (駒、強調表示の板、HUD、結果) は作り直さず、<see cref="StartPlacement(int, System.Random)"/> と同じく使い回す (docs/decisions/0013)
+        /// </summary>
+        public void Restart()
+        {
+            if (match == null || !match.IsOver) return;
+            // 駒の組み合わせは終えた試合のものを使う (サンプルの盤面で始めたときも同じ組み合わせになる)
+            player1Kind = match.GetPlayer(PlayerSide.Player1).Piece.Kind;
+            player2Kind = match.GetPlayer(PlayerSide.Player2).Piece.Kind;
+            StartPlacement(currentCostForTurn);
+        }
+
+        /// <summary>
+        /// 駒の選択のシーンへ戻る (結果の「駒を選び直す」、Issue #83) 試合が終わっていないときは何もしない
+        /// シーンを読み直すので、駒のモデルなどの表示の部品は作り直しになる (docs/decisions/0027)
+        /// </summary>
+        public void ReturnToSelect()
+        {
+            if (match == null || !match.IsOver) return;
+            SceneManager.LoadScene(selectSceneName);
         }
 
         /// <summary>
@@ -223,7 +305,7 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 空の盤で初期配置を始める 1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
+        /// 空の盤で初期配置を始める。1P、2P の順に、自分の手前の列のマスを選んで駒を1つずつ置き、
         /// 置き終えたら試合を作り、移動モードの操作 (<see cref="MoveController"/>) に移る
         /// 順番と相手の配置の見え方は #8 が決まるまでの仮の扱い (1P→2P の順、互いの配置が見える)
         /// </summary>
@@ -252,7 +334,7 @@ namespace Chess.Presentation.Match
             GameConfig config = GameConfig.Standard;
             board = new GameBoard(config);
             currentCostForTurn = costForTurn;
-            // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める 初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
+            // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める。初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
             firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
             match = null;
             controller = null;
@@ -303,9 +385,9 @@ namespace Chess.Presentation.Match
         /// <exception cref="System.ArgumentOutOfRangeException">1 ターンのコストが負のとき</exception>
         private void StartMatch(GameConfig config, Piece player1Piece, Piece player2Piece)
         {
-            // シャッフルの乱数 山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
+            // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
             var random = new System.Random();
-            // 先攻 (白) は始める前に決めたものを使う (Q-06、#104) 手番は「手番を終える」ボタンで替える (#80)
+            // 先攻 (白) は始める前に決めたものを使う (Q-06、#104)。手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
                 new DeckPile<Card>(System.Array.Empty<Card>(), random),
@@ -329,6 +411,7 @@ namespace Chess.Presentation.Match
             if (messageView != null) messageView.Hide();
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshResult();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board, firstPlayer);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
@@ -344,13 +427,15 @@ namespace Chess.Presentation.Match
                 return;
             }
             if (controller == null) return;
+            // 結果を出している間は盤を操作させない
+            if (match.IsOver) return;
             Apply(controller.SelectSquare(position));
         }
 
         /// <summary>盤の外が選ばれたとき 移動モードを抜け、メッセージも消す (Cancelled のときと同じ)</summary>
         public void OnSelectionCleared()
         {
-            if (placement != null || controller == null) return;
+            if (placement != null || controller == null || match.IsOver) return;
             controller.Cancel();
             if (messageView != null) messageView.Hide();
             RefreshHighlight();
@@ -404,7 +489,7 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 移動モードなら真上、そうでなければ斜め見下ろしにする 移動モードの状態から決めるので、
+        /// 移動モードなら真上、そうでなければ斜め見下ろしにする。移動モードの状態から決めるので、
         /// コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)
         /// </summary>
         private void RefreshCamera()

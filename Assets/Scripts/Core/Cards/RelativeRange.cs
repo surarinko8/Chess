@@ -33,12 +33,9 @@ namespace Chess.Core.Cards
             {
                 return;
             }
-            // GetForward は Up / Down のどちらかなので、前方の符号だけ取り出して座標の計算に使う
-            var sign = context.User.Owner.GetForward() == Direction.Up ? 1 : -1;
             foreach (var offset in _offsets)
             {
-                // 前方が下向きのとき、前方に向かって右は盤の X が減る向きになる
-                results.Add(new BoardPosition(origin.X + sign * offset.Right, origin.Y + sign * offset.Forward));
+                results.Add(offset.ToBoard(origin, context.User.Owner));
             }
         }
     }

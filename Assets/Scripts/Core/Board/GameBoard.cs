@@ -6,11 +6,11 @@ using Chess.Core.Pieces;
 namespace Chess.Core.Board
 {
     /// <summary>
-    /// 盤の範囲と、盤上の駒の位置を管理する 広さは GameConfig から取る (Q-01 で 8×8 に決定済み、標準値は GameConfig.Standard)
+    /// 盤の範囲と、盤上の駒の位置を管理する 広さは GameConfig から取る (Q-01 で 8×8 に決定済み 標準値は GameConfig.Standard)
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する
     /// 別の駒がいるマスへの配置・移動は、敵の駒がいるマスには入れない (#11 で決定済み) ため、失敗とする
-    /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008) 初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)
-    /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89) 盤は、空いたマスへ動かすことと、一度でも動いた駒の記録 (ポーンの最初の移動に使う) だけを持つ (docs/decisions/0021)
+    /// 移動のコストは扱わない (試合の移動では Match が払う、docs/decisions/0008、0019) 初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)
+    /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89) 盤は、空いたマスへ動かすことと、駒の入れ替え (#109) だけを持つ (docs/decisions/0021)
     /// </summary>
     public sealed class GameBoard
     {
@@ -19,16 +19,9 @@ namespace Chess.Core.Board
 
         /// <summary>
         /// 駒のいるマスから駒への対応 マスの駒を素早く引くために持つ
-        /// _positions と同じ情報の逆引きなので、書き換えは Place と TryMoveTo の中で両方同時に行う
+        /// _positions と同じ情報の逆引きなので、書き換えは Place・TryMoveTo・Swap の中で両方同時に行う
         /// </summary>
         private readonly Dictionary<BoardPosition, Piece> _occupants = new Dictionary<BoardPosition, Piece>();
-
-        /// <summary>
-        /// 一度でも盤の上で動いた駒 ポーンの「最初の移動」(docs/design/game-design.md「動ける範囲と移動のコスト」) の判定に使う
-        /// docs/decisions/0021 により盤が持ち、移動 (TryMoveTo) のたびに足す 置くこと (Place・TryPlaceInitial) では足さない
-        /// カードの効果で動かしても、盤を通すので記録が漏れない
-        /// </summary>
-        private readonly HashSet<Piece> _moved = new HashSet<Piece>();
 
         /// <summary>
         /// 盤上の駒と位置の読み取り専用の一覧 (#57) _positions を読み取り専用の包みで包んだもので、コンストラクターで 1 回だけ作る
@@ -181,24 +174,11 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒が一度でも盤の上で動いたか (docs/decisions/0021) 置いただけ (Place・TryPlaceInitial) の駒は動いていない
-        /// ポーンの規則が「最初の移動」かを決めるのに使う
-        /// </summary>
-        /// <param name="piece">調べる駒 盤上にない駒は false</param>
-        /// <returns>一度でも動いていれば true</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="piece"/> が null のとき</exception>
-        public bool HasMoved(Piece piece)
-        {
-            RequirePiece(piece);
-            return _moved.Contains(piece);
-        }
-
-        /// <summary>
-        /// 駒を盤の中の空いたマスへ動かす (駒の種類ごとの動ける範囲は見ない、規則は IMoveRule、コストは TurnActions が扱う)
-        /// ゲームの移動は TurnActions.TryMoveTo か Match.TryMoveTo を通す カードの効果で駒を動かすときも、ここを通して記録を残す
+        /// 駒を指定のマスへ動かす 盤の中の空いたマスなら、どこへでも動かす (駒の種類ごとの動ける範囲は見ない 規則は IMoveRule、コストは Match が扱う)
+        /// ゲームの移動は Match.TryMoveTo を通す (移動開始時・移動中・移動終了時のタイミングを通すため、docs/decisions/0025)
+        /// カードの効果で駒を動かすときも試合のタイミング (EffectTimings.MovePiece) を通し、そこからここを呼ぶ
         /// 盤の外や駒のいるマス (自分のいるマスも含む) への移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返し、失敗時は駒の位置を変えない
         /// 別の駒 (敵の駒) がいるマスへの移動は、入れない (#11 で決定済み) ため失敗として扱う
-        /// 動かせたら、その駒を「一度でも動いた駒」として記録する (<see cref="HasMoved"/>)
         /// </summary>
         /// <param name="piece">動かす駒</param>
         /// <param name="destination">行き先のマス</param>
@@ -219,13 +199,45 @@ namespace Chess.Core.Board
             _occupants.Remove(from);
             _occupants[destination] = piece;
             _positions[piece] = destination;
-            _moved.Add(piece);
             return true;
         }
 
         /// <summary>
+        /// 2 つの駒の位置を入れ替える (入れ替えの仮面、#109、docs/decisions/0028)
+        /// 駒のいるマスへは <see cref="TryMoveTo"/> で動かせないので、別の操作にしている
+        /// 入れ替えは移動として扱わない (ユーザーの判断) ゲームの入れ替えは Match を通す
+        /// 呼び出し側の誤りだけで失敗するので、戻り値ではなく例外にする
+        /// </summary>
+        /// <param name="first">入れ替える駒</param>
+        /// <param name="second">入れ替える相手の駒</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        /// <exception cref="ArgumentException">どちらかの駒が盤上にないとき、2 つが同じ駒のとき</exception>
+        public void Swap(Piece first, Piece second)
+        {
+            RequirePiece(first);
+            RequirePiece(second);
+            if (ReferenceEquals(first, second))
+            {
+                throw new ArgumentException("同じ駒どうしは入れ替えられない", nameof(second));
+            }
+            if (!_positions.TryGetValue(first, out var firstPosition))
+            {
+                throw new ArgumentException("その駒は盤上にない", nameof(first));
+            }
+            if (!_positions.TryGetValue(second, out var secondPosition))
+            {
+                throw new ArgumentException("その駒は盤上にない", nameof(second));
+            }
+            // 逆引きの辞書も同時に書き換える (_positions と _occupants は同じ情報の表裏)
+            _positions[first] = secondPosition;
+            _positions[second] = firstPosition;
+            _occupants[secondPosition] = first;
+            _occupants[firstPosition] = second;
+        }
+
+        /// <summary>
         /// 駒を指定の向きに1マス動かす (<see cref="TryMoveTo"/> で1マス先へ動かすのと同じ)
-        /// 駒の種類ごとの動ける範囲は見ないので、盤の組み立てやテストで使う ゲームの移動は TurnActions か Match を通す
+        /// 駒の種類ごとの動ける範囲は見ない。盤の組み立てやテストで使う。ゲームの移動は Match を通す (docs/decisions/0025)
         /// </summary>
         /// <param name="piece">動かす駒</param>
         /// <param name="direction">進む向き</param>

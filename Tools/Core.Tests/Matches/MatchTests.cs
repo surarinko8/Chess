@@ -571,27 +571,27 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
-        public void 移動_ポーンは最初の移動で前に2マス進める()
+        public void 移動_ポーンは一番手前の行から前に2マス進み_コストは1()
         {
             var match = MakeStarted(kind1: PieceKind.Pawn);
 
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
-            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(1));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(2));
         }
 
         [Test]
-        public void 移動_ポーンは一度移動したあとは前に2マス進めない()
+        public void 移動_ポーンは一番手前の行を出たあとは前に2マス進めない()
         {
             var match = MakeStarted(supply: new FixedCostSupply(5), kind1: PieceKind.Pawn);
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 0)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 1)), Is.EqualTo(MatchActionResult.Success));
 
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3)), Is.EqualTo(MatchActionResult.CannotMove));
 
-            // 次の手番になっても、最初の移動は済んでいる
+            // 次の手番になっても、一番手前の行にいなければ1マスだけ
             match.EndTurn(PlayerSide.Player1);
             match.EndTurn(PlayerSide.Player2);
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 1)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
         }
 
         [Test]

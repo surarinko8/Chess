@@ -85,16 +85,43 @@ namespace Chess.Core.Cards
         /// <returns>結果</returns>
         public DrawResult TryDraw()
         {
+            return TryDraw(NextDrawCost());
+        }
+
+        /// <summary>
+        /// 引けるか (手札が上限でなく、山札か捨て札にカードがあるか) を返す コストは見ない 状態は変えない
+        /// 試合がドロー時の処理 (docs/decisions/0025) を、引けるときだけ呼ぶために使う
+        /// </summary>
+        /// <returns>引けるなら <see cref="DrawResult.Success"/>、引けないならその理由</returns>
+        public DrawResult CheckDraw()
+        {
             if (_hand.Count >= _config.HandLimit)
             {
                 return DrawResult.HandFull;
             }
-            if (!_pile.HasCards)
+            return _pile.HasCards ? DrawResult.Success : DrawResult.NoCards;
+        }
+
+        /// <summary>
+        /// 払うコストを指定して 1 枚引く ドローの回数は 1 増える 失敗したときは山札・手札・コストを変えない
+        /// 試合がドロー時の処理で変えたコスト (霧の帳など、docs/decisions/0025) を払うために使う
+        /// </summary>
+        /// <param name="cost">払うコスト 0 以上</param>
+        /// <returns>結果</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="cost"/> が負のとき</exception>
+        public DrawResult TryDraw(int cost)
+        {
+            if (cost < 0)
             {
-                return DrawResult.NoCards;
+                throw new ArgumentOutOfRangeException(nameof(cost), cost, "コストは 0 以上");
+            }
+            var check = CheckDraw();
+            if (check != DrawResult.Success)
+            {
+                return check;
             }
             // 山札の入れ替え (シャッフル) は元に戻せないので、コストを確かめてから引く
-            if (!_cost.TryPay(NextDrawCost()))
+            if (!_cost.TryPay(cost))
             {
                 return DrawResult.NotEnoughCost;
             }

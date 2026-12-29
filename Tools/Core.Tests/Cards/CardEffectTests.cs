@@ -434,7 +434,8 @@ namespace Chess.Core.Tests.Cards
             Assert.That(attack.Effects.Count, Is.EqualTo(1));
             var attackEffect = (AttackEffect)attack.Effects[0];
             Assert.That(attackEffect.Range, Is.SameAs(range));
-            Assert.That(attackEffect.Damage, Is.EqualTo(2));
+            Assert.That(attackEffect.Damage, Is.InstanceOf<FixedDamage>());
+            Assert.That(((FixedDamage)attackEffect.Damage).Amount, Is.EqualTo(2));
             Assert.That(attackEffect.FriendlyFire, Is.True);
         }
 

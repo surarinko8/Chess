@@ -28,7 +28,8 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面</param>
         protected internal override void Apply(CardContext context)
         {
-            context.User.Health.Damage(Amount);
+            // 自分へのダメージも、ダメージを与えるとき・受けるときの両方を通す (ユーザーの判断、docs/decisions/0025)
+            context.DealDamage(context.User, Amount);
         }
     }
 }

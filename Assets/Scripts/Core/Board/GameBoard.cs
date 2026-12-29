@@ -9,7 +9,7 @@ namespace Chess.Core.Board
     /// 盤の範囲と、盤上の駒の位置を管理する。広さは GameConfig から取る (Q-01 で 8×8 に決定済み。標準値は GameConfig.Standard)。
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵の駒がいるマスには入れない (#11 で決定済み) ため、失敗とする。
-    /// 移動のコストは扱わない (TurnActions が払う、docs/decisions/0008)。初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)。
+    /// 移動のコストは扱わない (試合の移動では Match が払う、docs/decisions/0008、0019)。初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)。
     /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89)。盤は、空いたマスへ動かすことと、一度でも動いた駒の記録 (ポーンの最初の移動に使う) だけを持つ (docs/decisions/0021)。
     /// </summary>
     public sealed class GameBoard
@@ -194,8 +194,9 @@ namespace Chess.Core.Board
         }
 
         /// <summary>
-        /// 駒を指定のマスへ動かす。盤の中の空いたマスなら、どこへでも動かす (駒の種類ごとの動ける範囲は見ない。規則は IMoveRule、コストは TurnActions が扱う)。
-        /// ゲームの移動は TurnActions.TryMoveTo か Match.TryMoveTo を通す。カードの効果で駒を動かすときも、ここを通して記録を残す。
+        /// 駒を指定のマスへ動かす。盤の中の空いたマスなら、どこへでも動かす (駒の種類ごとの動ける範囲は見ない。規則は IMoveRule、コストは Match が扱う)。
+        /// ゲームの移動は Match.TryMoveTo を通す (移動開始時・移動中・移動終了時のタイミングを通すため、docs/decisions/0025)
+        /// カードの効果で駒を動かすときも試合のタイミング (EffectTimings.MovePiece) を通し、そこからここを呼んで記録を残す
         /// 盤の外や駒のいるマス (自分のいるマスも含む) への移動はゲーム中に普通に試されるので、例外ではなく戻り値で失敗を返し、失敗時は駒の位置を変えない。
         /// 別の駒 (敵の駒) がいるマスへの移動は、入れない (#11 で決定済み) ため失敗として扱う。
         /// 動かせたら、その駒を「一度でも動いた駒」として記録する (<see cref="HasMoved"/>)。
@@ -225,7 +226,7 @@ namespace Chess.Core.Board
 
         /// <summary>
         /// 駒を指定の向きに1マス動かす (<see cref="TryMoveTo"/> で1マス先へ動かすのと同じ)。
-        /// 駒の種類ごとの動ける範囲は見ない。盤の組み立てやテストで使う。ゲームの移動は TurnActions か Match を通す。
+        /// 駒の種類ごとの動ける範囲は見ない。盤の組み立てやテストで使う。ゲームの移動は Match を通す (docs/decisions/0025)
         /// </summary>
         /// <param name="piece">動かす駒。</param>
         /// <param name="direction">進む向き。</param>

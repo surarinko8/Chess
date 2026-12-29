@@ -11,7 +11,7 @@ namespace Chess.Core.Moves
     /// docs/decisions/0021 により、駒の種類ごとのクラスがこのインターフェースを実装する。種類から規則を引くのは <see cref="MoveRules.For"/>。
     /// <para>
     /// 規則は盤の状態 (駒の位置、一度でも動いたか) を読むだけで、盤もコストも変えない。
-    /// 盤の外と駒 (敵味方とも) のいるマスは行き先に含めない。コストが足りるかは見ない (払うのは TurnActions、docs/decisions/0008)。
+    /// 盤の外と駒 (敵味方とも) のいるマスは行き先に含めない。コストが足りるかは見ない (試合の移動では Match が、移動開始時の処理で変わったコストを払う、docs/decisions/0025)
     /// </para>
     /// </summary>
     public interface IMoveRule

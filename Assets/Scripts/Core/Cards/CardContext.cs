@@ -11,6 +11,7 @@ namespace Chess.Core.Cards
     /// (効果の部品が手札・山札・コストに触れるため、docs/decisions/0024) 試合の状態を持つのは試合 (Match) で、ここは使う間だけ指す
     /// 駒と盤だけの場面は、攻撃と回復の範囲や問い合わせを試合なしで確かめるために残している
     /// 試合が作る場面は試合のタイミングにもつなぎ、部品のダメージと回復はタイミングを通る (docs/decisions/0025)
+    /// 前の部品の結果を後の部品が使えるよう、カードを使うあいだの記録 (<see cref="HasHitEnemy"/>) も持つ (docs/decisions/0026)
     /// </summary>
     public sealed class CardContext
     {
@@ -40,6 +41,14 @@ namespace Chess.Core.Cards
         /// 駒と盤だけの場面と、試合の外で作った場面では null
         /// </summary>
         internal EffectTimings Timings { get; }
+
+        /// <summary>
+        /// カードを使うあいだの記録「このカードの攻撃が敵の駒に当たったか」(docs/decisions/0026)
+        /// 攻撃の部品 (<see cref="AttackEffect"/>) が書き、後ろに並べた部品 (祈りの灯火の回復など) が条件 (<see cref="HitEnemyCondition"/>) で読む
+        /// 当たったとは、範囲に敵の駒がいてダメージの対象になったこと (ダメージがタイミングで 0 に減っても当たり、ユーザーの判断)
+        /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
+        /// </summary>
+        public bool HasHitEnemy { get; private set; }
 
         /// <summary>使った駒と盤を指定して作る。</summary>
         /// <param name="user">カードを使った駒。</param>
@@ -86,6 +95,20 @@ namespace Chess.Core.Cards
             User = player.Piece;
             Destination = destination;
             Timings = timings;
+        }
+
+        /// <summary>敵の駒に当たったことを記録する 攻撃の部品が呼ぶ</summary>
+        internal void RecordHitEnemy()
+        {
+            HasHitEnemy = true;
+        }
+
+        /// <summary>
+        /// 使うあいだの記録を消す 同じ場面で使い直したときに、前に使ったときの記録を後の部品が読まないよう、効果を与える前に呼ぶ
+        /// </summary>
+        internal void ClearRecord()
+        {
+            HasHitEnemy = false;
         }
 
         /// <summary>

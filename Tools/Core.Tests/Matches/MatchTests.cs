@@ -576,7 +576,7 @@ namespace Chess.Core.Tests.Matches
             var match = MakeStarted(kind1: PieceKind.Pawn);
 
             Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
-            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(1));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(2));
         }
 
         [Test]

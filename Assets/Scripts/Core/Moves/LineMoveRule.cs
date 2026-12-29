@@ -10,7 +10,7 @@ namespace Chess.Core.Moves
     /// (docs/design/game-design.md「動ける範囲と移動のコスト」、#89)。docs/decisions/0021 により、駒の種類ごとのクラスがこれを継承し、向きと最大の距離だけを決める。
     /// <para>
     /// 途中のマスに駒がいると、その先へは進めない (通り抜けられない)。駒のいるマスと盤の外は行き先に含めない。
-    /// コストは進んだマスの数 × <see cref="CostPerSquare"/>。
+    /// コストは <see cref="GetCost"/> で決める (既定は進んだマスの数 × <see cref="CostPerSquare"/>)。
     /// </para>
     /// </summary>
     public abstract class LineMoveRule : IMoveRule
@@ -35,6 +35,20 @@ namespace Chess.Core.Moves
         /// <param name="directionIndex"><see cref="GetDirections"/> の一覧の中の、向きの位置。</param>
         /// <returns>1 以上のマス数。</returns>
         protected abstract int GetMaxDistance(GameBoard board, Piece piece, int directionIndex);
+
+        /// <summary>
+        /// その向きに distance マス進んだときのコストを返す。既定は進んだマスの数 × <see cref="CostPerSquare"/>。
+        /// 「1マスにつき1」の例外がある駒 (ポーンの最初の2マス) だけが上書きする。
+        /// </summary>
+        /// <param name="board">盤。</param>
+        /// <param name="piece">動かす駒。</param>
+        /// <param name="directionIndex"><see cref="GetDirections"/> の一覧の中の、向きの位置。</param>
+        /// <param name="distance">進んだマス数 (1 以上)。</param>
+        /// <returns>コスト。</returns>
+        protected virtual int GetCost(GameBoard board, Piece piece, int directionIndex, int distance)
+        {
+            return distance * CostPerSquare;
+        }
 
         /// <summary>
         /// 向きごとに、盤の端か駒の手前まで (最大の距離まで) のマスを、近い順に一覧に書く。
@@ -64,7 +78,7 @@ namespace Chess.Core.Moves
                     {
                         break;
                     }
-                    results.Add(new MoveOption(position, distance * CostPerSquare));
+                    results.Add(new MoveOption(position, GetCost(board, piece, i, distance)));
                 }
             }
         }
@@ -75,7 +89,7 @@ namespace Chess.Core.Moves
         /// <param name="board">盤。</param>
         /// <param name="piece">動かす駒。盤上にあること。</param>
         /// <param name="destination">行き先。</param>
-        /// <param name="cost">行けるときは進んだマスの数 × <see cref="CostPerSquare"/>。行けないときは 0。</param>
+        /// <param name="cost">行けるときは <see cref="GetCost"/> のコスト。行けないときは 0。</param>
         /// <returns>行けるなら true。</returns>
         /// <exception cref="ArgumentNullException"><paramref name="board"/> か <paramref name="piece"/> が null のとき。</exception>
         /// <exception cref="ArgumentException">その駒が盤上にないとき。</exception>
@@ -119,7 +133,7 @@ namespace Chess.Core.Moves
                         return false;
                     }
                 }
-                cost = distance * CostPerSquare;
+                cost = GetCost(board, piece, i, distance);
                 return true;
             }
             return false;

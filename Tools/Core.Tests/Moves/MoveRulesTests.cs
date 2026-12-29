@@ -97,14 +97,28 @@ namespace Chess.Core.Tests.Moves
         // ---- ポーン ----
 
         [Test]
-        public void ポーン_最初の移動では前に2マスまでと左右と後ろに1マス_1マスにつき1()
+        public void ポーン_最初の移動では前に2マスまでと左右と後ろに1マス_前に2マスもコスト1()
         {
             var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
 
             Assert.That(Options(board, pawn), Is.EquivalentTo(new[]
             {
-                O(3, 4, 1), O(3, 5, 2), O(2, 3, 1), O(4, 3, 1), O(3, 2, 1),
+                O(3, 4, 1), O(3, 5, 1), O(2, 3, 1), O(4, 3, 1), O(3, 2, 1),
             }));
+        }
+
+        [Test]
+        public void ポーン_最初の移動で前に2マス進むコストは1で_動いたあとは前に1マスだけ()
+        {
+            var (board, pawn) = Single(PieceKind.Pawn, 3, 3);
+            var rule = MoveRules.For(PieceKind.Pawn);
+
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 5), out var cost), Is.True);
+            Assert.That(cost, Is.EqualTo(1));
+            Assert.That(board.TryMoveTo(pawn, new BoardPosition(3, 5)), Is.True);
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 6), out cost), Is.True);
+            Assert.That(cost, Is.EqualTo(1));
+            Assert.That(rule.TryGetMoveCost(board, pawn, new BoardPosition(3, 7), out _), Is.False);
         }
 
         [Test]
@@ -114,7 +128,7 @@ namespace Chess.Core.Tests.Moves
 
             Assert.That(Options(board, pawn), Is.EquivalentTo(new[]
             {
-                O(3, 2, 1), O(3, 1, 2), O(2, 3, 1), O(4, 3, 1), O(3, 4, 1),
+                O(3, 2, 1), O(3, 1, 1), O(2, 3, 1), O(4, 3, 1), O(3, 4, 1),
             }));
         }
 
@@ -147,7 +161,7 @@ namespace Chess.Core.Tests.Moves
             var pawn = Make(PieceKind.Pawn);
             Assert.That(board.TryPlaceInitial(pawn, 3), Is.True);
 
-            Assert.That(Options(board, pawn), Does.Contain(O(3, 2, 2)));
+            Assert.That(Options(board, pawn), Does.Contain(O(3, 2, 1)));
         }
 
         [Test]

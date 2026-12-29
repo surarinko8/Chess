@@ -51,6 +51,15 @@ namespace Chess.Core.Matches
         /// <summary>試合終了時を知らせたか 1 回だけ知らせるために覚えておく</summary>
         private bool _matchEndRaised;
 
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中なら、その移動の部品 途中でなければ null (docs/decisions/0028)
+        /// 途中の状態は手番の人だけが持ち、手番を終える前に必ず終わる (途中は手番を終えられない) ので、プレイヤーの状態ではなく試合が持つ
+        /// </summary>
+        private MoveEffect _followUpMove;
+
+        /// <summary>続きの移動のもとになったカード 2 回目のあとにカード効果適用終了時を知らせるのに使う 途中でなければ null</summary>
+        private TCard _followUpCard;
+
         /// <summary>盤。駒の位置はここだけが持つ (docs/decisions/0007)。</summary>
         public GameBoard Board { get; }
 
@@ -80,6 +89,15 @@ namespace Chess.Core.Matches
 
         /// <summary>試合が終わったか。</summary>
         public bool IsOver => Result.IsOver;
+
+        /// <summary>
+        /// 手番の人が、続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中か (docs/decisions/0028)
+        /// 途中は、2 回目の行き先を選ぶ (<see cref="TryFollowUpMove"/>) か止める (<see cref="StopFollowUpMove"/>) まで、ほかの操作はできない (ユーザーの判断)
+        /// </summary>
+        public bool HasFollowUpMove => _followUpMove != null;
+
+        /// <summary>続きの移動のもとになったカード 画面が何を選んでいるかを見せるのに使う 途中でなければ null</summary>
+        public TCard FollowUpMoveCard => _followUpCard;
 
         /// <summary>
         /// 試合を作る。先攻後攻はここで乱数で決まる (Q-06)。手札を配って手番を始めるのは <see cref="Start"/>。
@@ -234,7 +252,7 @@ namespace Chess.Core.Matches
         /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。</exception>
         public MatchActionResult TryMoveTo(PlayerSide actor, BoardPosition destination)
         {
-            var refusal = CheckActor(actor);
+            var refusal = CheckAction(actor);
             if (refusal != MatchActionResult.Success)
             {
                 return refusal;
@@ -272,7 +290,7 @@ namespace Chess.Core.Matches
         public MatchActionResult TryMove(PlayerSide actor, Direction direction)
         {
             // 断る理由は TryMoveTo でも調べるが、手番でない人 (定義されていない値も含む) の駒の位置を引く前に断るため、先にも調べる。
-            var refusal = CheckActor(actor);
+            var refusal = CheckAction(actor);
             if (refusal != MatchActionResult.Success)
             {
                 return refusal;
@@ -293,7 +311,8 @@ namespace Chess.Core.Matches
         public void GetMoveOptions(List<MoveOption> results)
         {
             if (results == null) throw new ArgumentNullException(nameof(results));
-            if (!IsStarted || IsOver)
+            // 続きの移動を選ぶ途中は通常の移動ができないので、行けるマスもない (docs/decisions/0028)
+            if (!IsStarted || IsOver || HasFollowUpMove)
             {
                 results.Clear();
                 return;
@@ -351,7 +370,7 @@ namespace Chess.Core.Matches
         /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。ドローの結果 (DrawResult) が対応していない値のとき。</exception>
         public MatchActionResult TryDraw(PlayerSide actor)
         {
-            var refusal = CheckActor(actor);
+            var refusal = CheckAction(actor);
             if (refusal != MatchActionResult.Success)
             {
                 return refusal;
@@ -383,22 +402,174 @@ namespace Chess.Core.Matches
         /// </summary>
         /// <param name="actor">操作した人。</param>
         /// <param name="card">使うカード。操作した人の手札にあること。</param>
-        /// <returns>結果。成功以外では手札・捨て札・コストは変わらず、効果も与えない。カード使用時の処理が断ったときは <see cref="MatchActionResult.CannotApply"/></returns>
+        /// <returns>
+        /// 結果 成功以外では手札・捨て札・コストは変わらず、効果も与えない カード使用時の処理が断ったときは <see cref="MatchActionResult.CannotApply"/>
+        /// 行き先を選んで使うカード (<see cref="Card.UsesDestination"/>、移動補助カード) は、行き先を付ける <see cref="TryUseCard(PlayerSide, TCard, BoardPosition)"/> で使う こちらで使うと <see cref="MatchActionResult.CannotApply"/>
+        /// </returns>
         /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき。</exception>
         /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。カードの使用の結果 (PlayResult) が対応していない値のとき。</exception>
         public MatchActionResult TryUseCard(PlayerSide actor, TCard card)
         {
-            // null は呼び出し側の誤りなので、手番かどうかに関係なく止める。
+            return UseCard(actor, card, null);
+        }
+
+        /// <summary>
+        /// 手番の人が、行き先を選んで手札のカードを使う (移動補助カード、docs/decisions/0024 の 3-A、#109)
+        /// 行き先は、カードが出す候補のマス (<see cref="GetCardDestinations"/>) から選ぶ 候補にないマスなら使えない
+        /// 順番と失敗したときに何も変えないことは <see cref="TryUseCard(PlayerSide, TCard)"/> と同じ カードの移動は通常の移動のコストを払わない (カードのコストだけ)
+        /// </summary>
+        /// <param name="actor">操作した人</param>
+        /// <param name="card">使うカード 操作した人の手札にあること</param>
+        /// <param name="destination">行き先のマス</param>
+        /// <returns>
+        /// 結果 成功以外では手札・捨て札・コスト・駒は変わらず、効果も与えない
+        /// 行き先が候補にないとき、カード使用時の処理が断ったとき、行き先を選ばないカードのときは <see cref="MatchActionResult.CannotApply"/>
+        /// </returns>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき カードの使用の結果 (PlayResult) が対応していない値のとき</exception>
+        public MatchActionResult TryUseCard(PlayerSide actor, TCard card, BoardPosition destination)
+        {
+            return UseCard(actor, card, destination);
+        }
+
+        /// <summary>
+        /// 手番の人がカードを使うときの行き先の候補のマスを、呼び出し側のバッファに書く (docs/decisions/0024 の 3-A、#109)
+        /// 画面はこのマスを光らせ、選ばれたマスを <see cref="TryUseCard(PlayerSide, TCard, BoardPosition)"/> に渡す
+        /// 移動開始時の処理が断る行き先は含めない (docs/decisions/0025) 行き先を選ばないカード、試合の前後、続きの移動を選ぶ途中は空にする
+        /// 手札にあるか・コストが足りるか・1 回の手番に 1 枚だけかは見ない (使えるかは使うときに決まる)
+        /// </summary>
+        /// <param name="card">調べるカード</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public void GetCardDestinations(TCard card, List<BoardPosition> results)
+        {
             if (card == null) throw new ArgumentNullException(nameof(card));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            // 続きの移動を選ぶ途中はカードを使えないので、候補も出さない (docs/decisions/0028)
+            if (!IsStarted || IsOver || HasFollowUpMove || !card.UsesDestination)
+            {
+                results.Clear();
+                return;
+            }
+            // 場面は問い合わせのたびに 1 つ作る カードを選んだときに 1 回呼ぶもので、毎フレームではないので docs/decisions/0012 の範囲内
+            // 移動開始時の処理が断る行き先を除けるよう、使うときと同じくタイミングにつなぐ
+            card.GetDestinations(CreateCardContext(card, null), results);
+        }
+
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) の行き先の候補を、呼び出し側のバッファに書く (docs/decisions/0028)
+        /// 候補は今の盤 (1 回目のあとの位置) から出し、移動開始時の処理が断る行き先は含めない 続きの移動を選ぶ途中でなければ空にする
+        /// </summary>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき</exception>
+        public void GetFollowUpMoveDestinations(List<BoardPosition> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (!IsStarted || IsOver || !HasFollowUpMove)
+            {
+                results.Clear();
+                return;
+            }
+            _followUpMove.GetDestinations(CreateCardContext(_followUpCard, null), results);
+        }
+
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) の行き先を選び、手番の人の駒を動かす (docs/decisions/0028)
+        /// コストは払わない (カードのコストは使ったときに払っている) 動かしたら続きの移動は終わり、カード効果適用終了時を知らせる
+        /// </summary>
+        /// <param name="actor">操作した人</param>
+        /// <param name="destination">2 回目の行き先 <see cref="GetFollowUpMoveDestinations"/> の候補から選ぶ</param>
+        /// <returns>
+        /// 結果 成功以外では駒は動かず、続きの移動を選ぶ途中のまま 候補にない行き先は <see cref="MatchActionResult.CannotMove"/>、
+        /// 途中でなければ <see cref="MatchActionResult.NoFollowUpMove"/>
+        /// </returns>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき</exception>
+        public MatchActionResult TryFollowUpMove(PlayerSide actor, BoardPosition destination)
+        {
             var refusal = CheckActor(actor);
             if (refusal != MatchActionResult.Success)
             {
                 return refusal;
             }
+            if (!HasFollowUpMove)
+            {
+                return MatchActionResult.NoFollowUpMove;
+            }
+            // 行き先の確かめと動かし方は 1 回目と同じ移動の部品に任せる (候補の形と移動開始時の断りを見て、カードの移動として動かす)
+            var context = CreateCardContext(_followUpCard, destination);
+            if (!_followUpMove.CanApply(context))
+            {
+                return MatchActionResult.CannotMove;
+            }
+            _followUpMove.Apply(context);
+            FinishFollowUpMove();
+            return MatchActionResult.Success;
+        }
+
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) をせずに止める (「ここで止める」、docs/decisions/0028) カード効果適用終了時を知らせる
+        /// </summary>
+        /// <param name="actor">操作した人</param>
+        /// <returns>結果 途中でなければ <see cref="MatchActionResult.NoFollowUpMove"/></returns>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき</exception>
+        public MatchActionResult StopFollowUpMove(PlayerSide actor)
+        {
+            var refusal = CheckActor(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            if (!HasFollowUpMove)
+            {
+                return MatchActionResult.NoFollowUpMove;
+            }
+            FinishFollowUpMove();
+            return MatchActionResult.Success;
+        }
+
+        /// <summary>続きの移動を終え、もとのカードのカード効果適用終了時を知らせる 2 回目で勝敗が決まったときは試合終了時も知らせる</summary>
+        private void FinishFollowUpMove()
+        {
+            var card = _followUpCard;
+            // 知らせる処理から試合を読んでも途中に見えないよう、先に途中の状態を消す
+            _followUpMove = null;
+            _followUpCard = null;
+            _timings.RaiseCardEffectEnd(GetPlayer(ActivePlayer), card);
+            RaiseMatchEndIfOver();
+        }
+
+        /// <summary>
+        /// 手番の人がカードを使う場面を、試合のタイミングにつないで作る
+        /// 効果の部品が使った人と相手の手札・山札・コストに触れられるよう、両者の状態を入れる (docs/decisions/0024)
+        /// 部品のダメージと回復と移動がタイミングを通るよう、タイミングにつなぐ (docs/decisions/0025)
+        /// </summary>
+        /// <param name="card">使うカード</param>
+        /// <param name="destination">選んだ行き先 選ばないときは null</param>
+        /// <returns>場面</returns>
+        private CardContext CreateCardContext(TCard card, BoardPosition? destination)
+        {
+            return new CardContext(card, GetPlayer(ActivePlayer), GetPlayer(ActivePlayer.Opponent()), Board, destination, _timings);
+        }
+
+        /// <summary>カードを使う 2 つの使い方の共通部分</summary>
+        /// <param name="actor">操作した人</param>
+        /// <param name="card">使うカード</param>
+        /// <param name="destination">選んだ行き先 選ばないときは null</param>
+        /// <returns>結果</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき カードの使用の結果が対応していない値のとき</exception>
+        private MatchActionResult UseCard(PlayerSide actor, TCard card, BoardPosition? destination)
+        {
+            // null は呼び出し側の誤りなので、手番かどうかに関係なく止める
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            var refusal = CheckAction(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
             var player = GetPlayer(actor);
-            // 効果の部品が使った人と相手の手札・山札・コストに触れられるよう、両者の状態を場面に入れる (docs/decisions/0024)
-            // 部品のダメージと回復がタイミングを通るよう、場面を試合のタイミングにつなぐ (docs/decisions/0025)
-            var context = new CardContext(card, player, GetPlayer(actor.Opponent()), Board, null, _timings);
+            // 断る理由を調べたあとなので、操作した人は手番の人
+            var context = CreateCardContext(card, destination);
             if (!_timings.TryGetCardCost(player, card, out var cost))
             {
                 return MatchActionResult.CannotApply;
@@ -407,6 +578,14 @@ namespace Chess.Core.Matches
             switch (playResult)
             {
                 case PlayResult.Success:
+                    // 続きの移動の記録があり 2 回目の候補があれば、2 回目を選ぶ途中にする (docs/decisions/0028)
+                    // 2 回目もカードの効果なので、カード効果適用終了時は 2 回目を選ぶか止めたあとに知らせる
+                    if (context.FollowUpMove != null && !IsOver && context.FollowUpMove.CanApply(CreateCardContext(card, null)))
+                    {
+                        _followUpMove = context.FollowUpMove;
+                        _followUpCard = card;
+                        return MatchActionResult.Success;
+                    }
                     _timings.RaiseCardEffectEnd(player, card);
                     RaiseMatchEndIfOver();
                     return MatchActionResult.Success;
@@ -429,7 +608,7 @@ namespace Chess.Core.Matches
         /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき。</exception>
         public MatchActionResult EndTurn(PlayerSide actor)
         {
-            var refusal = CheckActor(actor);
+            var refusal = CheckAction(actor);
             if (refusal != MatchActionResult.Success)
             {
                 return refusal;
@@ -475,6 +654,22 @@ namespace Chess.Core.Matches
             }
             _matchEndRaised = true;
             _timings.RaiseMatchEnd(GetPlayer(FirstPlayer), GetPlayer(SecondPlayer), Result);
+        }
+
+        /// <summary>
+        /// 移動・ドロー・カードの使用・手番の終了をしてよいかを確かめる 続きの移動を選ぶ途中は、これらの操作を断る (ユーザーの判断、docs/decisions/0028)
+        /// </summary>
+        /// <param name="actor">操作した人</param>
+        /// <returns>してよければ <see cref="MatchActionResult.Success"/>、だめなら断る理由</returns>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前のとき</exception>
+        private MatchActionResult CheckAction(PlayerSide actor)
+        {
+            var refusal = CheckActor(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            return HasFollowUpMove ? MatchActionResult.FollowUpMovePending : MatchActionResult.Success;
         }
 
         /// <summary>操作してよいかを確かめる。試合の終わりを手番より先に見る (終わったあとは誰の操作も断るため)。</summary>

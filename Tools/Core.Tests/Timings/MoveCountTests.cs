@@ -19,8 +19,8 @@ namespace Chess.Core.Tests.Timings
         /// <summary>8×8 の標準の設定</summary>
         private static readonly GameConfig Config = GameConfig.Standard;
 
-        /// <summary>1P (キング) を (3, 1)、2P (キング) を (3, 6) に置き、1P が先攻の試合を始める</summary>
-        private static Match<Card> MakeStarted()
+        /// <summary>1P (キング) を (3, 1)、2P (キング) を (3, 6) に置き、1P が先攻の試合を始める 1P の手札の末尾に cards が入る</summary>
+        private static Match<Card> MakeStarted(params Card[] cards)
         {
             var board = new GameBoard(Config);
             var piece1 = new Piece(PieceKind.King, PlayerSide.Player1, Config);
@@ -28,7 +28,7 @@ namespace Chess.Core.Tests.Timings
             board.Place(piece1, new BoardPosition(3, 1));
             board.Place(piece2, new BoardPosition(3, 6));
             var match = new Match<Card>(Config, board, piece1, piece2,
-                new DeckPile<Card>(Enumerable.Repeat(CardEffectTests.Filler, 10), new CardEffectTests.NoShuffleRandom()),
+                new DeckPile<Card>(Enumerable.Repeat(CardEffectTests.Filler, 10).Concat(cards), new CardEffectTests.NoShuffleRandom()),
                 new DeckPile<Card>(Enumerable.Repeat(CardEffectTests.Filler, 10), new CardEffectTests.NoShuffleRandom()),
                 new FixedCostSupply(10), PlayerSide.Player1);
             match.Start();
@@ -54,6 +54,19 @@ namespace Chess.Core.Tests.Timings
 
             Assert.That(match.GetPlayer(PlayerSide.Player1).MovesThisTurn, Is.EqualTo(2));
             Assert.That(match.GetPlayer(PlayerSide.Player2).MovesThisTurn, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void カードによる移動も数える()
+        {
+            // 「この手番に移動していれば」は通常の移動もカードによる移動も数える (ユーザーの判断、docs/decisions/0026)
+            var ruts = CardCatalog.Get(CardCatalog.RookIronRuts);
+            var match = MakeStarted(ruts);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, ruts, new BoardPosition(3, 3)), Is.EqualTo(MatchActionResult.Success));
+            match.TryMove(PlayerSide.Player1, Direction.Up);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).MovesThisTurn, Is.EqualTo(2));
         }
 
         [Test]

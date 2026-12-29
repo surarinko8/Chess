@@ -12,6 +12,7 @@ namespace Chess.Core.Cards
         /// <summary>
         /// 手札のカードを使う。順番は「効果を与えられるか確かめる → コストを払って捨て札に置く → 効果を与える」(#21 で決定)。
         /// 効果を与えられないとき・手札にないとき・コストが足りないときは、手札・捨て札・コストを変えず、効果も与えない。
+        /// 行き先を使うカード (<see cref="Card.UsesDestination"/>) に場面の行き先がないときと、使わないカードに行き先があるときも、効果を与えられないとして扱う (#109)
         /// </summary>
         /// <typeparam name="TCard">手札のカードの型。ジェネリックにしているのは、カードの型を引数に持つ呼び出し側
         /// (#23 の Match&lt;TCard&gt; など) が where TCard : Card を付けるだけで呼べるようにするため。</typeparam>
@@ -54,6 +55,12 @@ namespace Chess.Core.Cards
                 throw new ArgumentException("場面のカードと使うカードが違う", nameof(context));
             }
 
+            // 行き先を使うカードは行き先を付けて、使わないカードは付けずに使う (docs/decisions/0024 の 3-A、#109)
+            // 行き先を選ぶ前の場面でも CanApply は「候補があるか」で true になるので、ここで行き先の有無を先に見る
+            if (card.UsesDestination != context.Destination.HasValue)
+            {
+                return PlayResult.CannotApply;
+            }
             // 効果を与えられるかを先に確かめる。払った後に与えられないと分かると、コストと手札を元に戻す処理が要るため。
             if (!card.CanApply(context))
             {

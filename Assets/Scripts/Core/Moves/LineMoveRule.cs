@@ -30,7 +30,7 @@ namespace Chess.Core.Moves
         protected abstract (int X, int Y)[] GetDirections(PlayerSide owner);
 
         /// <summary>その向きに進める最大のマス数を返す。上限がなければ <see cref="Unlimited"/>。</summary>
-        /// <param name="board">盤。一度でも動いたかを読む駒のために渡す。</param>
+        /// <param name="board">盤。駒のいる行などを読む駒のために渡す。</param>
         /// <param name="piece">動かす駒。</param>
         /// <param name="directionIndex"><see cref="GetDirections"/> の一覧の中の、向きの位置。</param>
         /// <returns>1 以上のマス数。</returns>

@@ -10,7 +10,7 @@ namespace Chess.Core.Board
     /// docs/decisions/0007 により、駒の位置は盤だけが持ち (駒は位置を持たない)、駒は参照そのもので区別する。
     /// 別の駒がいるマスへの配置・移動は、敵の駒がいるマスには入れない (#11 で決定済み) ため、失敗とする。
     /// 移動のコストは扱わない (試合の移動では Match が払う、docs/decisions/0008、0019)。初期配置は TryPlaceInitial で、持ち主の手前の列 (PlayerSideExtensions) にだけ置ける (#39)。
-    /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89)。盤は、空いたマスへ動かすことと、一度でも動いた駒の記録 (ポーンの最初の移動に使う) だけを持つ (docs/decisions/0021)。
+    /// 駒の種類ごとの動ける範囲も扱わない (駒の種類ごとの移動の規則 IMoveRule が決める、#89)。盤は、空いたマスへ動かすことと、駒の入れ替え (#109) だけを持つ (docs/decisions/0021)。
     /// </summary>
     public sealed class GameBoard
     {
@@ -19,7 +19,7 @@ namespace Chess.Core.Board
 
         /// <summary>
         /// 駒のいるマスから駒への対応。マスの駒を素早く引くために持つ。
-        /// _positions と同じ情報の逆引きなので、書き換えは Place と TryMoveTo の中で両方同時に行う。
+        /// _positions と同じ情報の逆引きなので、書き換えは Place・TryMoveTo・Swap の中で両方同時に行う
         /// </summary>
         private readonly Dictionary<BoardPosition, Piece> _occupants = new Dictionary<BoardPosition, Piece>();
 
@@ -200,6 +200,39 @@ namespace Chess.Core.Board
             _occupants[destination] = piece;
             _positions[piece] = destination;
             return true;
+        }
+
+        /// <summary>
+        /// 2 つの駒の位置を入れ替える (入れ替えの仮面、#109、docs/decisions/0028)
+        /// 駒のいるマスへは <see cref="TryMoveTo"/> で動かせないので、別の操作にしている
+        /// 入れ替えは移動として扱わない (ユーザーの判断) ゲームの入れ替えは Match を通す
+        /// 呼び出し側の誤りだけで失敗するので、戻り値ではなく例外にする
+        /// </summary>
+        /// <param name="first">入れ替える駒</param>
+        /// <param name="second">入れ替える相手の駒</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        /// <exception cref="ArgumentException">どちらかの駒が盤上にないとき、2 つが同じ駒のとき</exception>
+        public void Swap(Piece first, Piece second)
+        {
+            RequirePiece(first);
+            RequirePiece(second);
+            if (ReferenceEquals(first, second))
+            {
+                throw new ArgumentException("同じ駒どうしは入れ替えられない", nameof(second));
+            }
+            if (!_positions.TryGetValue(first, out var firstPosition))
+            {
+                throw new ArgumentException("その駒は盤上にない", nameof(first));
+            }
+            if (!_positions.TryGetValue(second, out var secondPosition))
+            {
+                throw new ArgumentException("その駒は盤上にない", nameof(second));
+            }
+            // 逆引きの辞書も同時に書き換える (_positions と _occupants は同じ情報の表裏)
+            _positions[first] = secondPosition;
+            _positions[second] = firstPosition;
+            _occupants[secondPosition] = first;
+            _occupants[firstPosition] = second;
         }
 
         /// <summary>

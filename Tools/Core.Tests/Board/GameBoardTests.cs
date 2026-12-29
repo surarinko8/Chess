@@ -299,5 +299,43 @@ namespace Chess.Core.Tests.Board
             Assert.That(board.Pieces, Is.SameAs(view));
             Assert.That(view is System.Collections.Generic.IDictionary<Piece, BoardPosition>, Is.False);
         }
+    
+
+        [Test]
+        public void Swap_2つの駒の位置を入れ替える()
+        {
+            // 入れ替えの仮面が使う 駒のいるマスへは TryMoveTo で動かせないので、入れ替えは別の操作にする (docs/decisions/0028)
+            var board = CreateBoard();
+            var a = CreatePiece(PlayerSide.Player1);
+            var b = CreatePiece(PlayerSide.Player2);
+            board.Place(a, new BoardPosition(0, 0));
+            board.Place(b, new BoardPosition(3, 2));
+
+            board.Swap(a, b);
+
+            Assert.That(board.TryGetPosition(a, out var posA) && posA == new BoardPosition(3, 2), Is.True);
+            Assert.That(board.TryGetPosition(b, out var posB) && posB == new BoardPosition(0, 0), Is.True);
+            Assert.That(board.TryGetPieceAt(new BoardPosition(3, 2), out var atA) && atA == a, Is.True);
+            Assert.That(board.TryGetPieceAt(new BoardPosition(0, 0), out var atB) && atB == b, Is.True);
+        }
+
+        [Test]
+        public void Swap_nullや盤上にない駒や同じ駒なら例外で_位置は変わらない()
+        {
+            var board = CreateBoard();
+            var a = CreatePiece(PlayerSide.Player1);
+            var b = CreatePiece(PlayerSide.Player2);
+            var outside = CreatePiece(PlayerSide.Player2);
+            board.Place(a, new BoardPosition(0, 0));
+            board.Place(b, new BoardPosition(3, 2));
+
+            Assert.Throws<ArgumentNullException>(() => board.Swap(null, b));
+            Assert.Throws<ArgumentNullException>(() => board.Swap(a, null));
+            Assert.Throws<ArgumentException>(() => board.Swap(a, outside));
+            Assert.Throws<ArgumentException>(() => board.Swap(a, a));
+
+            Assert.That(board.TryGetPosition(a, out var posA) && posA == new BoardPosition(0, 0), Is.True);
+            Assert.That(board.TryGetPosition(b, out var posB) && posB == new BoardPosition(3, 2), Is.True);
+        }
     }
 }

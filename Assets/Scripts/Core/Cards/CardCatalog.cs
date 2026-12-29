@@ -7,7 +7,7 @@ namespace Chess.Core.Cards
     /// カードの ID (docs/design/game-design.md「カード一覧」の ID) からカードを引く一覧 (#107)
     /// カードの定義はここ 1 か所で作り、同じ ID には同じインスタンスを返す (docs/decisions/0018 の 3-A、デッキの検査は参照で数える)
     /// カードは作った後に変わらないので、試合やデッキをまたいで共有してよい コスト・ダメージ・回復量は仕様書の一覧の値 (目安、Q-03 が決まってから調整)
-    /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚入れた 移動補助・しばらく続く効果のカードは #109、#110 で足す
+    /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた しばらく続く効果のカードは #110 で足す
     /// </summary>
     public static class CardCatalog
     {
@@ -70,6 +70,51 @@ namespace Chess.Core.Cards
 
         /// <summary>つむじ風 (共通・攻撃・コスト 2) 2 マス離れた輪 (5×5 の外側の 16 マス) にダメージ 2</summary>
         public const string CommonWhirlwind = "common-whirlwind";
+
+        /// <summary>行軍の太鼓 (ポーン・移動補助・コスト 2) 斜め前の左か右へ 1 マス進む (行き先が空いていること)、そのあと 1 枚引く</summary>
+        public const string PawnWarDrum = "pawn-war-drum";
+
+        /// <summary>
+        /// 千鳥足の行軍 (ポーン・移動補助・コスト 3) 斜め前の左か右へ 1 マス進み、続けてもう一度斜め前の左か右へ 1 マス進んでよい (それぞれ行き先が空き、2 回とも数える)
+        /// 2 回目は 2 段階で選び、選ぶか止めるまでほかの操作はできない (ユーザーの判断、docs/decisions/0028)
+        /// </summary>
+        public const string PawnZigzagMarch = "pawn-zigzag-march";
+
+        /// <summary>峠越え (ナイト・移動補助・コスト 1) L 字で 1 回移動する (間の駒は飛び越える、敵の駒がいるマスは選べない)</summary>
+        public const string KnightMountainPass = "knight-mountain-pass";
+
+        /// <summary>退き駆け (ナイト・移動補助・コスト 2) L 字のうち後ろの 4 マスへ移動する (飛び越える、止まるマスは空き)、移動したら 1 枚引く</summary>
+        public const string KnightRetreat = "knight-retreat";
+
+        /// <summary>陽動の蹄 (ナイト・移動補助・コスト 2) L 字で移動する (止まるマスは空き)、移動する前にいたマスのまわり 8 マスの相手の駒に 2 ダメージ</summary>
+        public const string KnightFeint = "knight-feint";
+
+        /// <summary>回廊の曲がり角 (ビショップ・移動補助・コスト 1) 上下左右のどれか 1 方向へ 1 マス進む (行き先が空いていること)</summary>
+        public const string BishopCloisterTurn = "bishop-cloister-turn";
+
+        /// <summary>祈りの一歩 (ビショップ・移動補助・コスト 2) 上下左右のどれか 1 方向へ 1 マス進む (行き先が空いていること)、そのあと 1 枚引く</summary>
+        public const string BishopPrayerStep = "bishop-prayer-step";
+
+        /// <summary>鉄の轍 (ルーク・移動補助・コスト 1) 上下左右のどれか 1 方向へまっすぐ 3 マスまで進む (途中に駒があればその手前まで)</summary>
+        public const string RookIronRuts = "rook-iron-ruts";
+
+        /// <summary>攻城塔 (ルーク・移動補助・コスト 3) 上下左右のどれか 1 方向へまっすぐ 2 マスまで進む (手前まで)、進んだ先の上下左右の隣の相手の駒にダメージ 3</summary>
+        public const string RookSiegeTower = "rook-siege-tower";
+
+        /// <summary>
+        /// 入れ替えの仮面 (クイーン・移動補助・コスト 4) 自分の駒と相手の駒の位置を入れ替える、1 回の手番に 1 枚だけ
+        /// 対象は選ばせず、入れ替えは移動として扱わない (ユーザーの判断、docs/decisions/0028)
+        /// </summary>
+        public const string QueenMasks = "queen-masks";
+
+        /// <summary>王の抜け道 (キング・移動補助・コスト 5) 盤の空いているマスのどこへでも移動する、1 回の手番に 1 枚だけ</summary>
+        public const string KingSecretPassage = "king-secret-passage";
+
+        /// <summary>斜めの抜け道 (共通・移動補助・コスト 1) 斜めに 1 マス移動する</summary>
+        public const string CommonHiddenPath = "common-hidden-path";
+
+        /// <summary>渡し舟 (共通・移動補助・コスト 1) 上下左右のどれか 1 方向へ 2 マス先へ移動する (間の駒は飛び越える、止まるマスは空き)</summary>
+        public const string CommonFerry = "common-ferry";
 
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
@@ -140,6 +185,51 @@ namespace Chess.Core.Cards
                 [KingFireworks] = new AttackCard("祝祭の花火", 7, DeckType.King, RangeShapes.WholeBoard(), 5, true),
                 [CommonLogs] = new AttackCard("転がる丸太", 2, DeckType.Common, RangeShapes.ForwardRow(2), 2, false),
                 [CommonWhirlwind] = new AttackCard("つむじ風", 2, DeckType.Common, RangeShapes.Ring(2), 2, false),
+
+                // 移動補助カード (#109) 行き先はカードが出す候補のマスから選ぶ (docs/decisions/0024 の 3-A) 入れ替えの仮面だけは選ばない
+                // 移動のあとに起きる効果 (引く・ダメージ) は移動の部品の後ろに並べ、動いたあとの位置や記録を読む (docs/decisions/0026 の 1-A)
+                [PawnWarDrum] = new MoveSupportCard("行軍の太鼓", 2, DeckType.Pawn, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.ForwardDiagonalStep()), new DrawEffect(1),
+                }),
+                // 2 回目は続きの移動として記録し、試合が 2 回目を選ぶ途中の状態にする (docs/decisions/0028)
+                [PawnZigzagMarch] = new MoveSupportCard("千鳥足の行軍", 3, DeckType.Pawn, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.ForwardDiagonalStep()), new FollowUpMoveEffect(new MoveEffect(MoveShapes.ForwardDiagonalStep())),
+                }),
+                [KnightMountainPass] = new MoveSupportCard("峠越え", 1, DeckType.Knight, new CardEffect[] { new MoveEffect(MoveShapes.KnightMoves()) }),
+                [KnightRetreat] = new MoveSupportCard("退き駆け", 2, DeckType.Knight, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.KnightBackward()), new DrawEffect(1),
+                }),
+                // ダメージの範囲は移動の部品が書いた「移動する前にいたマス」を中心にする
+                [KnightFeint] = new MoveSupportCard("陽動の蹄", 2, DeckType.Knight, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.KnightMoves()), new AttackEffect(RangeShapes.AroundMoveOrigin(), 2, false),
+                }),
+                [BishopCloisterTurn] = new MoveSupportCard("回廊の曲がり角", 1, DeckType.Bishop, new CardEffect[] { new MoveEffect(MoveShapes.Orthogonal(1)) }),
+                [BishopPrayerStep] = new MoveSupportCard("祈りの一歩", 2, DeckType.Bishop, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.Orthogonal(1)), new DrawEffect(1),
+                }),
+                [RookIronRuts] = new MoveSupportCard("鉄の轍", 1, DeckType.Rook, new CardEffect[] { new MoveEffect(MoveShapes.OrthogonalLine(3)) }),
+                // ダメージの範囲は使った駒からの相対なので、移動のあとに並べると進んだ先の隣になる
+                [RookSiegeTower] = new MoveSupportCard("攻城塔", 3, DeckType.Rook, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.OrthogonalLine(2)), new AttackEffect(RangeShapes.OrthogonalNeighbors(), 3, false),
+                }),
+                // 対象は相手の駒に決まっているので行き先を選ばない 移動ではなく位置の入れ替え (docs/decisions/0028)
+                [QueenMasks] = new MoveSupportCard("入れ替えの仮面", 4, DeckType.Queen, new CardEffect[]
+                {
+                    new OncePerTurnEffect(), new SwapWithOpponentEffect(),
+                }),
+                // 1 回の手番に 1 枚だけの条件を先頭に置き、使えないときに盤のすべてのマスを確かめなくて済むようにする
+                [KingSecretPassage] = new MoveSupportCard("王の抜け道", 5, DeckType.King, new CardEffect[]
+                {
+                    new OncePerTurnEffect(), new MoveEffect(MoveShapes.AnyFreeSquare()),
+                }),
+                [CommonHiddenPath] = new MoveSupportCard("斜めの抜け道", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.DiagonalStep()) }),
+                [CommonFerry] = new MoveSupportCard("渡し舟", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.Orthogonal(2)) }),
             };
         }
     }

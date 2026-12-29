@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Chess.Core.Board;
 
 namespace Chess.Core.Cards
 {
@@ -23,6 +25,26 @@ namespace Chess.Core.Cards
                 throw new ArgumentNullException(nameof(context));
             }
             return true;
+        }
+
+        /// <summary>
+        /// この部品が、選んだ行き先 (<see cref="CardContext.Destination"/>) を使うか 既定では使わない
+        /// 使う部品 (移動の <see cref="MoveEffect"/>) を持つカードは、行き先を選んで使う (docs/decisions/0024 の 3-A、#109)
+        /// </summary>
+        public virtual bool UsesDestination => false;
+
+        /// <summary>
+        /// 行き先の候補のマスを、呼び出し側のバッファに書く 状態は変えない 既定では候補がない (空にする)
+        /// 行き先を使う部品 (<see cref="UsesDestination"/> が true) が上書きする
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public virtual void GetDestinations(CardContext context, List<BoardPosition> results)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
         }
 
         /// <summary>

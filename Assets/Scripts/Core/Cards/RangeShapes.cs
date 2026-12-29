@@ -15,11 +15,7 @@ namespace Chess.Core.Cards
         /// <returns>範囲</returns>
         public static AttackRange KnightMoves()
         {
-            return new RelativeRange(new[]
-            {
-                new RangeOffset(2, 1), new RangeOffset(2, -1), new RangeOffset(1, 2), new RangeOffset(1, -2),
-                new RangeOffset(-1, 2), new RangeOffset(-1, -2), new RangeOffset(-2, 1), new RangeOffset(-2, -1),
-            });
+            return new RelativeRange(KnightOffsets);
         }
 
         /// <summary>ナイトの動きのうち前寄りの 4 マス (前方へ 2・左右へ 1 の 2 マスと、前方へ 1・左右へ 2 の 2 マス)</summary>
@@ -61,6 +57,25 @@ namespace Chess.Core.Cards
         public static AttackRange OrthogonalLines()
         {
             return new RayRange(Orthogonals);
+        }
+
+        /// <summary>上下左右の隣の 4 マス (攻城塔の「進んだ先で上下左右の隣」、#109)</summary>
+        /// <returns>範囲</returns>
+        public static AttackRange OrthogonalNeighbors()
+        {
+            return new RelativeRange(Orthogonals);
+        }
+
+        /// <summary>
+        /// カードで移動する前にいたマスのまわり 8 マス (陽動の蹄、#109) 移動の部品が場面に書いた「移動する前にいたマス」(<see cref="CardContext.MoveOrigin"/>) を中心にする
+        /// 移動の部品より後ろに並べる (docs/decisions/0026 の 1-A)
+        /// </summary>
+        /// <returns>範囲</returns>
+        public static AttackRange AroundMoveOrigin()
+        {
+            var offsets = new List<RangeOffset>(Orthogonals);
+            offsets.AddRange(Diagonals);
+            return new MoveOriginRange(offsets);
         }
 
         /// <summary>斜め隣の 4 マス</summary>
@@ -179,14 +194,21 @@ namespace Chess.Core.Cards
             return new WholeBoardRange();
         }
 
-        /// <summary>上下左右の 1 歩 (前方・後方・右・左)</summary>
-        private static readonly RangeOffset[] Orthogonals =
+        /// <summary>ナイトの動き (L 字) の 8 マスへの相対位置 前寄りから順に並べる 移動補助カードの形 (<see cref="MoveShapes"/>) も使う</summary>
+        internal static readonly RangeOffset[] KnightOffsets =
+        {
+            new RangeOffset(2, 1), new RangeOffset(2, -1), new RangeOffset(1, 2), new RangeOffset(1, -2),
+            new RangeOffset(-1, 2), new RangeOffset(-1, -2), new RangeOffset(-2, 1), new RangeOffset(-2, -1),
+        };
+
+        /// <summary>上下左右の 1 歩 (前方・後方・右・左) 移動補助カードの形 (<see cref="MoveShapes"/>) も使う</summary>
+        internal static readonly RangeOffset[] Orthogonals =
         {
             new RangeOffset(1, 0), new RangeOffset(-1, 0), new RangeOffset(0, 1), new RangeOffset(0, -1),
         };
 
-        /// <summary>斜めの 1 歩 (右前・左前・右後ろ・左後ろ)</summary>
-        private static readonly RangeOffset[] Diagonals =
+        /// <summary>斜めの 1 歩 (右前・左前・右後ろ・左後ろ) 移動補助カードの形 (<see cref="MoveShapes"/>) も使う</summary>
+        internal static readonly RangeOffset[] Diagonals =
         {
             new RangeOffset(1, 1), new RangeOffset(1, -1), new RangeOffset(-1, 1), new RangeOffset(-1, -1),
         };

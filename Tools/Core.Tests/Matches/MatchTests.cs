@@ -571,7 +571,7 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
-        public void 移動_ポーンは最初の移動で前に2マス進める()
+        public void 移動_ポーンは一番手前の行から前に2マス進み_コストは1()
         {
             var match = MakeStarted(kind1: PieceKind.Pawn);
 

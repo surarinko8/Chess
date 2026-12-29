@@ -7,7 +7,7 @@
 ```
 Assets/Scripts/
 ├── Core/            ルール (Chess.Core.asmdef, noEngineReferences: true)
-│   ├── Board/       盤・座標・移動 (空いたマスへ動かすことと、一度でも動いた駒の記録)
+│   ├── Board/       盤・座標・移動 (空いたマスへ動かすことと、入れ替え)
 │   ├── Moves/       駒の種類ごとの移動の規則 (行き先とコスト。IMoveRule を種類ごとのクラスが実装する, docs/decisions/0021)
 │   ├── Timings/     カードの効果が働くタイミング (EffectTiming の 13 個) と、欄を読んで効果を働かせる処理 (TimingRule を継承し、試合ごとに固定の一覧に並べる, docs/decisions/0025)
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など

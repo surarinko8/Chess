@@ -17,7 +17,7 @@ namespace Chess.Core.Matches
     /// 手番でない人の操作と、試合が終わったあとの操作は断る。画面・CPU・オンラインは、操作した人 (<see cref="PlayerSide"/>) を付けて呼ぶ。
     /// <para>
     /// 盤は初期配置が済んだものを受け取る (初期配置の順番は Q-08 で未決定)。1 ターンのコストの量は未決定 (Q-03) なので <see cref="ICostSupply"/> で外から渡す。
-    /// カードの使用は #21 の <see cref="CardActions.TryUse"/> に任せる (docs/decisions/0018)。
+    /// カードの使用は <see cref="CardActions.TryUseWithCost"/> に任せ、カード使用時の処理で変わったコストを払う (docs/decisions/0018、0025)
     /// 移動の行き先とコストは、駒の種類ごとの移動の規則 (<see cref="MoveRules"/>) で決まる (#89、docs/decisions/0021)。
     /// </para>
     /// <para>

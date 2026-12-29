@@ -65,6 +65,8 @@ namespace Chess.Core.Cards
                 return played;
             }
             // 捨て札に置いてから効果を与える。ドローする効果などで、使ったカードの分だけ手札が空いた状態にするため (#21 で決定)。
+            // 使うあいだの記録は、同じ場面で使い直したときに前の結果が残らないよう、効果を与える直前に消す (docs/decisions/0026)
+            context.ClearRecord();
             card.Apply(context);
             return PlayResult.Success;
         }

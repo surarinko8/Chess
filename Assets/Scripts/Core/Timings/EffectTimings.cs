@@ -47,7 +47,7 @@ namespace Chess.Core.Timings
             _player1 = player1;
             _player2 = player2;
             // 既定の処理を先に並べる 足した処理からは、既定の処理が欄を変えたあとの値が見える
-            var rules = new List<TimingRule> { new HealCountRule() };
+            var rules = new List<TimingRule> { new HealCountRule(), new MoveCountRule() };
             if (extraRules != null)
             {
                 foreach (var rule in extraRules)

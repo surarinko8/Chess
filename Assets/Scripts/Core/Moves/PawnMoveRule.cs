@@ -5,23 +5,24 @@ namespace Chess.Core.Moves
 {
     /// <summary>
     /// ポーンの移動の規則 (docs/design/game-design.md「動ける範囲と移動のコスト」「特殊能力」、#89、docs/decisions/0021)。
-    /// 前 (相手のいる向き) に1マス。その駒の最初の移動だけ前に2マスまで。特殊能力で左右と後ろにも1マス。
-    /// コストは1マスにつき1。ただし最初の移動で前に2マス進むときも1 (#123)。
+    /// 前 (相手のいる向き) に1マス。自分から見て一番手前の行にいるときだけ前に2マスまで。特殊能力で左右と後ろにも1マス。
+    /// コストは1マスにつき1。ただし一番手前の行から前に2マス進むときも1 (#123)。
     /// <para>
-    /// 「最初の移動」かは、盤の記録 (<see cref="GameBoard.HasMoved"/>) で決める。初期配置は数えず、カードの効果による移動も数える (docs/decisions/0021)。
+    /// 「一番手前の行にいるか」は駒の今いる行で決める (<see cref="PlayerSideExtensions.GetHomeRow(PlayerSide, int)"/>、盤の高さから求めるので盤の広さに合う)。
+    /// 初期配置は一番手前の行なので置いた直後から2マス進め、後ろに戻って一番手前の行に着けばまた2マス進める (#123)。
     /// 前に2マス進むときも、1マス目に駒がいれば通り抜けられない。
     /// 行き先の並びは、前・左・右・後ろの向きの順 (左右は駒から見た向き) で、前の中は近い順。
     /// </para>
     /// </summary>
     public sealed class PawnMoveRule : LineMoveRule
     {
-        /// <summary>その駒の最初の移動で、前に進める最大のマス数。</summary>
+        /// <summary>一番手前の行にいるときに、前に進める最大のマス数。</summary>
         public const int FirstMoveForwardDistance = 2;
 
-        /// <summary>最初の移動のあとの前と、左右・後ろに進める最大のマス数。</summary>
+        /// <summary>一番手前の行にいないときの前と、左右・後ろに進める最大のマス数。</summary>
         public const int StepDistance = 1;
 
-        /// <summary>最初の移動で前に2マス進むときのコスト。仕様の例外で、1マスにつき1 (<see cref="LineMoveRule.CostPerSquare"/>) の2倍にならない。</summary>
+        /// <summary>一番手前の行から前に2マス進むときのコスト。仕様の例外で、1マスにつき1 (<see cref="LineMoveRule.CostPerSquare"/>) の2倍にならない。</summary>
         public const int FirstMoveDoubleStepCost = 1;
 
         /// <summary><see cref="GetDirections"/> の一覧の中の、前の向きの位置。</summary>
@@ -44,21 +45,21 @@ namespace Chess.Core.Moves
             return owner.GetForward() == Direction.Up ? UpwardDirections : DownwardDirections;
         }
 
-        /// <summary>前は、まだ一度も動いていなければ2マス、動いたあとは1マス。左右と後ろは1マス。</summary>
-        /// <param name="board">盤。駒が一度でも動いたかを読む。</param>
+        /// <summary>前は、自分から見て一番手前の行にいれば2マス、いなければ1マス。左右と後ろは1マス。</summary>
+        /// <param name="board">盤。駒のいる行と盤の高さを読む。</param>
         /// <param name="piece">動かす駒。</param>
         /// <param name="directionIndex">向きの位置。</param>
         /// <returns>進める最大のマス数。</returns>
         protected override int GetMaxDistance(GameBoard board, Piece piece, int directionIndex)
         {
-            if (directionIndex == ForwardIndex && !board.HasMoved(piece))
+            if (directionIndex == ForwardIndex && IsOnHomeRow(board, piece))
             {
                 return FirstMoveForwardDistance;
             }
             return StepDistance;
         }
 
-        /// <summary>前に2マス進むとき (最初の移動でだけ可能) は <see cref="FirstMoveDoubleStepCost"/>。それ以外は1マスにつき1。</summary>
+        /// <summary>前に2マス進むとき (一番手前の行からだけ可能) は <see cref="FirstMoveDoubleStepCost"/>。それ以外は1マスにつき1。</summary>
         /// <param name="board">盤。</param>
         /// <param name="piece">動かす駒。</param>
         /// <param name="directionIndex">向きの位置。</param>
@@ -66,12 +67,22 @@ namespace Chess.Core.Moves
         /// <returns>コスト。</returns>
         protected override int GetCost(GameBoard board, Piece piece, int directionIndex, int distance)
         {
-            // 2マス進めるのは最初の移動の前方だけなので、前方で2マスなら最初の移動と決まる
+            // 2マス進めるのは一番手前の行の前方だけなので、前方で2マスなら一番手前の行からと決まる
             if (directionIndex == ForwardIndex && distance == FirstMoveForwardDistance)
             {
                 return FirstMoveDoubleStepCost;
             }
             return base.GetCost(board, piece, directionIndex, distance);
+        }
+
+        /// <summary>駒が、持ち主から見て一番手前の行にいるか。</summary>
+        /// <param name="board">盤。</param>
+        /// <param name="piece">調べる駒。盤上にあること。</param>
+        /// <returns>一番手前の行にいれば true。</returns>
+        private static bool IsOnHomeRow(GameBoard board, Piece piece)
+        {
+            board.TryGetPosition(piece, out var position);
+            return position.Y == piece.Owner.GetHomeRow(board.Height);
         }
     }
 }

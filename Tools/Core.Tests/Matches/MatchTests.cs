@@ -580,18 +580,18 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
-        public void 移動_ポーンは一度移動したあとは前に2マス進めない()
+        public void 移動_ポーンは一番手前の行を出たあとは前に2マス進めない()
         {
             var match = MakeStarted(supply: new FixedCostSupply(5), kind1: PieceKind.Pawn);
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 0)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 1)), Is.EqualTo(MatchActionResult.Success));
 
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3)), Is.EqualTo(MatchActionResult.CannotMove));
 
-            // 次の手番になっても、最初の移動は済んでいる
+            // 次の手番になっても、一番手前の行にいなければ1マスだけ
             match.EndTurn(PlayerSide.Player1);
             match.EndTurn(PlayerSide.Player2);
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 2)), Is.EqualTo(MatchActionResult.CannotMove));
-            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 1)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 3)), Is.EqualTo(MatchActionResult.CannotMove));
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.Success));
         }
 
         [Test]

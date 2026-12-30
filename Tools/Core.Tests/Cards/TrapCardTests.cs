@@ -699,6 +699,29 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
+        public void 女王の扇で斜め前へ動かされたポーンは持ち主の斜め前の回数に数え_通常の移動には数えない()
+        {
+            // だれが動かしても動いた駒の持ち主に数える (ユーザーの判断、#120) 扇の移動はカードによる移動なので、通常の移動の回数と移動のコストには入らない (#120)
+            // 罠のダメージは数える欄に触れない
+            var rose = Get(CardCatalog.QueenPoisonRose);
+            var fan = Get(CardCatalog.QueenFan);
+            var match = Start(PieceKind.Queen, (2, 3), PieceKind.Pawn, (3, 6), new[] { fan, rose }, new Card[0]);
+            match.TryUseCard(PlayerSide.Player1, rose, At(4, 5));
+
+            // 2P から見て (3, 6) から (4, 5) は斜め前
+            Assert.That(match.TryUseCard(PlayerSide.Player1, fan, At(4, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            var user = match.GetPlayer(PlayerSide.Player1);
+            var victim = match.GetPlayer(PlayerSide.Player2);
+            Assert.That(victim.Piece.Health.Current, Is.EqualTo(Max - 3));
+            Assert.That(victim.ForwardDiagonalSteps, Is.EqualTo(1));
+            Assert.That(user.ForwardDiagonalSteps, Is.EqualTo(0));
+            Assert.That(user.NormalMovesThisTurn, Is.EqualTo(0));
+            Assert.That(user.MoveCostThisTurn, Is.EqualTo(0));
+            Assert.That(victim.NormalMovesThisTurn, Is.EqualTo(0));
+        }
+
+        [Test]
         public void 女王の扇は空いていないマスへは動かせない()
         {
             var fan = Get(CardCatalog.QueenFan);

@@ -56,7 +56,7 @@ namespace Chess.Core.Timings
             // 罠でかかる毒の薔薇の +1 はコストを足すので、置き換える鉛の足枷の後ろに並べる (#134)
             var rules = new List<TimingRule>
             {
-                new HealCountRule(), new MoveCountRule(),
+                new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
                 new LeadShackleRule(), new MoveCostIncreaseRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
                 new AttackDamageBonusRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
                 new PendingLastingEffectRule(), new MoveLockRule(), new MoveSupportBanRule(), new TrapRule(this),
@@ -248,7 +248,9 @@ namespace Chess.Core.Timings
         /// </summary>
         /// <param name="source">ダメージを与えるプレイヤー</param>
         /// <param name="target">ダメージを受ける駒</param>
-        /// <param name="amount">元のダメージの量 1 以上</param>
+        /// <param name="amount">
+        /// 元のダメージの量 0 以上 0 でも与えるとき・受けるときを通す (元のダメージが 0 の攻撃にも「次の攻撃 +2」を効かせる、ユーザーの判断、#120)
+        /// </param>
         /// <param name="card">もとになったカード なければ null</param>
         internal void DealDamage(CardPlayer source, Piece target, int amount, Card card)
         {

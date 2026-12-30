@@ -46,6 +46,13 @@ namespace Chess.Presentation.Board
         private Material selectedMaterial;
 
         /// <summary>
+        /// 選んだ攻撃カードの範囲のマスに重ねる板のマテリアル (Okabe-Ito の Vermillion #D55E00、半透明、Issue #26)
+        /// 移動の青と見分けられるよう、色相の離れた朱色にした
+        /// </summary>
+        [SerializeField]
+        private Material rangeMaterial;
+
+        /// <summary>
         /// 板を盤の上面 (Y=0) からどれだけ浮かせるか。同じ高さだと盤の面と重なってちらつく (Z ファイティング) ため。
         /// </summary>
         [SerializeField]
@@ -146,6 +153,20 @@ namespace Chess.Presentation.Board
             for (int i = 0; i < placeablePositions.Count; i++)
             {
                 Enable(placeablePositions[i], movableMaterial);
+            }
+        }
+
+        /// <summary>
+        /// 選んだ攻撃カードの範囲のマスだけを、範囲の色で強調表示する (Issue #26) 範囲は Core が求めたものを渡されるだけで、ここでは判断しない
+        /// 今の表示は置き換える 盤の外のマスは無視する
+        /// </summary>
+        /// <param name="rangePositions">範囲のマス</param>
+        public void ShowRange(IReadOnlyList<BoardPosition> rangePositions)
+        {
+            Hide();
+            for (int i = 0; i < rangePositions.Count; i++)
+            {
+                Enable(rangePositions[i], rangeMaterial);
             }
         }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Matches;
@@ -67,17 +68,36 @@ namespace Chess.Core.Tests.Cards
         }
 
         /// <summary>
-        /// 1P の駒を順に行き先へ通常の移動で動かす コストが足りなくなったら、相手と 1 回ずつ手番を終えて続ける
+        /// 1P の手札に card がなければ、引けるまで引く コストが足りなくなったら、相手と 1 回ずつ手番を終えて続ける
         /// </summary>
-        private static void MoveAlong(Match<Card> match, IEnumerable<(int X, int Y)> path)
+        private static void EnsureInHand(Match<Card> match, Card card)
         {
-            foreach (var (x, y) in path)
+            var player = match.GetPlayer(PlayerSide.Player1);
+            while (!player.Hand.Contains(card))
             {
-                var result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(x, y));
+                var result = match.TryDraw(PlayerSide.Player1);
                 if (result == MatchActionResult.NotEnoughCost)
                 {
                     SkipRound(match);
-                    result = match.TryMoveTo(PlayerSide.Player1, new BoardPosition(x, y));
+                    continue;
+                }
+                Assert.That(result, Is.EqualTo(MatchActionResult.Success));
+            }
+        }
+
+        /// <summary>
+        /// 1P が行き先を選んで使うカード card を、行き先ごとに 1 枚ずつ使う 手札になければ引き、コストが足りなくなったら相手と 1 回ずつ手番を終えて続ける
+        /// </summary>
+        private static void UseAlong(Match<Card> match, Card card, IEnumerable<(int X, int Y)> path)
+        {
+            foreach (var (x, y) in path)
+            {
+                EnsureInHand(match, card);
+                var result = match.TryUseCard(PlayerSide.Player1, card, new BoardPosition(x, y));
+                if (result == MatchActionResult.NotEnoughCost)
+                {
+                    SkipRound(match);
+                    result = match.TryUseCard(PlayerSide.Player1, card, new BoardPosition(x, y));
                 }
                 Assert.That(result, Is.EqualTo(MatchActionResult.Success), "(" + x + ", " + y + ")");
             }
@@ -195,15 +215,22 @@ namespace Chess.Core.Tests.Cards
         [Test]
         public void 行軍の刻み目のダメージは最大8()
         {
-            // キングの斜め前への移動と後ろへの移動をくり返し、斜め前に 9 回動く
-            var match = Start(PieceKind.King, (3, 1), PieceKind.King, (4, 3), new[] { MarchTally }, new Card[0]);
-            var path = new List<(int, int)>();
-            for (var i = 0; i < 4; i++)
+            // ポーンを斜めの抜け道で斜め前と斜め後ろへ交互に動かし、斜め前に 9 回動く 山札は末尾から引くので、抜け道 17 枚のあとに行軍の刻み目を引く
+            var hiddenPath = CardCatalog.Get(CardCatalog.CommonHiddenPath);
+            var deck = new List<Card> { MarchTally };
+            for (var i = 0; i < 17; i++)
             {
-                path.AddRange(new[] { (4, 2), (4, 1), (3, 2), (3, 1) });
+                deck.Add(hiddenPath);
+            }
+            var match = Start(PieceKind.Pawn, (3, 1), PieceKind.King, (4, 3), deck, new Card[0]);
+            var path = new List<(int, int)>();
+            for (var i = 0; i < 8; i++)
+            {
+                path.AddRange(new[] { (4, 2), (3, 1) });
             }
             path.Add((4, 2));
-            MoveAlong(match, path);
+            UseAlong(match, hiddenPath, path);
+            EnsureInHand(match, MarchTally);
             SkipRound(match);
             Assert.That(match.GetPlayer(PlayerSide.Player1).ForwardDiagonalSteps, Is.EqualTo(9));
 
@@ -413,6 +440,29 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
+        public void 鎖の一閃は方向を選ぶ前の試合の場面では使える()
+        {
+            // 画面は方向を選ぶ前の場面で使えるカードを見分ける (移動補助カードと同じく「候補が 1 つでもあるか」)
+            var match = Start(PieceKind.Queen, (3, 3), PieceKind.King, (7, 7), new[] { ChainLash }, new Card[0]);
+            var context = new CardContext(ChainLash, match.GetPlayer(PlayerSide.Player1), match.GetPlayer(PlayerSide.Player2), match.Board);
+
+            Assert.That(ChainLash.CanApply(context), Is.True);
+        }
+
+        [Test]
+        public void 鎖の一閃は盤に置いていない駒の場面では候補がなく使えない()
+        {
+            var board = new GameBoard(LastingEffectMatches.Config);
+            var context = new CardContext(new Piece(PieceKind.Queen, PlayerSide.Player1, LastingEffectMatches.Config), board);
+            var results = new List<BoardPosition> { new BoardPosition(0, 0) };
+
+            ChainLash.GetDestinations(context, results);
+
+            Assert.That(results, Is.Empty);
+            Assert.That(ChainLash.CanApply(context), Is.False);
+        }
+
+        [Test]
         public void 鎖の一閃は候補にないマスを選ぶと_マスを選ばずに使うと使えない()
         {
             var match = Start(PieceKind.Queen, (3, 3), PieceKind.King, (7, 7), new[] { ChainLash }, new Card[0]);
@@ -550,6 +600,16 @@ namespace Chess.Core.Tests.Cards
             Assert.That(match.TryUseCard(PlayerSide.Player1, TollOfSteps), Is.EqualTo(MatchActionResult.Success));
 
             Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max - 5));
+        }
+
+        [Test]
+        public void 足音の代償は試合の最初の手番ではダメージ0()
+        {
+            var match = Start(PieceKind.Queen, (3, 3), PieceKind.King, (3, 6), new[] { TollOfSteps }, new Card[0]);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, TollOfSteps), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max));
         }
 
         [Test]

@@ -38,6 +38,7 @@ namespace Chess.Core.Cards
         /// <summary>
         /// この試合で自分の駒が斜め前に 1 マス動いた回数 (ポーンの軸、行軍の刻み目のため、#120) 手番をまたいで試合のあいだ数え続ける
         /// 通常の移動もカードによる移動も数え、千鳥足の行軍は 2 回とも数える (ユーザーの判断、仕様書「カード一覧」)
+        /// 数えるのはポーンの駒だけで、だれが動かしても (相手のカードで動かされても) その駒の持ち主に数える (ユーザーの判断、#120)
         /// 数えるのは移動終了時の既定の処理 (Timings.ForwardDiagonalStepCountRule、docs/decisions/0025) 入れ替えは移動ではないので数えない (docs/decisions/0028)
         /// </summary>
         public int ForwardDiagonalSteps { get; private set; }

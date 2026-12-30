@@ -20,7 +20,7 @@ namespace Chess.Core.Cards
         /// <summary>次の自分の手番に使えるコスト + (宝物庫の扉) 有利な効果 重ねがけできる</summary>
         NextTurnCostBonus,
 
-        /// <summary>ドローのコストが 1 枚ごとに + (霧の帳・霧の退き) 不利な効果 重ねがけできる (#135 で変更、docs/decisions/0037)</summary>
+        /// <summary>ドローのコストが 1 枚ごとに + (霧の帳) 不利な効果 重ならない</summary>
         DrawCostIncrease,
 
         /// <summary>通常の移動のコストが 1 マスにつき決まった値 (ナイトは 1 回につき決まった値) になる (鉛の足枷) 不利な効果 重ならない 量は 1 マスあたりのコスト</summary>

@@ -3,7 +3,7 @@ using Chess.Core.Cards;
 namespace Chess.Core.Timings
 {
     /// <summary>
-    /// 続く効果「ドローのコストが 1 枚ごとに +」(霧の帳・霧の退き、不利な効果、重なる、#110・#135) を働かせ、期限で戻す処理 (docs/decisions/0025、0030)
+    /// 続く効果「ドローのコストが 1 枚ごとに +」(霧の帳、不利な効果、#110) を働かせ、期限で戻す処理 (docs/decisions/0025、0030)
     /// 欄は引く人の <see cref="LastingEffects.DrawCostIncrease"/> 相手が使った手番に書かれ、引く人の次の手番が終わると 0 に戻す
     /// </summary>
     internal sealed class DrawCostIncreaseRule : TimingRule

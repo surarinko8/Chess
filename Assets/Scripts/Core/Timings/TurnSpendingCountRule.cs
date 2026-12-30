@@ -13,7 +13,6 @@ namespace Chess.Core.Timings
         {
             // 数えるのは手番の人の通常の移動だけ カードによる移動はコストを払わず、「通常の移動」でもない (ユーザーの判断、#120)
             // 払ったコストは移動開始時の処理 (鉛の足枷など) で変わったあとの値 (実際に払った量、ユーザーの判断、#120)
-            // 追い風の「移動にだけ使える残り」から払った分は入っていない (使ったコストに数えない、ユーザーの判断、docs/decisions/0037)
             if (args.Kind == MoveKind.Normal)
             {
                 args.Actor.CountNormalMove(args.PaidCost);

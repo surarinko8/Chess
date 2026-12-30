@@ -282,12 +282,11 @@ namespace Chess.Core.Matches
             {
                 return MatchActionResult.CannotMove;
             }
-            // 通常の移動は、追い風の「移動にだけ使える残り」から先に払う 移動終了時には共用の残りから払った分だけを渡し、追い風の分は使ったコストに数えない (docs/decisions/0037)
-            if (!player.Cost.TryPayMove(moveCost, out var paidFromShared))
+            if (!player.Cost.TryPay(moveCost))
             {
                 return MatchActionResult.NotEnoughCost;
             }
-            _timings.MovePiece(player, player.Piece, destination, MoveKind.Normal, false, paidFromShared);
+            _timings.MovePiece(player, player.Piece, destination, MoveKind.Normal, false, moveCost);
             RaiseMatchEndIfOver();
             return MatchActionResult.Success;
         }
@@ -365,8 +364,7 @@ namespace Chess.Core.Matches
             GetMoveOptions(_moveOptionsBuffer);
             for (int i = 0; i < _moveOptionsBuffer.Count; i++)
             {
-                // 通常の移動は、移動にだけ使える残り (追い風) も合わせて払える (docs/decisions/0037)
-                if (player.Cost.CanPayMove(_moveOptionsBuffer[i].Cost))
+                if (player.Cost.CanPay(_moveOptionsBuffer[i].Cost))
                 {
                     results.Add(_moveOptionsBuffer[i].Destination);
                 }

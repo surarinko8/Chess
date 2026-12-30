@@ -78,7 +78,7 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// この人の手番に通常の移動で払ったコストの合計 (足音の代償、#120) 移動開始時の処理 (鉛の足枷など) で変わったあとの、実際に払った量
-        /// カードによる移動は払わないので 0 (移動補助カードのコストはカードの側に入る、ユーザーの判断、#120) 追い風の分で払った量も入れない (#135、docs/decisions/0037) 戻し方は <see cref="NormalMovesThisTurn"/> と同じ
+        /// カードによる移動は払わないので 0 (移動補助カードのコストはカードの側に入る、ユーザーの判断、#120) 戻し方は <see cref="NormalMovesThisTurn"/> と同じ
         /// </summary>
         public int MoveCostThisTurn { get; private set; }
 
@@ -93,27 +93,6 @@ namespace Chess.Core.Cards
         /// コストを使うのは移動・ドロー・カードの 3 つだけ (仕様書「ターンとコスト」) なので、払った合計から移動の分を引いて出す (docs/decisions/0032)
         /// </summary>
         public int CardAndDrawCostThisTurn => CostPaidThisTurn - MoveCostThisTurn;
-
-        /// <summary>
-        /// この手番の、通常の移動にだけ使える残り (追い風、#135、docs/decisions/0037) 共用の残り (<see cref="RemainingCost"/>) とは別で、ドローとカードには使えない
-        /// 通常の移動は先にこちらから払い、この分で払った移動は <see cref="MoveCostThisTurn"/> と <see cref="CostPaidThisTurn"/> に数えない 手番の終わりに 0 に戻り、持ち越さない
-        /// </summary>
-        public abstract int MoveOnlyCost { get; }
-
-        /// <summary>
-        /// この人の手番に最後に終えた自分の駒の移動が、相手の駒の左右の隣のマスで終わったか (通りがけの一突き、#135、docs/decisions/0037)
-        /// 通常の移動もカードの移動も、移動のたびに書き換える 入れ替え (入れ替えの仮面) は移動ではないので書き換えない (docs/decisions/0028)
-        /// 「その人の手番の値」で、自分のターン開始時に false に戻す 相手の手番のあいだは残るので、自分の手番に相手の欄を読むと直前の相手の手番の値になる (docs/decisions/0032 の形)
-        /// 書くのは移動終了時とターン開始時の既定の処理 (Timings.BesideOpponentMoveRule)
-        /// </summary>
-        public bool LastMoveEndedBesideOpponent { get; private set; }
-
-        /// <summary>最後に終えた移動が相手の駒の左右の隣で終わったかを書く 移動終了時の処理が呼ぶ</summary>
-        /// <param name="beside">左右の隣で終わったなら true</param>
-        internal void RecordLastMoveBesideOpponent(bool beside)
-        {
-            LastMoveEndedBesideOpponent = beside;
-        }
 
         /// <summary>通常の移動を 1 回と、その移動で払ったコストを数える 移動終了時の処理が呼ぶ</summary>
         /// <param name="paidCost">その移動で払ったコスト</param>
@@ -170,10 +149,6 @@ namespace Chess.Core.Cards
         /// <summary>この手番に使えるコストを足す 1 ターンの量 (Q-03) を超えてよい 使い残した分は、ほかの残りと同じく手番の終わりの決まりに従う</summary>
         /// <param name="amount">足す量 0 以上</param>
         internal abstract void AddCost(int amount);
-
-        /// <summary>この手番の、通常の移動にだけ使える残りを足す (追い風、#135) 手番の終わりに 0 に戻る</summary>
-        /// <param name="amount">足す量 0 以上</param>
-        internal abstract void AddMoveOnlyCost(int amount);
 
         /// <summary>
         /// 手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く (鴉の密書、#110) 手札が空なら何もしない

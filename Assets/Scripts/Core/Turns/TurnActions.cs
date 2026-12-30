@@ -31,13 +31,12 @@ namespace Chess.Core.Turns
             if (piece == null) throw new ArgumentNullException(nameof(piece));
 
             // 先に両方の条件を確かめる。動かしてから払えないと分かると、盤を元に戻す処理が要るため。
-            if (!MoveRules.For(piece.Kind).TryGetMoveCost(board, piece, destination, out var moveCost) || !cost.CanPayMove(moveCost))
+            if (!MoveRules.For(piece.Kind).TryGetMoveCost(board, piece, destination, out var moveCost) || !cost.CanPay(moveCost))
             {
                 return false;
             }
             board.TryMoveTo(piece, destination);
-            // 通常の移動は、移動にだけ使える残り (追い風、docs/decisions/0037) から先に払う
-            cost.TryPayMove(moveCost, out _);
+            cost.TryPay(moveCost);
             return true;
         }
 
@@ -88,7 +87,7 @@ namespace Chess.Core.Turns
             int kept = 0;
             for (int i = 0; i < results.Count; i++)
             {
-                if (cost.CanPayMove(results[i].Cost))
+                if (cost.CanPay(results[i].Cost))
                 {
                     results[kept++] = results[i];
                 }

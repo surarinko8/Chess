@@ -109,5 +109,21 @@ namespace Chess.Core.Matches
         {
             Cost.Add(amount);
         }
+
+        /// <summary>手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く 手札が空なら何もしない</summary>
+        /// <param name="random">選ぶのに使う乱数</param>
+        /// <returns>捨てたら true、手札が空なら false</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="random"/> が null のとき</exception>
+        internal override bool DiscardRandomFromHand(Random random)
+        {
+            if (random == null) throw new ArgumentNullException(nameof(random));
+            var hand = Cards.Hand;
+            if (hand.Count == 0)
+            {
+                return false;
+            }
+            // 同じカードは同じインスタンスなので、捨てるのは選んだ位置の 1 枚と同じカードの 1 枚 (どれを捨てても同じ)
+            return Cards.Discard(hand[random.Next(hand.Count)]);
+        }
     }
 }

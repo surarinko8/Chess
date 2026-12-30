@@ -167,6 +167,9 @@ namespace Chess.Presentation.Ui
         /// <param name="eventData">ポインターの情報</param>
         public void OnPointerClick(PointerEventData eventData)
         {
+            // uGUI は押したものとドラッグしているものが同じカードだとクリックの資格を外さず、離したときに「クリック → 落とす → ドラッグの終わり」の順で届く
+            // ここでクリックとして扱うと、ドラッグで選んだカードの選びが解けて (Toggle)、ドラッグの終わりで使えなくなるので、ドラッグのあとのクリックは無視する
+            if (eventData.dragging) return;
             if (owner != null) owner.OnCardClicked(index, eventData.button);
         }
 

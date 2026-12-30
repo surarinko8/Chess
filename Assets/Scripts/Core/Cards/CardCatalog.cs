@@ -9,6 +9,7 @@ namespace Chess.Core.Cards
     /// カードは作った後に変わらないので、試合やデッキをまたいで共有してよい コスト・ダメージ・回復量は仕様書の一覧の値 (目安、Q-03 が決まってから調整)
     /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた
     /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030) 試合の中の数でダメージが決まる攻撃カードは #120 で入れた
+    /// ドロー・手札・コストに関わるカードは #136 で入れた
     /// </summary>
     public static class CardCatalog
     {
@@ -164,6 +165,39 @@ namespace Chess.Core.Cards
 
         /// <summary>足音の代償 (クイーン・攻撃・コスト 4) 8 方向の盤の端までにダメージ、ダメージは直前の相手の手番に相手が移動で使ったコストと同じ (最大 5)</summary>
         public const string QueenTollOfSteps = "queen-toll-of-steps";
+
+        /// <summary>流れ着いた瓶 (共通・特殊・コスト 2) 2 枚引く (手札の上限 5 枚まで)</summary>
+        public const string CommonBottles = "common-bottles";
+
+        /// <summary>狼煙 (共通・特殊・コスト 2) 次の自分の手番の始めに 2 枚引く (手札の上限 5 枚まで)</summary>
+        public const string CommonSignalFire = "common-signal-fire";
+
+        /// <summary>槍の隊列 (ポーン・特殊・コスト 1) 1 枚引く、この手番に斜め前に 1 マス動いていればもう 1 枚引く (手札の上限 5 枚まで)</summary>
+        public const string PawnSpearWall = "pawn-spear-wall";
+
+        /// <summary>借り物の時間 (共通・特殊・コスト 0) この手番に使えるコスト +2、次の自分の手番に使えるコスト -3</summary>
+        public const string CommonBorrowedTime = "common-borrowed-time";
+
+        /// <summary>王の関所 (キング・特殊・コスト 5) 相手の次の手番に使えるコスト -2、自分の次の手番に使えるコスト +2、1 回の手番に 1 枚だけ</summary>
+        public const string KingTollGate = "king-toll-gate";
+
+        /// <summary>
+        /// 古い地図 (共通・特殊・コスト 1) デッキの上から 3 枚を見て 1 枚を手札に加え、残りを好きな順でデッキの上に戻す (手札の上限 5 枚まで)
+        /// 使ってから選ぶ段階に入る デッキが 3 枚より少なければあるだけ見て、0 枚なら効果はないが使える (ユーザーの判断、docs/decisions/0036)
+        /// </summary>
+        public const string CommonOldMap = "common-old-map";
+
+        /// <summary>
+        /// 拾い物 (共通・特殊・コスト 2) 自分の捨て札から 1 枚を選んで手札に加える (手札の上限 5 枚まで)
+        /// 使ってから選ぶ段階に入る 使った拾い物自身は選べず、ほかに捨て札がなければ使えない (ユーザーの判断、docs/decisions/0036)
+        /// </summary>
+        public const string CommonScavenger = "common-scavenger";
+
+        /// <summary>
+        /// 王の賭け (キング・特殊・コスト 5) 自分の駒の体力を半分 (切り捨て) にし、この試合のあいだ自分の攻撃カードのダメージ +2、1 試合に 1 枚だけ
+        /// 体力はダメージではなく直接半分にし、1 より下にしない (ユーザーの判断、docs/decisions/0036)
+        /// </summary>
+        public const string KingAllIn = "king-all-in";
 
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
@@ -334,6 +368,40 @@ namespace Chess.Core.Cards
                     new CleanseEffect(), new DrawEffect(1),
                 }),
                 [QueenRavenLetter] = new SpecialCard("鴉の密書", 3, DeckType.Queen, new CardEffect[] { new DiscardRandomEffect() }),
+
+                // ドロー・手札・コストに関わるカード (#136) 効果で引くときはドローのコストを払わず、回数にも数えない (docs/decisions/0024)
+                [CommonBottles] = new SpecialCard("流れ着いた瓶", 2, DeckType.Common, new CardEffect[] { new DrawEffect(2) }),
+                // 次の手番の始めに引くのはタイミングの処理 (Timings.NextTurnDrawRule) 部品は欄に書くだけ (docs/decisions/0030)
+                [CommonSignalFire] = new SpecialCard("狼煙", 2, DeckType.Common, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.NextTurnDraw, 2, LastingEffectTarget.User),
+                }),
+                // 斜め前に動いたかは、引く前でも後でも同じ (引いても駒は動かない)
+                [PawnSpearWall] = new SpecialCard("槍の隊列", 1, DeckType.Pawn, new CardEffect[]
+                {
+                    new DrawEffect(1), new ConditionalEffect(new ForwardDiagonalStepThisTurnCondition(), new DrawEffect(1)),
+                }),
+                // 次の手番の -3 は自分にかける不利な効果 (清めの香炉で消える、docs/decisions/0030)
+                [CommonBorrowedTime] = new SpecialCard("借り物の時間", 0, DeckType.Common, new CardEffect[]
+                {
+                    new AddTurnCostEffect(2), new AddLastingEffect(LastingEffectKind.NextTurnCostPenalty, 3, LastingEffectTarget.User),
+                }),
+                // 1 回の手番に 1 枚だけの条件を先頭に置く (狼煙台と同じ) 自分の +2 は宝物庫の扉と同じ欄に書く
+                [KingTollGate] = new SpecialCard("王の関所", 5, DeckType.King, new CardEffect[]
+                {
+                    new OncePerTurnEffect(),
+                    new AddLastingEffect(LastingEffectKind.NextTurnCostPenalty, 2, LastingEffectTarget.Opponent),
+                    new AddLastingEffect(LastingEffectKind.NextTurnCostBonus, 2, LastingEffectTarget.User),
+                }),
+                // 選ぶのは使ったあとの段階 部品は候補を数えて記録するだけで、試合が選ぶ途中にする (docs/decisions/0036)
+                [CommonOldMap] = new SpecialCard("古い地図", 1, DeckType.Common, new CardEffect[] { new LookAtDeckTopEffect(3) }),
+                [CommonScavenger] = new SpecialCard("拾い物", 2, DeckType.Common, new CardEffect[] { new PickFromDiscardEffect() }),
+                // 1 試合に 1 枚だけの条件を先頭に置き、2 枚目では体力を半分にしない
+                [KingAllIn] = new SpecialCard("王の賭け", 5, DeckType.King, new CardEffect[]
+                {
+                    new OncePerMatchEffect(), new HalveHealthEffect(),
+                    new AddLastingEffect(LastingEffectKind.MatchAttackDamageBonus, 2, LastingEffectTarget.User),
+                }),
             };
         }
     }

@@ -155,7 +155,8 @@ namespace Chess.Presentation.Layout
             if (card is AttackCard attack)
             {
                 // 範囲は駒の位置と向きで決まるので、選んだ時点の盤から求める 選び直すまで盤は変わらない (変わる操作のあとは選びを解く)
-                attack.Range.GetPositions(match.CreateCardQueryContext(card), rangePositions);
+                // 乱数で選ぶ範囲 (流れ星) は、使う前は選ばれうるマスを見せ、乱数の並びを進めない (#137)
+                attack.Range.GetCandidatePositions(match.CreateCardQueryContext(card), rangePositions);
             }
             else
             {

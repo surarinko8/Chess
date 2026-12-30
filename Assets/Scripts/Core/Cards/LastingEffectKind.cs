@@ -25,5 +25,11 @@ namespace Chess.Core.Cards
 
         /// <summary>通常の移動のコストが 1 マスにつき決まった値 (ナイトは 1 回につき決まった値) になる (鉛の足枷) 不利な効果 重ならない 量は 1 マスあたりのコスト</summary>
         LeadShackle,
+
+        /// <summary>相手の攻撃カードのダメージを 1 回ごとに - (朝霧、#137) 不利な効果 重ねがけできる 相手の手番に使う人が書き、持ち主 (ダメージを与える側) の手番が終わると消える</summary>
+        AttackDamageReduction,
+
+        /// <summary>次と、その次の自分の手番の始めに回復 (薬草の干し場、#137) 有利な効果 重ねがけできる 量は 1 回あたりの回復量</summary>
+        HealAtTurnStart,
     }
 }

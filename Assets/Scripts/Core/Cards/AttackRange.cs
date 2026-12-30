@@ -25,7 +25,32 @@ namespace Chess.Core.Cards
             if (results == null) throw new ArgumentNullException(nameof(results));
             results.Clear();
             Collect(context, results);
-            // 盤の外を除く処理を全範囲で同じにするため、継承側ではなくここで行う。先頭から詰めて、新しい一覧を作らない。
+            RemoveOutsideBoard(context, results);
+        }
+
+        /// <summary>
+        /// 使う前の問い合わせ (対象がいるか、盤上の表示) に使う、攻撃されうるマスの一覧を書く。盤の外のマスは含めない
+        /// 乱数で選ぶ範囲 (流れ星、#137) は、乱数を使わずに選ばれうるマスすべてを返す (問い合わせで乱数の並びを進めないため) それ以外は <see cref="GetPositions"/> と同じ
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public void GetCandidatePositions(CardContext context, List<BoardPosition> results)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
+            CollectCandidates(context, results);
+            RemoveOutsideBoard(context, results);
+        }
+
+        /// <summary>
+        /// 盤の外のマスを一覧から除く。除く処理を全範囲で同じにするため、継承側ではなくここで行う 先頭から詰めて、新しい一覧を作らない
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">除く対象の一覧</param>
+        private static void RemoveOutsideBoard(CardContext context, List<BoardPosition> results)
+        {
             var kept = 0;
             for (var i = 0; i < results.Count; i++)
             {
@@ -35,6 +60,17 @@ namespace Chess.Core.Cards
                 }
             }
             results.RemoveRange(kept, results.Count - kept);
+        }
+
+        /// <summary>
+        /// 攻撃されうるマスを盤の外も含めて <paramref name="results"/> に足す。既定では <see cref="Collect"/> と同じ
+        /// 乱数で選ぶ範囲だけが上書きして、選ぶ前のマスすべてを足す
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">足す先 空で渡される</param>
+        protected virtual void CollectCandidates(CardContext context, List<BoardPosition> results)
+        {
+            Collect(context, results);
         }
 
         /// <summary>

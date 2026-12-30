@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+
+namespace Chess.Core.Cards
+{
+    /// <summary>
+    /// 1 人のプレイヤーにかかっている、しばらく続く効果の欄 (仕様書「カード一覧」、#110、docs/decisions/0024 の 2-A、0030)
+    /// 欄に書くのはカードの効果の部品 (<see cref="AddLastingEffect"/> など)、欄を読んで効果を働かせ、期限で戻すのはタイミングの処理 (Timings の既定の処理、docs/decisions/0025)
+    /// 読むのは公開し (HUD などの表示、<see cref="GetActive"/>)、書くのは Core の中だけにする (変更は試合を通す約束、docs/decisions/0019)
+    /// 種類ごとに、重ねがけできるか (<see cref="IsStackable"/>) と、不利な効果 (デバフ) か (<see cref="IsDebuff"/>) が決まっている (ユーザーの判断、#110)
+    /// </summary>
+    public sealed class LastingEffects
+    {
+        /// <summary>種類の一覧 不利な効果をまとめて消すときに回す 型の初期化で 1 度だけ作る</summary>
+        private static readonly LastingEffectKind[] AllKinds = (LastingEffectKind[])Enum.GetValues(typeof(LastingEffectKind));
+
+        /// <summary>鍛冶場の蹄鉄の値引きのうち、持ち主の今の (相手の手番なら次の) 手番の終わりに消える分</summary>
+        private int _discountUntilTurnEnd;
+
+        /// <summary>鍛冶場の蹄鉄の値引きのうち、持ち主の次の手番の終わりに消える分 (使った手番に足し、持ち主の手番が終わると上の分に移す)</summary>
+        private int _discountUntilNextTurnEnd;
+
+        /// <summary>Core の中でだけ作る プレイヤーの状態 (<see cref="CardPlayer"/>) が 1 つ持つ</summary>
+        internal LastingEffects()
+        {
+        }
+
+        /// <summary>この手番に次に使う攻撃カードのダメージに足す量 (大弩の巻き上げ・騎士の挑戦状) 攻撃カードを使うか、持ち主の手番が終わると 0 に戻る</summary>
+        public int AttackDamageBonus { get; private set; }
+
+        /// <summary>
+        /// 移動補助カードのコストから引く量 (鍛冶場の蹄鉄) 使った手番と、持ち主の次の手番の終わりまで
+        /// 重ねがけできないので、消えるときの違う分が残っていても、大きいほうだけが効く
+        /// </summary>
+        public int MoveSupportCostDiscount => IsStackable(LastingEffectKind.MoveSupportCostDiscount)
+            ? _discountUntilTurnEnd + _discountUntilNextTurnEnd
+            : Math.Max(_discountUntilTurnEnd, _discountUntilNextTurnEnd);
+
+        /// <summary>持ち主の駒が受けるダメージから 1 回ごとに引く量 (祝福の鐘) 持ち主の相手の手番が終わると 0 に戻る</summary>
+        public int DamageReduction { get; private set; }
+
+        /// <summary>持ち主の次の手番の始めに、その手番に使えるコストへ足す量 (宝物庫の扉) 足したら 0 に戻る</summary>
+        public int NextTurnCostBonus { get; private set; }
+
+        /// <summary>持ち主のコストを払うドローに、1 枚ごとに足す量 (霧の帳) 持ち主の手番が終わると 0 に戻る</summary>
+        public int DrawCostIncrease { get; private set; }
+
+        /// <summary>
+        /// 持ち主の駒の通常の移動にかかる 1 マスあたりのコスト (鉛の足枷) かかっていなければ 0 持ち主の手番が終わると 0 に戻る
+        /// ナイトは 1 回あたりのコストが別に決まっている (Timings.LeadShackleRule)
+        /// </summary>
+        public int LeadShackleCostPerSquare { get; private set; }
+
+        /// <summary>不利な効果 (デバフ) が 1 つでもかかっているか (清めの香炉で消えるものがあるか)</summary>
+        public bool HasDebuffs
+        {
+            get
+            {
+                foreach (var kind in AllKinds)
+                {
+                    if (IsDebuff(kind) && GetAmount(kind) > 0)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// その種類の効果が、不利な効果 (デバフ) か 清めの香炉は、だれがかけたかに関係なく、これが true の種類をすべて消す (ユーザーの判断、#110)
+        /// だれの欄に書くかは種類ではなく部品 (<see cref="AddLastingEffect.Target"/>) が決める
+        /// </summary>
+        /// <param name="kind">種類</param>
+        /// <returns>不利な効果なら true、有利な効果なら false</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
+        public static bool IsDebuff(LastingEffectKind kind)
+        {
+            switch (kind)
+            {
+                case LastingEffectKind.AttackDamageBonus:
+                case LastingEffectKind.MoveSupportCostDiscount:
+                case LastingEffectKind.DamageReduction:
+                case LastingEffectKind.NextTurnCostBonus:
+                    return false;
+                case LastingEffectKind.DrawCostIncrease:
+                case LastingEffectKind.LeadShackle:
+                    return true;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
+            }
+        }
+
+        /// <summary>
+        /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
+        /// 基本は重ねがけできるが、今のカードでは宝物庫の扉の分のほかは重ならない (ユーザーの判断、#110)
+        /// </summary>
+        /// <param name="kind">種類</param>
+        /// <returns>重ねがけできるなら true</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
+        public static bool IsStackable(LastingEffectKind kind)
+        {
+            switch (kind)
+            {
+                case LastingEffectKind.NextTurnCostBonus:
+                    return true;
+                case LastingEffectKind.AttackDamageBonus:
+                case LastingEffectKind.MoveSupportCostDiscount:
+                case LastingEffectKind.DamageReduction:
+                case LastingEffectKind.DrawCostIncrease:
+                case LastingEffectKind.LeadShackle:
+                    return false;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
+            }
+        }
+
+        /// <summary>
+        /// 今かかっている効果を、呼び出し側のバッファに書く (HUD などの表示のため、#110) 量が 0 の欄は含めない
+        /// 並びは <see cref="LastingEffectKind"/> の順 鍛冶場の蹄鉄は、消えるときが違う分を別々に書く
+        /// 画面が表示を直すたびに呼べるよう、一覧は呼び出し側が持って使い回す (docs/decisions/0016 と同じ形)
+        /// </summary>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき</exception>
+        public void GetActive(List<LastingEffect> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
+            AddIfActive(results, LastingEffectKind.AttackDamageBonus, AttackDamageBonus, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveSupportCostDiscount, _discountUntilTurnEnd, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveSupportCostDiscount, _discountUntilNextTurnEnd, LastingEffectExpiry.OwnNextTurnEnd);
+            AddIfActive(results, LastingEffectKind.DamageReduction, DamageReduction, LastingEffectExpiry.OpponentTurnEnd);
+            AddIfActive(results, LastingEffectKind.NextTurnCostBonus, NextTurnCostBonus, LastingEffectExpiry.OwnTurnStart);
+            AddIfActive(results, LastingEffectKind.DrawCostIncrease, DrawCostIncrease, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.LeadShackle, LeadShackleCostPerSquare, LastingEffectExpiry.OwnTurnEnd);
+        }
+
+        /// <summary>
+        /// 効果をかける (欄に書く) カードの部品が呼ぶ 重ねがけできる種類は量を足し、できない種類は大きいほうにする (<see cref="IsStackable"/>)
+        /// 鍛冶場の蹄鉄は、使った手番から持ち主の次の手番の終わりまで効くので、「次の手番の終わりに消える分」に書く
+        /// </summary>
+        /// <param name="kind">種類</param>
+        /// <param name="amount">量 1 以上</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が 1 未満のとき、<paramref name="kind"/> が定義されていない値のとき</exception>
+        internal void Add(LastingEffectKind kind, int amount)
+        {
+            if (amount < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "量は 1 以上");
+            }
+            var stackable = IsStackable(kind);
+            switch (kind)
+            {
+                case LastingEffectKind.AttackDamageBonus:
+                    AttackDamageBonus = Combine(AttackDamageBonus, amount, stackable);
+                    break;
+                case LastingEffectKind.MoveSupportCostDiscount:
+                    _discountUntilNextTurnEnd = Combine(_discountUntilNextTurnEnd, amount, stackable);
+                    // 重ならないとき、今の手番の終わりに消える分が新しい分以下なら、新しい分が期限も量も上回るので消しておく (HUD に同じ効果を 2 つ出さないため)
+                    if (!stackable && _discountUntilTurnEnd <= _discountUntilNextTurnEnd)
+                    {
+                        _discountUntilTurnEnd = 0;
+                    }
+                    break;
+                case LastingEffectKind.DamageReduction:
+                    DamageReduction = Combine(DamageReduction, amount, stackable);
+                    break;
+                case LastingEffectKind.NextTurnCostBonus:
+                    NextTurnCostBonus = Combine(NextTurnCostBonus, amount, stackable);
+                    break;
+                case LastingEffectKind.DrawCostIncrease:
+                    DrawCostIncrease = Combine(DrawCostIncrease, amount, stackable);
+                    break;
+                case LastingEffectKind.LeadShackle:
+                    LeadShackleCostPerSquare = Combine(LeadShackleCostPerSquare, amount, stackable);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
+            }
+        }
+
+        /// <summary>
+        /// その種類の欄をすべて 0 に戻す 期限が来たときと、不利な効果を消すとき (清めの香炉) に呼ぶ
+        /// 鍛冶場の蹄鉄は、消えるときの違う分をどちらも戻す
+        /// </summary>
+        /// <param name="kind">種類</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
+        internal void Clear(LastingEffectKind kind)
+        {
+            switch (kind)
+            {
+                case LastingEffectKind.AttackDamageBonus:
+                    AttackDamageBonus = 0;
+                    break;
+                case LastingEffectKind.MoveSupportCostDiscount:
+                    _discountUntilTurnEnd = 0;
+                    _discountUntilNextTurnEnd = 0;
+                    break;
+                case LastingEffectKind.DamageReduction:
+                    DamageReduction = 0;
+                    break;
+                case LastingEffectKind.NextTurnCostBonus:
+                    NextTurnCostBonus = 0;
+                    break;
+                case LastingEffectKind.DrawCostIncrease:
+                    DrawCostIncrease = 0;
+                    break;
+                case LastingEffectKind.LeadShackle:
+                    LeadShackleCostPerSquare = 0;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
+            }
+        }
+
+        /// <summary>
+        /// 持ち主の手番が終わったときに、鍛冶場の蹄鉄の値引きを 1 手番ぶん進める
+        /// 今の手番の終わりに消える分を捨て、次の手番の終わりに消える分をそこへ移す
+        /// </summary>
+        internal void AdvanceMoveSupportCostDiscount()
+        {
+            _discountUntilTurnEnd = _discountUntilNextTurnEnd;
+            _discountUntilNextTurnEnd = 0;
+        }
+
+        /// <summary>次の手番に足すコストを取り出して 0 に戻す 持ち主の手番の始めに処理が呼ぶ</summary>
+        /// <returns>足す量</returns>
+        internal int TakeNextTurnCostBonus()
+        {
+            var bonus = NextTurnCostBonus;
+            NextTurnCostBonus = 0;
+            return bonus;
+        }
+
+        /// <summary>
+        /// 不利な効果 (デバフ) をすべて消す (清めの香炉) だれがかけたかは見ない 有利な効果は残す (ユーザーの判断、#110)
+        /// </summary>
+        internal void ClearDebuffs()
+        {
+            // 種類を足しても直さなくて済むよう、不利な種類かどうかで回す
+            foreach (var kind in AllKinds)
+            {
+                if (IsDebuff(kind))
+                {
+                    Clear(kind);
+                }
+            }
+        }
+
+        /// <summary>その種類の今の量 (鍛冶場の蹄鉄は効いている量)</summary>
+        /// <param name="kind">種類</param>
+        /// <returns>量 かかっていなければ 0</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
+        private int GetAmount(LastingEffectKind kind)
+        {
+            switch (kind)
+            {
+                case LastingEffectKind.AttackDamageBonus: return AttackDamageBonus;
+                case LastingEffectKind.MoveSupportCostDiscount: return MoveSupportCostDiscount;
+                case LastingEffectKind.DamageReduction: return DamageReduction;
+                case LastingEffectKind.NextTurnCostBonus: return NextTurnCostBonus;
+                case LastingEffectKind.DrawCostIncrease: return DrawCostIncrease;
+                case LastingEffectKind.LeadShackle: return LeadShackleCostPerSquare;
+                default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
+            }
+        }
+
+        /// <summary>今の量に新しくかけた量を合わせる 重ねがけできれば足し、できなければ大きいほうにする</summary>
+        /// <param name="current">今の量</param>
+        /// <param name="amount">新しくかけた量</param>
+        /// <param name="stackable">重ねがけできるか</param>
+        /// <returns>合わせた量</returns>
+        private static int Combine(int current, int amount, bool stackable)
+        {
+            return stackable ? current + amount : Math.Max(current, amount);
+        }
+
+        /// <summary>量が 1 以上なら一覧に足す</summary>
+        /// <param name="results">足す先</param>
+        /// <param name="kind">種類</param>
+        /// <param name="amount">量</param>
+        /// <param name="expiry">消えるとき</param>
+        private static void AddIfActive(List<LastingEffect> results, LastingEffectKind kind, int amount, LastingEffectExpiry expiry)
+        {
+            if (amount > 0)
+            {
+                results.Add(new LastingEffect(kind, amount, expiry));
+            }
+        }
+    }
+}

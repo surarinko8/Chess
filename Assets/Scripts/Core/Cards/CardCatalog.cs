@@ -7,7 +7,8 @@ namespace Chess.Core.Cards
     /// カードの ID (docs/design/game-design.md「カード一覧」の ID) からカードを引く一覧 (#107)
     /// カードの定義はここ 1 か所で作り、同じ ID には同じインスタンスを返す (docs/decisions/0018 の 3-A、デッキの検査は参照で数える)
     /// カードは作った後に変わらないので、試合やデッキをまたいで共有してよい コスト・ダメージ・回復量は仕様書の一覧の値 (目安、Q-03 が決まってから調整)
-    /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた しばらく続く効果のカードは #110 で足す
+    /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた
+    /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030)
     /// </summary>
     public static class CardCatalog
     {
@@ -115,6 +116,33 @@ namespace Chess.Core.Cards
 
         /// <summary>渡し舟 (共通・移動補助・コスト 1) 上下左右のどれか 1 方向へ 2 マス先へ移動する (間の駒は飛び越える、止まるマスは空き)</summary>
         public const string CommonFerry = "common-ferry";
+
+        /// <summary>大弩の巻き上げ (ルーク・特殊・コスト 1) この手番に次に使う攻撃カードのダメージ +2</summary>
+        public const string RookBallista = "rook-ballista";
+
+        /// <summary>騎士の挑戦状 (ナイト・特殊・コスト 1) 1 枚引く、相手の駒が L 字の位置にいれば、この手番に次に使う攻撃カードのダメージ +2</summary>
+        public const string KnightGauntlet = "knight-gauntlet";
+
+        /// <summary>鍛冶場の蹄鉄 (ナイト・特殊・コスト 2) 1 枚引く、次の自分の手番の終わりまで移動補助カードのコスト -1 (0 より下がらない)</summary>
+        public const string KnightSmithy = "knight-smithy";
+
+        /// <summary>祝福の鐘 (ビショップ・回復・コスト 4) 自分の駒の体力を 3 回復 (上限 20)、次の相手の手番の終わりまで自分の駒が受けるダメージを 1 回ごとに -1</summary>
+        public const string BishopBellTower = "bishop-bell-tower";
+
+        /// <summary>宝物庫の扉 (キング・特殊・コスト 1) 次の自分の手番に使えるコスト +2、1 回の手番に 1 枚だけ</summary>
+        public const string KingTreasury = "king-treasury";
+
+        /// <summary>霧の帳 (クイーン・特殊・コスト 2) 相手の次の手番、ドローのコストが 1 枚ごとに +1</summary>
+        public const string QueenFogVeil = "queen-fog-veil";
+
+        /// <summary>鉛の足枷 (クイーン・特殊・コスト 2) 相手の次の手番、相手の駒の通常の移動のコストが 1 マスにつき 2 (ナイトは 1 回につき 3、移動補助カードの移動には効かない)</summary>
+        public const string QueenLeadShackle = "queen-lead-shackle";
+
+        /// <summary>清めの香炉 (ビショップ・特殊・コスト 2) 自分にかかっている不利な効果 (デバフ) を、だれがかけたかに関係なくすべて消す、そのあと 1 枚引く</summary>
+        public const string BishopCenser = "bishop-censer";
+
+        /// <summary>鴉の密書 (クイーン・特殊・コスト 3) 相手の手札からランダムに 1 枚を捨て札にする</summary>
+        public const string QueenRavenLetter = "queen-raven-letter";
 
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
@@ -230,6 +258,46 @@ namespace Chess.Core.Cards
                 }),
                 [CommonHiddenPath] = new MoveSupportCard("斜めの抜け道", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.DiagonalStep()) }),
                 [CommonFerry] = new MoveSupportCard("渡し舟", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.Orthogonal(2)) }),
+
+                // しばらく続く効果のカード (#110) 部品は欄 (LastingEffects) に書くだけで、働かせて期限で戻すのはタイミングの既定の処理 (docs/decisions/0025、0030)
+                [RookBallista] = new SpecialCard("大弩の巻き上げ", 1, DeckType.Rook, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.AttackDamageBonus, 2, LastingEffectTarget.User),
+                }),
+                // L 字の位置にいるかは攻撃の範囲と同じ形で調べる 引いても駒は動かないので、条件は引く前でも後でも同じ
+                [KnightGauntlet] = new SpecialCard("騎士の挑戦状", 1, DeckType.Knight, new CardEffect[]
+                {
+                    new DrawEffect(1),
+                    new ConditionalEffect(new OpponentInRangeCondition(RangeShapes.KnightMoves()), new AddLastingEffect(LastingEffectKind.AttackDamageBonus, 2, LastingEffectTarget.User)),
+                }),
+                [KnightSmithy] = new SpecialCard("鍛冶場の蹄鉄", 2, DeckType.Knight, new CardEffect[]
+                {
+                    new DrawEffect(1), new AddLastingEffect(LastingEffectKind.MoveSupportCostDiscount, 1, LastingEffectTarget.User),
+                }),
+                [BishopBellTower] = new HealCard("祝福の鐘", 4, DeckType.Bishop, 3, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.DamageReduction, 1, LastingEffectTarget.User),
+                }),
+                // 1 回の手番に 1 枚だけの条件を先頭に置く (狼煙台と同じ)
+                [KingTreasury] = new SpecialCard("宝物庫の扉", 1, DeckType.King, new CardEffect[]
+                {
+                    new OncePerTurnEffect(), new AddLastingEffect(LastingEffectKind.NextTurnCostBonus, 2, LastingEffectTarget.User),
+                }),
+                [QueenFogVeil] = new SpecialCard("霧の帳", 2, DeckType.Queen, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.DrawCostIncrease, 1, LastingEffectTarget.Opponent),
+                }),
+                // 量は 1 マスあたりのコスト ナイトの 1 回あたりのコスト 3 はタイミングの処理 (LeadShackleRule) が持つ
+                [QueenLeadShackle] = new SpecialCard("鉛の足枷", 2, DeckType.Queen, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.LeadShackle, 2, LastingEffectTarget.Opponent),
+                }),
+                // 仕様の文の順に、消してから引く
+                [BishopCenser] = new SpecialCard("清めの香炉", 2, DeckType.Bishop, new CardEffect[]
+                {
+                    new CleanseEffect(), new DrawEffect(1),
+                }),
+                [QueenRavenLetter] = new SpecialCard("鴉の密書", 3, DeckType.Queen, new CardEffect[] { new DiscardRandomEffect() }),
             };
         }
     }

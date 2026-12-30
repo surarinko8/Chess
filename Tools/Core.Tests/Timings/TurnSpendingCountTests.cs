@@ -132,6 +132,54 @@ namespace Chess.Core.Tests.Timings
         }
 
         [Test]
+        public void 狼煙台で増えたコストは払った量に入らない()
+        {
+            // 狼煙台はコスト 0 で、この手番に使えるコスト +2 (自分に 2 ダメージ) 増えた分は「使える量」なので数えない
+            var beacon = CardCatalog.Get(CardCatalog.RookBeacon);
+            var match = MakeStarted(new[] { beacon }, new Card[0]);
+            var player = match.GetPlayer(PlayerSide.Player1);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, beacon), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(player.RemainingCost, Is.EqualTo(TurnCost + 2));
+            Assert.That(player.CostPaidThisTurn, Is.EqualTo(0));
+            Assert.That(player.CardAndDrawCostThisTurn, Is.EqualTo(0));
+
+            match.TryDraw(PlayerSide.Player1);
+
+            Assert.That(player.CardAndDrawCostThisTurn, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 宝物庫の扉で増えた次の手番の補充のあとも払った量は0から数える()
+        {
+            var treasury = CardCatalog.Get(CardCatalog.KingTreasury);
+            var match = MakeStarted(new[] { treasury }, new Card[0]);
+            var player = match.GetPlayer(PlayerSide.Player1);
+            match.TryUseCard(PlayerSide.Player1, treasury);
+            Assert.That(player.CostPaidThisTurn, Is.EqualTo(1));
+
+            SkipRound(match);
+
+            Assert.That(player.RemainingCost, Is.EqualTo(TurnCost + 2));
+            Assert.That(player.CostPaidThisTurn, Is.EqualTo(0));
+            Assert.That(player.CardAndDrawCostThisTurn, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void コストが足りずに使えなかったカードは数えない()
+        {
+            // 足音の代償 (コスト 4) を 3 枚持ち、2 枚使うと残りは 2 で 3 枚目は使えない
+            var toll = CardCatalog.Get(CardCatalog.QueenTollOfSteps);
+            var match = MakeStarted(new[] { toll, toll, toll }, new Card[0]);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, toll), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryUseCard(PlayerSide.Player1, toll), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryUseCard(PlayerSide.Player1, toll), Is.EqualTo(MatchActionResult.NotEnoughCost));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).CardAndDrawCostThisTurn, Is.EqualTo(8));
+        }
+
+        [Test]
         public void 相手の手番のあいだは残り_自分の次の手番が始まると0に戻る()
         {
             var match = MakeStarted(new Card[0], new Card[0]);

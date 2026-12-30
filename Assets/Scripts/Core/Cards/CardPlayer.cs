@@ -101,6 +101,12 @@ namespace Chess.Core.Cards
         public abstract int MoveOnlyCost { get; }
 
         /// <summary>
+        /// 通常の移動に払える量 (共用の残り <see cref="RemainingCost"/> + 移動にだけ使える残り <see cref="MoveOnlyCost"/>、#135、docs/decisions/0037)
+        /// 画面が移動の行き先を払えるか見分けるときに読む ドローとカードの使用に払えるのは共用の残りだけ
+        /// </summary>
+        public int AvailableMoveCost => RemainingCost + MoveOnlyCost;
+
+        /// <summary>
         /// この人の手番に最後に終えた自分の駒の移動が、相手の駒の左右の隣のマスで終わったか (通りがけの一突き、#135、docs/decisions/0037)
         /// 通常の移動もカードの移動も、移動のたびに書き換える 入れ替え (入れ替えの仮面) は移動ではないので書き換えない (docs/decisions/0028)
         /// 「その人の手番の値」で、自分のターン開始時に false に戻す 相手の手番のあいだは残るので、自分の手番に相手の欄を読むと直前の相手の手番の値になる (docs/decisions/0032 の形)

@@ -646,5 +646,120 @@ namespace Chess.Core.Tests.Cards
             Assert.That(player.MoveOnlyCost, Is.EqualTo(0));
             Assert.That(player.RemainingCost, Is.EqualTo(TurnCost - 1));
         }
+
+        [Test]
+        public void 通常の移動で払える量は共用の残りと追い風の分の合計()
+        {
+            // 画面が移動モードの払えるかを見るときに読む (docs/decisions/0037)
+            var match = Start(PieceKind.King, (3, 3), PieceKind.King, (3, 6), new[] { Tailwind }, new Card[0]);
+            var player = match.GetPlayer(PlayerSide.Player1);
+            Assert.That(player.AvailableMoveCost, Is.EqualTo(TurnCost));
+
+            match.TryUseCard(PlayerSide.Player1, Tailwind);
+
+            Assert.That(player.AvailableMoveCost, Is.EqualTo(TurnCost - 1 + 2));
+        }
+
+        [Test]
+        public void 毒の薔薇で重くなった移動のコストも追い風の分から払える()
+        {
+            // ユーザーの判断 (2026-12-31、docs/decisions/0037) 鉛の足枷と同じ
+            var rose = CardCatalog.Get(CardCatalog.QueenPoisonRose);
+            var match = Start(PieceKind.King, (3, 3), PieceKind.Queen, (3, 6), new[] { Tailwind }, new[] { rose });
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.TryUseCard(PlayerSide.Player2, rose, new BoardPosition(3, 4)), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player2);
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(3, 4)), Is.EqualTo(MatchActionResult.Success));
+            // 毒の薔薇は止まった人のその次の手番に効く (#134)
+            SkipRound(match);
+            var player = match.GetPlayer(PlayerSide.Player1);
+            match.TryUseCard(PlayerSide.Player1, Tailwind);
+
+            Assert.That(match.TryMoveTo(PlayerSide.Player1, new BoardPosition(2, 4)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(player.MoveOnlyCost, Is.EqualTo(0));
+            Assert.That(player.RemainingCost, Is.EqualTo(TurnCost - 1));
+        }
+
+        [Test]
+        public void 女王の扇で相手の駒を自分の駒の隣へ押しても_どちらの最後の移動の欄も変わらず通りがけの一突きは使えない()
+        {
+            // 動かした人と駒の持ち主が違う移動は、どちらの手番の移動でもないので書かない (BesideOpponentMoveRule)
+            var fan = CardCatalog.Get(CardCatalog.QueenFan);
+            var match = Start(PieceKind.Queen, (3, 3), PieceKind.Pawn, (4, 4), new[] { fan }, new[] { EnPassant });
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, fan, new BoardPosition(4, 3)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(PositionOf(match, PlayerSide.Player2), Is.EqualTo(new BoardPosition(4, 3)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).LastMoveEndedBesideOpponent, Is.False);
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastMoveEndedBesideOpponent, Is.False);
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.CheckUseCard(PlayerSide.Player2, EnPassant), Is.EqualTo(MatchActionResult.CannotApply));
+            Assert.That(match.TryUseCard(PlayerSide.Player2, EnPassant, new BoardPosition(3, 2)), Is.EqualTo(MatchActionResult.CannotApply));
+        }
+
+        [Test]
+        public void 霧の退きの形は離れる向きの途中に駒があればその手前で止まる()
+        {
+            // 駒を 3 つ置き、形をじかに呼ぶ 相手の駒は真下、自分の駒の真上に別の駒がある
+            var board = new GameBoard(GameConfig.Standard);
+            var mine = new Piece(PieceKind.Queen, PlayerSide.Player1, GameConfig.Standard);
+            var opponent = new Piece(PieceKind.King, PlayerSide.Player2, GameConfig.Standard);
+            var blocker = new Piece(PieceKind.Pawn, PlayerSide.Player1, GameConfig.Standard);
+            board.Place(mine, new BoardPosition(3, 3));
+            board.Place(opponent, new BoardPosition(3, 0));
+            board.Place(blocker, new BoardPosition(4, 5));
+            var results = new List<BoardPosition>();
+
+            MoveShapes.AwayLine(2).GetDestinations(board, mine, results);
+
+            // (4, 5) は離れる向きのどの線の上にもないので、上・左上・右上へ 2 マスずつ進める
+            Assert.That(results, Is.EquivalentTo(Squares((3, 4), (3, 5), (2, 4), (1, 5), (4, 4), (5, 5))));
+
+            board.TryMoveTo(blocker, new BoardPosition(3, 4));
+            MoveShapes.AwayLine(2).GetDestinations(board, mine, results);
+
+            // 真上の (3, 4) に駒があるので、上へは 1 マスも進めない
+            Assert.That(results, Is.EquivalentTo(Squares((2, 4), (1, 5), (4, 4), (5, 5))));
+
+            board.TryMoveTo(blocker, new BoardPosition(2, 4));
+            MoveShapes.AwayLine(2).GetDestinations(board, mine, results);
+
+            // 左上の 1 マス目 (2, 4) に駒があるので、その先の (1, 5) は空いていても行けない
+            Assert.That(results, Is.EquivalentTo(Squares((3, 4), (3, 5), (4, 4), (5, 5))));
+        }
+
+        [Test]
+        public void 退却の鐘は手札が上限の5枚でも先に捨て札に置くので1枚引ける()
+        {
+            // 使ったカードは払って捨て札に置いてから効果を与える (仕様書「カードを使うとき」の例と同じ)
+            var match = Start(PieceKind.King, (3, 4), PieceKind.King, (5, 6), new[] { RetreatBell }, new Card[0]);
+            var player = match.GetPlayer(PlayerSide.Player1);
+            Assert.That(match.TryDraw(PlayerSide.Player1), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryDraw(PlayerSide.Player1), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(player.HandCount, Is.EqualTo(player.HandLimit));
+            var deck = player.DeckCount;
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, RetreatBell, new BoardPosition(3, 0)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(player.HandCount, Is.EqualTo(player.HandLimit));
+            Assert.That(player.DeckCount, Is.EqualTo(deck - 1));
+        }
+
+        [Test]
+        public void 山の隧道で止まったマスに相手の罠があれば発動する()
+        {
+            // 移動補助カードの移動も、止まったマスで罠が発動する (#134、docs/decisions/0033)
+            var caltrops = CardCatalog.Get(CardCatalog.CommonCaltrops);
+            var match = Start(PieceKind.King, (0, 3), PieceKind.King, (6, 3), new[] { MountainTunnel }, new[] { caltrops });
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.TryUseCard(PlayerSide.Player2, caltrops), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, MountainTunnel, new BoardPosition(7, 3)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(PositionOf(match, PlayerSide.Player1), Is.EqualTo(new BoardPosition(7, 3)));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Piece.Health.Current, Is.EqualTo(GameConfig.Standard.MaxHealth - 2));
+        }
     }
 }

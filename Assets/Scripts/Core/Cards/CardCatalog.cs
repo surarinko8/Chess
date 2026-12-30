@@ -194,7 +194,7 @@ namespace Chess.Core.Cards
         public const string CommonScavenger = "common-scavenger";
 
         /// <summary>
-        /// 王の賭け (キング・特殊・コスト 5) 自分の駒の体力を半分 (切り捨て) にし、この試合のあいだ自分の攻撃カードのダメージ +2、1 試合に 1 枚だけ
+        /// 王の賭け (キング・特殊・コスト 5) 自分の駒の体力を半分 (切り捨て) にし、この試合のあいだ自分の攻撃カードのダメージ +2、各プレイヤーが 1 試合に 1 枚だけ
         /// 体力はダメージではなく直接半分にし、1 より下にしない (ユーザーの判断、docs/decisions/0036)
         /// </summary>
         public const string KingAllIn = "king-all-in";

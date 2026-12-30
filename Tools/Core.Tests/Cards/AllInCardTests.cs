@@ -64,6 +64,45 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
+        public void 体力が0の駒は半分にしても0のまま()
+        {
+            var health = new Chess.Core.Health.PieceHealth(LastingEffectMatches.Config);
+            health.Damage(Max);
+
+            health.Halve();
+
+            Assert.That(health.Current, Is.EqualTo(0));
+            Assert.That(health.Lowest, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 回復したあと半分にしても一番低くなった体力は前の最低値のまま()
+        {
+            // 20 → 4 (最低 4) → 回復で 14 → 半分で 7 最低値は 4 のまま
+            var health = new Chess.Core.Health.PieceHealth(LastingEffectMatches.Config);
+            health.Damage(16);
+            health.Heal(10);
+
+            health.Halve();
+
+            Assert.That(health.Current, Is.EqualTo(7));
+            Assert.That(health.Lowest, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void 王の賭けは各プレイヤーが1試合に1枚ずつ使える()
+        {
+            // 「1試合に1枚」は各プレイヤーごと (ユーザーの判断、#136)
+            var match = Start(PieceKind.King, (3, 1), PieceKind.King, (3, 5), new[] { AllIn }, new[] { AllIn });
+            Assert.That(match.TryUseCard(PlayerSide.Player1, AllIn), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player2, AllIn), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max / 2));
+        }
+
+        [Test]
         public void 王の賭けで半分にするのはダメージではなく祝福の鐘で減らない()
         {
             var bell = CardCatalog.Get(CardCatalog.BishopBellTower);

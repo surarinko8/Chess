@@ -102,6 +102,16 @@ namespace Chess.Core.Tests.Cards
             Assert.That(LastingEffects.IsStackable(kind), Is.EqualTo(stackable));
         }
 
+        [Test]
+        public void 手番のコストから負の量は引けない()
+        {
+            var cost = new Chess.Core.Turns.TurnCost(new Chess.Core.Turns.FixedCostSupply(3));
+            cost.StartTurn(1);
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => cost.Reduce(-1));
+            Assert.That(cost.Remaining, Is.EqualTo(3));
+        }
+
         // ---- 流れ着いた瓶 ----
 
         [Test]

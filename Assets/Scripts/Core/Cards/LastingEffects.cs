@@ -73,6 +73,15 @@ namespace Chess.Core.Cards
         /// </summary>
         public int MoveCostIncreasePerSquare { get; private set; }
 
+        /// <summary>持ち主の駒が使う攻撃カードのダメージから 1 回ごとに引く量 (朝霧) 持ち主の手番が終わると 0 に戻る</summary>
+        public int AttackDamageReduction { get; private set; }
+
+        /// <summary>持ち主の次の手番の始めに回復する量 (薬草の干し場の 1 回目) 回復したら 0 になり、次の次の分がここへ移る</summary>
+        private int _healAtNextTurnStart;
+
+        /// <summary>持ち主の次の次の手番の始めに回復する量 (薬草の干し場の 2 回目)</summary>
+        private int _healAtSecondTurnStart;
+
         /// <summary>不利な効果 (デバフ) が 1 つでもかかっているか (清めの香炉で消えるものがあるか) 次の手番から効く分も含める</summary>
         public bool HasDebuffs
         {
@@ -104,12 +113,14 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveSupportCostDiscount:
                 case LastingEffectKind.DamageReduction:
                 case LastingEffectKind.NextTurnCostBonus:
+                case LastingEffectKind.HealAtTurnStart:
                     return false;
                 case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.LeadShackle:
                 case LastingEffectKind.MoveLock:
                 case LastingEffectKind.MoveSupportBan:
                 case LastingEffectKind.MoveCostIncrease:
+                case LastingEffectKind.AttackDamageReduction:
                     return true;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
@@ -118,8 +129,9 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
-        /// 基本は重ねがけできるが、#110 のカードでは宝物庫の扉の分のほかは重ならない (ユーザーの判断、#110)
+        /// 基本は重ねがけできる (ユーザーの判断、#110) 今のカードで重ならないのは、大弩の巻き上げ・騎士の挑戦状・鍛冶場の蹄鉄・祝福の鐘・霧の帳・鉛の足枷だけ
         /// 罠でかかる不利な効果 (くくり罠・落とし穴・毒の薔薇) は重なる (毒の薔薇 2 つで 1 マスにつき +2、ユーザーの判断、#134)
+        /// 朝霧と薬草の干し場は仕様に重ならないとは書かれていないので、基本どおり重ねがけできる (#137)
         /// </summary>
         /// <param name="kind">種類</param>
         /// <returns>重ねがけできるなら true</returns>
@@ -132,6 +144,8 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveLock:
                 case LastingEffectKind.MoveSupportBan:
                 case LastingEffectKind.MoveCostIncrease:
+                case LastingEffectKind.AttackDamageReduction:
+                case LastingEffectKind.HealAtTurnStart:
                     return true;
                 case LastingEffectKind.AttackDamageBonus:
                 case LastingEffectKind.MoveSupportCostDiscount:
@@ -168,6 +182,9 @@ namespace Chess.Core.Cards
             AddIfActive(results, LastingEffectKind.MoveSupportBan, _pendingMoveSupportBan, LastingEffectExpiry.OwnNextTurn);
             AddIfActive(results, LastingEffectKind.MoveCostIncrease, MoveCostIncreasePerSquare, LastingEffectExpiry.OwnTurnEnd);
             AddIfActive(results, LastingEffectKind.MoveCostIncrease, _pendingMoveCostIncrease, LastingEffectExpiry.OwnNextTurn);
+            AddIfActive(results, LastingEffectKind.AttackDamageReduction, AttackDamageReduction, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.HealAtTurnStart, _healAtNextTurnStart, LastingEffectExpiry.OwnTurnStart);
+            AddIfActive(results, LastingEffectKind.HealAtTurnStart, _healAtSecondTurnStart, LastingEffectExpiry.OwnSecondTurnStart);
         }
 
         /// <summary>
@@ -218,6 +235,14 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveCostIncrease:
                     MoveCostIncreasePerSquare = Combine(MoveCostIncreasePerSquare, amount, stackable);
                     break;
+                case LastingEffectKind.AttackDamageReduction:
+                    AttackDamageReduction = Combine(AttackDamageReduction, amount, stackable);
+                    break;
+                case LastingEffectKind.HealAtTurnStart:
+                    // 使った手番から数えて、次と次の次の自分の手番の始めに同じ量を回復する
+                    _healAtNextTurnStart = Combine(_healAtNextTurnStart, amount, stackable);
+                    _healAtSecondTurnStart = Combine(_healAtSecondTurnStart, amount, stackable);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
@@ -262,6 +287,13 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveCostIncrease:
                     MoveCostIncreasePerSquare = 0;
                     _pendingMoveCostIncrease = 0;
+                    break;
+                case LastingEffectKind.AttackDamageReduction:
+                    AttackDamageReduction = 0;
+                    break;
+                case LastingEffectKind.HealAtTurnStart:
+                    _healAtNextTurnStart = 0;
+                    _healAtSecondTurnStart = 0;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
@@ -341,6 +373,18 @@ namespace Chess.Core.Cards
             }
         }
 
+        /// <summary>
+        /// 手番の始めに回復する量を取り出して、次の次の分を次の分へ進める (薬草の干し場) 持ち主の手番の始めに処理が呼ぶ
+        /// </summary>
+        /// <returns>この手番の始めに回復する量 なければ 0</returns>
+        internal int TakeHealAtTurnStart()
+        {
+            var amount = _healAtNextTurnStart;
+            _healAtNextTurnStart = _healAtSecondTurnStart;
+            _healAtSecondTurnStart = 0;
+            return amount;
+        }
+
         /// <summary>次の手番に足すコストを取り出して 0 に戻す 持ち主の手番の始めに処理が呼ぶ</summary>
         /// <returns>足す量</returns>
         internal int TakeNextTurnCostBonus()
@@ -382,6 +426,8 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveLock: return MoveLock;
                 case LastingEffectKind.MoveSupportBan: return MoveSupportBan + _pendingMoveSupportBan;
                 case LastingEffectKind.MoveCostIncrease: return MoveCostIncreasePerSquare + _pendingMoveCostIncrease;
+                case LastingEffectKind.AttackDamageReduction: return AttackDamageReduction;
+                case LastingEffectKind.HealAtTurnStart: return _healAtNextTurnStart + _healAtSecondTurnStart;
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
         }

@@ -40,5 +40,11 @@ namespace Chess.Core.Cards
         /// 罠に止まった人のその次の手番に効く
         /// </summary>
         MoveCostIncrease,
+
+        /// <summary>相手の攻撃カードのダメージを 1 回ごとに - (朝霧、#137) 不利な効果 重ねがけできる 相手の手番に使う人が書き、持ち主 (ダメージを与える側) の手番が終わると消える</summary>
+        AttackDamageReduction,
+
+        /// <summary>次と、その次の自分の手番の始めに回復 (薬草の干し場、#137) 有利な効果 重ねがけできる 量は 1 回あたりの回復量</summary>
+        HealAtTurnStart,
     }
 }

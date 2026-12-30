@@ -11,6 +11,7 @@ namespace Chess.Core.Cards
     /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた
     /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030) 試合の中の数でダメージが決まる攻撃カードは #120 で入れた
     /// 罠のカード 5 枚と、相手の駒を動かす女王の扇は #134 で入れた (docs/decisions/0033)
+    /// 攻撃・回復などの採用カード 5 枚 (四隅のつむじ・流れ星・朝霧・野営の鍋・薬草の干し場) は #137 で入れた
     /// </summary>
     public static class CardCatalog
     {
@@ -198,6 +199,21 @@ namespace Chess.Core.Cards
         /// 動かした先が罠のマスなら罠が発動する
         /// </summary>
         public const string QueenFan = "queen-fan";
+
+        /// <summary>四隅のつむじ (共通・攻撃・コスト 3) 盤の四隅の 2×2 (16 マス) にダメージ 3、自分の駒がその範囲にいれば自分にも当たる</summary>
+        public const string CommonFourWinds = "common-four-winds";
+
+        /// <summary>流れ星 (共通・攻撃・コスト 4) 相手の駒を中心とする 3×3 から無作為に 3 マスにダメージ 4、自分の駒がそのマスにいれば自分にも当たる</summary>
+        public const string CommonFallingStar = "common-falling-star";
+
+        /// <summary>朝霧 (共通・特殊・コスト 2) 相手の次の手番、相手の攻撃カードのダメージ -1 (0 まで)</summary>
+        public const string CommonMorningFog = "common-morning-fog";
+
+        /// <summary>野営の鍋 (共通・回復・コスト 3) 自分の駒の体力を、自分の手札の枚数と同じだけ回復 (このカードは数えない、上限 20)</summary>
+        public const string CommonFieldKitchen = "common-field-kitchen";
+
+        /// <summary>薬草の干し場 (共通・回復・コスト 2) 自分の駒の体力を 1 回復、次と、その次の自分の手番の始めにそれぞれ 2 回復 (上限 20)</summary>
+        public const string CommonHerbDrying = "common-herb-drying";
 
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
@@ -398,6 +414,20 @@ namespace Chess.Core.Cards
                     new RevealTrapsEffect(), new DrawEffect(1),
                 }),
                 [QueenFan] = new SpecialCard("女王の扇", 2, DeckType.Queen, new CardEffect[] { new PushOpponentEffect(MoveShapes.Neighbors()) }),
+                // 攻撃・回復などの採用カード (#137) 自分にも当たる攻撃 (四隅のつむじ・流れ星) は friendlyFire が true
+                [CommonFourWinds] = new AttackCard("四隅のつむじ", 3, DeckType.Common, RangeShapes.Corners(2), 3, true),
+                // 3 マスは試合の乱数で選ぶ (docs/decisions/0030 の 7-A)
+                [CommonFallingStar] = new AttackCard("流れ星", 4, DeckType.Common, RangeShapes.RandomAroundOpponent(1, 3), 4, true),
+                [CommonMorningFog] = new SpecialCard("朝霧", 2, DeckType.Common, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.AttackDamageReduction, 1, LastingEffectTarget.Opponent),
+                }),
+                [CommonFieldKitchen] = new HealCard("野営の鍋", 3, DeckType.Common, new HandCountHeal()),
+                // 使ったときの 1 回復のあと、次と次の次の自分の手番の始めの 2 回復を欄に書く
+                [CommonHerbDrying] = new HealCard("薬草の干し場", 2, DeckType.Common, 1, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.HealAtTurnStart, 2, LastingEffectTarget.User),
+                }),
             };
         }
     }

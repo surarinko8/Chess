@@ -30,5 +30,8 @@ namespace Chess.Core.Cards
         /// 効き始めたあとは <see cref="OwnTurnEnd"/> になる
         /// </summary>
         OwnNextTurn,
+
+        /// <summary>持ち主の次の次の手番の始めに働いて消える (薬草の干し場の 2 回目、#137) 持ち主の次の手番の始めを迎えると <see cref="OwnTurnStart"/> になる</summary>
+        OwnSecondTurnStart,
     }
 }

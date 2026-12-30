@@ -232,6 +232,28 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
+        public void 王の賭けの2は罠のダメージには足さず_罠は半分にした体力から減らす()
+        {
+            // 罠のダメージのもとは特殊カード (落とし穴) で、攻撃カードのダメージではない (#134 と #136 の関わり)
+            var pitfall = CardCatalog.Get(CardCatalog.KnightPitfall);
+            var match = Start(PieceKind.Knight, (3, 3), PieceKind.King, (4, 7), new[] { pitfall, AllIn }, new[] { AllIn });
+            var self = match.GetPlayer(PlayerSide.Player1).Piece;
+            var enemy = match.GetPlayer(PlayerSide.Player2).Piece;
+            Assert.That(match.TryUseCard(PlayerSide.Player1, AllIn), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.TryUseCard(PlayerSide.Player1, pitfall, new BoardPosition(4, 5)), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player1);
+            // 相手も王の賭けで体力を半分にしてから、落とし穴に止まる
+            Assert.That(match.TryUseCard(PlayerSide.Player2, AllIn), Is.EqualTo(MatchActionResult.Success));
+            match.TryMoveTo(PlayerSide.Player2, new BoardPosition(4, 6));
+
+            Assert.That(match.TryMoveTo(PlayerSide.Player2, new BoardPosition(4, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(enemy.Health.Current, Is.EqualTo(Max / 2 - 3));
+            Assert.That(enemy.Health.Lowest, Is.EqualTo(Max / 2 - 3));
+            Assert.That(self.Health.Current, Is.EqualTo(Max / 2));
+        }
+
+        [Test]
         public void 王の賭けの2は清めの香炉で消えない()
         {
             var censer = CardCatalog.Get(CardCatalog.BishopCenser);

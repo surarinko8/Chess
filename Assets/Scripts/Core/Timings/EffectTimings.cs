@@ -52,7 +52,8 @@ namespace Chess.Core.Timings
             {
                 new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
                 new LeadShackleRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
-                new AttackDamageBonusRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
+                new AttackDamageBonusRule(), new AttackDamageReductionRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
+                new HealAtTurnStartRule(this),
             };
             if (extraRules != null)
             {

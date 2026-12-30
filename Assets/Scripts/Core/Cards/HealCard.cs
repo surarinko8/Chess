@@ -18,7 +18,7 @@ namespace Chess.Core.Cards
         /// <summary>回復の部品 並び (<see cref="Card.Effects"/>) の先頭の部品で、問い合わせと効果が同じ量を使うよう持っておく</summary>
         private readonly HealEffect _heal;
 
-        /// <summary>回復量。1 以上。</summary>
+        /// <summary>決まった量の回復のときの回復量 (1 以上) 手札の枚数で決まる回復 (野営の鍋) では 0 で、使う場面での量は <see cref="PreviewHealAmount"/> で問い合わせる</summary>
         public int Amount => _heal.Amount;
 
         /// <summary>回復カードを作る。</summary>
@@ -28,6 +28,17 @@ namespace Chess.Core.Cards
         /// <param name="amount">回復量。1 以上。</param>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が 1 未満のとき (ほかは <see cref="Card"/> と同じ)。</exception>
         public HealCard(string name, int cost, DeckType deckType, int amount)
+            : this(name, cost, deckType, new HealEffect(amount), Array.Empty<CardEffect>())
+        {
+        }
+
+        /// <summary>回復量の決め方を渡して回復カードを作る (野営の鍋の「手札の枚数と同じだけ」など、#137)</summary>
+        /// <param name="name">名前</param>
+        /// <param name="cost">使うときのコスト 0 以上</param>
+        /// <param name="deckType">デッキタイプ</param>
+        /// <param name="amount">回復量の決め方</param>
+        /// <exception cref="ArgumentNullException"><paramref name="amount"/> が null のとき</exception>
+        public HealCard(string name, int cost, DeckType deckType, HealAmount amount)
             : this(name, cost, deckType, new HealEffect(amount), Array.Empty<CardEffect>())
         {
         }

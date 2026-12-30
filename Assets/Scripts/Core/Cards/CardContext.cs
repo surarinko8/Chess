@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Pieces;
+using Chess.Core.Placements;
 using Chess.Core.Timings;
 
 namespace Chess.Core.Cards
@@ -153,6 +154,17 @@ namespace Chess.Core.Cards
             HasHitEnemy = false;
             MoveOrigin = null;
             FollowUpMove = null;
+        }
+
+        /// <summary>
+        /// 盤に置かれたもの (罠) の置き場 (#134、docs/decisions/0033) 罠を置く部品と角灯が使う
+        /// 置き場は試合のタイミングが持つので、試合の外の場面では使えない
+        /// </summary>
+        /// <returns>置き場</returns>
+        /// <exception cref="InvalidOperationException">試合のタイミングにつないでいない場面 (試合の外) のとき</exception>
+        internal PlacedObjects RequirePlacements()
+        {
+            return Timings?.Placements ?? throw new InvalidOperationException("盤に置くものは試合の中の場面でだけ扱える");
         }
 
         /// <summary>候補のマスを確かめるときの作業用のバッファ 部品が使い終えたら空にして返す</summary>

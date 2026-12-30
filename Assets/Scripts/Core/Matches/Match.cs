@@ -469,6 +469,74 @@ namespace Chess.Core.Matches
         }
 
         /// <summary>
+        /// 手番の人がカードを今使えるかを、使わずに確かめる 状態は変えない (#26)
+        /// 画面が使えないカードを暗く出し、「使用する」を押せなくするのに使う 確かめる順番と結果は <see cref="TryUseCard(PlayerSide, TCard)"/> と同じ
+        /// (カード使用時の処理で変わったコストで比べる、docs/decisions/0025)
+        /// 行き先を選んで使うカード (<see cref="Card.UsesDestination"/>) は、候補が 1 つでもあれば使えるとみなす (行き先の有無は見ない)
+        /// </summary>
+        /// <param name="actor">操作する人</param>
+        /// <param name="card">使うカード</param>
+        /// <returns>使えれば <see cref="MatchActionResult.Success"/>、使えなければ <see cref="TryUseCard(PlayerSide, TCard)"/> が返すのと同じ理由</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき</exception>
+        public MatchActionResult CheckUseCard(PlayerSide actor, TCard card)
+        {
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            var refusal = CheckAction(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            var player = GetPlayer(actor);
+            // 使うとき (UseCard、CardActions.TryUseWithCost、PlayerCards.TryPlay) と同じ順に確かめ、同じ理由を返す
+            if (!_timings.TryGetCardCost(player, card, out var cost))
+            {
+                return MatchActionResult.CannotApply;
+            }
+            if (!card.CanApply(CreateCardContext(card, null)))
+            {
+                return MatchActionResult.CannotApply;
+            }
+            if (!ContainsCard(player.Hand, card))
+            {
+                return MatchActionResult.NotInHand;
+            }
+            return player.Cost.CanPay(cost) ? MatchActionResult.Success : MatchActionResult.NotEnoughCost;
+        }
+
+        /// <summary>
+        /// 手番の人がカードを使うときの場面を、問い合わせのために作る 状態は変えない (#26、docs/decisions/0024 の「画面が問い合わせ用の場面を作る口」)
+        /// 画面は、攻撃の範囲 (<see cref="AttackRange.GetPositions"/>) と満タンの回復 (<see cref="HealCard.HasNoEffect"/>) をこの場面で問い合わせる
+        /// 場面を通して効果を与える操作 (ダメージ・回復・移動、internal) は Core の外から呼べない
+        /// ただし場面の盤と駒 (Board、User) は試合のものそのもので、Match から見えるものと同じ (変えるときは試合の操作を通す約束、docs/decisions/0019)
+        /// </summary>
+        /// <param name="card">調べるカード</param>
+        /// <returns>手番の人と相手の状態・盤を持つ場面 行き先はない</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> が null のとき</exception>
+        public CardContext CreateCardQueryContext(TCard card)
+        {
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            // カードを選んだときに 1 回作るもので、毎フレームではないので docs/decisions/0012 の範囲内
+            return CreateCardContext(card, null);
+        }
+
+        /// <summary>手札にカードがあるかを返す 同じカードは同じインスタンスなので参照で比べる (docs/decisions/0018)</summary>
+        /// <param name="hand">手札</param>
+        /// <param name="card">探すカード</param>
+        /// <returns>あれば true</returns>
+        private static bool ContainsCard(IReadOnlyList<TCard> hand, TCard card)
+        {
+            for (var i = 0; i < hand.Count; i++)
+            {
+                if (ReferenceEquals(hand[i], card))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// 続きの移動 (千鳥足の行軍の 2 回目) の行き先の候補を、呼び出し側のバッファに書く (docs/decisions/0028)
         /// 候補は今の盤 (1 回目のあとの位置) から出し、移動開始時の処理が断る行き先は含めない 続きの移動を選ぶ途中でなければ空にする
         /// </summary>

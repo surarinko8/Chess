@@ -8,7 +8,7 @@ namespace Chess.Core.Cards
     /// カードの定義はここ 1 か所で作り、同じ ID には同じインスタンスを返す (docs/decisions/0018 の 3-A、デッキの検査は参照で数える)
     /// カードは作った後に変わらないので、試合やデッキをまたいで共有してよい コスト・ダメージ・回復量は仕様書の一覧の値 (目安、Q-03 が決まってから調整)
     /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた
-    /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030)
+    /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030) 試合の中の数でダメージが決まる攻撃カードは #120 で入れた
     /// </summary>
     public static class CardCatalog
     {
@@ -144,6 +144,27 @@ namespace Chess.Core.Cards
         /// <summary>鴉の密書 (クイーン・特殊・コスト 3) 相手の手札からランダムに 1 枚を捨て札にする</summary>
         public const string QueenRavenLetter = "queen-raven-letter";
 
+        /// <summary>行軍の刻み目 (ポーン・攻撃・コスト 3) 前方 1 マスの横 3 マスにダメージ、ダメージはこの試合で斜め前に 1 マス動いた回数と同じ (最大 8)</summary>
+        public const string PawnMarchTally = "pawn-march-tally";
+
+        /// <summary>祈りの数珠 (ビショップ・攻撃・コスト 3) 斜め 4 方向へ 2 マスずつ (8 マス) にダメージ、ダメージはこの試合で自分の駒が回復した回数と同じ (最大 6)</summary>
+        public const string BishopLitany = "bishop-litany";
+
+        /// <summary>
+        /// 鎖の一閃 (クイーン・攻撃・コスト 3) 縦・横・斜めのどれか 1 方向を選び、盤の端までにダメージ 3、相手の駒が直前の手番に通常の移動をしていなければ +3
+        /// 方向は向きごとの隣のマスから選び、移動補助カードの行き先と同じ口で渡す (ユーザーの判断、docs/decisions/0032)
+        /// </summary>
+        public const string QueenChainLash = "queen-chain-lash";
+
+        /// <summary>霧の刃 (クイーン・攻撃・コスト 3) 8 方向の 2 マス目の 8 マスにダメージ 2、相手の手札が 3 枚以下なら +2</summary>
+        public const string QueenFogBlade = "queen-fog-blade";
+
+        /// <summary>浪費の報い (クイーン・攻撃・コスト 3) 8 方向の盤の端までにダメージ、ダメージは直前の相手の手番に相手がカードとドローで使ったコストと同じ (最大 5)</summary>
+        public const string QueenSpentGold = "queen-spent-gold";
+
+        /// <summary>足音の代償 (クイーン・攻撃・コスト 4) 8 方向の盤の端までにダメージ、ダメージは直前の相手の手番に相手が移動で使ったコストと同じ (最大 5)</summary>
+        public const string QueenTollOfSteps = "queen-toll-of-steps";
+
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
 
@@ -213,6 +234,21 @@ namespace Chess.Core.Cards
                 [KingFireworks] = new AttackCard("祝祭の花火", 7, DeckType.King, RangeShapes.WholeBoard(), 5, true),
                 [CommonLogs] = new AttackCard("転がる丸太", 2, DeckType.Common, RangeShapes.ForwardRow(2), 2, false),
                 [CommonWhirlwind] = new AttackCard("つむじ風", 2, DeckType.Common, RangeShapes.Ring(2), 2, false),
+
+                // 試合の中の数でダメージが決まる攻撃カード (#120) 数える値はプレイヤーの状態の欄にあり、既定のタイミングの処理が数える (docs/decisions/0025)
+                [PawnMarchTally] = new AttackCard("行軍の刻み目", 3, DeckType.Pawn, RangeShapes.ForwardThree(),
+                    new CountDamage(CountKind.ForwardDiagonalSteps, 8), false),
+                [BishopLitany] = new AttackCard("祈りの数珠", 3, DeckType.Bishop, RangeShapes.DiagonalSquares(2),
+                    new CountDamage(CountKind.HealCount, 6), false),
+                [QueenChainLash] = new AttackCard("鎖の一閃", 3, DeckType.Queen, RangeShapes.ChosenEightDirectionLine(),
+                    new BonusDamage(new FixedDamage(3), new OpponentNoNormalMoveCondition(), 3), false),
+                [QueenFogBlade] = new AttackCard("霧の刃", 3, DeckType.Queen, RangeShapes.EightDirectionsAt(2),
+                    new BonusDamage(new FixedDamage(2), new OpponentHandAtMostCondition(3), 2), false),
+                // 直前の相手の手番の値は、相手の「その人の手番の値」の欄を読む (docs/decisions/0032)
+                [QueenSpentGold] = new AttackCard("浪費の報い", 3, DeckType.Queen, RangeShapes.EightDirectionLines(),
+                    new CountDamage(CountKind.OpponentCardAndDrawCost, 5), false),
+                [QueenTollOfSteps] = new AttackCard("足音の代償", 4, DeckType.Queen, RangeShapes.EightDirectionLines(),
+                    new CountDamage(CountKind.OpponentMoveCost, 5), false),
 
                 // 移動補助カード (#109) 行き先はカードが出す候補のマスから選ぶ (docs/decisions/0024 の 3-A) 入れ替えの仮面だけは選ばない
                 // 移動のあとに起きる効果 (引く・ダメージ) は移動の部品の後ろに並べ、動いたあとの位置や記録を読む (docs/decisions/0026 の 1-A)

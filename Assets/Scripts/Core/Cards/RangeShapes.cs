@@ -107,6 +107,63 @@ namespace Chess.Core.Cards
             return new RelativeRange(Along(directions, distance));
         }
 
+        /// <summary>縦・横・斜めの 8 方向のマスすべて (盤の端まで、浪費の報い・足音の代償、#120)</summary>
+        /// <returns>範囲</returns>
+        public static AttackRange EightDirectionLines()
+        {
+            return new RayRange(EightSteps());
+        }
+
+        /// <summary>
+        /// 縦・横・斜めのどれか 1 方向を選び、盤の端まで (鎖の一閃、#120) 方向は候補のマス (向きごとの駒の隣) から選ぶ (docs/decisions/0032)
+        /// </summary>
+        /// <returns>範囲</returns>
+        public static AttackRange ChosenEightDirectionLine()
+        {
+            return new ChosenDirectionRange(EightSteps());
+        }
+
+        /// <summary>縦・横・斜めの 8 方向の 1 歩 上下左右のあとに斜めを並べる (候補のマスの並びもこの順になる)</summary>
+        /// <returns>1 歩ぶんの相対位置の一覧</returns>
+        private static List<RangeOffset> EightSteps()
+        {
+            var steps = new List<RangeOffset>(Orthogonals);
+            steps.AddRange(Diagonals);
+            return steps;
+        }
+
+        /// <summary>縦・横・斜めの 8 方向の、ちょうど distance マス目の 8 マス (霧の刃は 2、#120) 手前のマスは含めない</summary>
+        /// <param name="distance">各方向へのマス数 1 以上</param>
+        /// <returns>範囲</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="distance"/> が 1 未満のとき</exception>
+        public static AttackRange EightDirectionsAt(int distance)
+        {
+            RequirePositive(distance, nameof(distance));
+            var offsets = new List<RangeOffset>();
+            foreach (var direction in EightSteps())
+            {
+                offsets.Add(new RangeOffset(direction.Forward * distance, direction.Right * distance));
+            }
+            return new RelativeRange(offsets);
+        }
+
+        /// <summary>斜め 4 方向へ distance マスずつ (4 × distance マス、祈りの数珠は 2、#120)</summary>
+        /// <param name="distance">各方向へのマス数 1 以上</param>
+        /// <returns>範囲</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="distance"/> が 1 未満のとき</exception>
+        public static AttackRange DiagonalSquares(int distance)
+        {
+            RequirePositive(distance, nameof(distance));
+            return new RelativeRange(Along(Diagonals, distance));
+        }
+
+        /// <summary>前方 1 マスの横 3 マス (前方・右前・左前、行軍の刻み目、#120)</summary>
+        /// <returns>範囲</returns>
+        public static AttackRange ForwardThree()
+        {
+            return new RelativeRange(new[] { new RangeOffset(1, -1), new RangeOffset(1, 0), new RangeOffset(1, 1) });
+        }
+
         /// <summary>駒から radius マス離れた輪 (駒を中心とする一辺 2 × radius + 1 の正方形の外周) radius が 2 なら 5×5 の外側の 16 マス</summary>
         /// <param name="radius">駒からの離れ方 1 以上</param>
         /// <returns>範囲</returns>

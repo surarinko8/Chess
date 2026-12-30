@@ -273,5 +273,38 @@ namespace Chess.Core.Tests.Turns
 
             Assert.Throws<ArgumentOutOfRangeException>(() => cost.Add(-1));
         }
+
+        [Test]
+        public void PaidThisTurn_払った量の合計で_足りずに失敗した分は数えない()
+        {
+            var cost = new TurnCost(new FixedCostSupply(5));
+            cost.StartTurn(1);
+            Assert.That(cost.PaidThisTurn, Is.EqualTo(0));
+
+            cost.TryPay(2);
+            cost.TryPay(0);
+            cost.TryPay(4);
+            cost.TryPay(1);
+
+            Assert.That(cost.PaidThisTurn, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void PaidThisTurn_足した分や持ち越しは数えず_ターンを始めると0に戻る()
+        {
+            var cost = new TurnCost(new FixedCostSupply(3));
+            cost.StartTurn(1);
+            cost.Add(2);
+            cost.TryPay(4);
+            cost.EndTurn(1);
+
+            // 手番を終えても次の StartTurn までは、その手番の合計が読める (相手の手番のあいだに読むため、#120)
+            Assert.That(cost.PaidThisTurn, Is.EqualTo(4));
+
+            cost.StartTurn(2);
+
+            Assert.That(cost.PaidThisTurn, Is.EqualTo(0));
+            Assert.That(cost.Remaining, Is.EqualTo(4));
+        }
     }
 }

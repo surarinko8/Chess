@@ -33,6 +33,9 @@ namespace Chess.Core.Matches
         /// <summary>今のコストの残り。手番でないあいだは、最後の手番の残りのまま。</summary>
         public override int RemainingCost => Cost.Remaining;
 
+        /// <summary>この人の手番に払ったコストの合計 手番のコストが数え、自分の手番の始め (コストの補充) で 0 に戻る</summary>
+        public override int CostPaidThisTurn => Cost.PaidThisTurn;
+
         /// <summary>手札。</summary>
         public IReadOnlyList<TCard> Hand => Cards.Hand;
 

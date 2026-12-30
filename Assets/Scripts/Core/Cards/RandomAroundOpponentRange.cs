@@ -7,7 +7,7 @@ namespace Chess.Core.Cards
     /// <summary>
     /// 相手の駒を中心とする (2 × radius + 1) 四方の盤の上のマスから、無作為に count マスを選ぶ攻撃範囲 (流れ星、#137、docs/decisions/0030 の 7-A)
     /// 選ぶのに使う乱数は、試合が注入して場面に入れたもの (乱数は注入する決まり) 同じマスを 2 回選ばない
-    /// 相手が盤の端にいて一部が盤の外のときは、盤の上のマスだけから選ぶ (ユーザーの判断待ち、盤の上のマスが count より少なければ全部)
+    /// 相手が盤の端にいて一部が盤の外のときは、盤の上のマスだけから選ぶ (ユーザーが確かめた、docs/decisions/0034 盤の上のマスが count より少なければ全部)
     /// 使う前の問い合わせ (<see cref="AttackRange.GetCandidatePositions"/>) は乱数を使わず、選ばれうるマスすべてを返す
     /// </summary>
     public sealed class RandomAroundOpponentRange : AttackRange

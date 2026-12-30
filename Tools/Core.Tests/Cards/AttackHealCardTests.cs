@@ -185,11 +185,21 @@ namespace Chess.Core.Tests.Cards
         public void 使う前の問い合わせは乱数を使わず_9マスのどこかに駒がいれば対象ありになる()
         {
             var star = (AttackCard)Get(CardCatalog.CommonFallingStar);
-            var match = Start(PieceKind.King, (3, 6), PieceKind.King, (3, 5), new Card[0], new Card[0]);
+            // 乱数が 4、0、0 を返すと (3, 5)、(2, 5)、(2, 6) が選ばれる 問い合わせのあとに使って、この並びどおりのマスに当たれば、問い合わせは並びを進めていない
+            var match = Start(PieceKind.King, (2, 6), PieceKind.King, (3, 5), new Card[] { star }, new Card[0], new SequenceRandom(4, 0, 0));
+            // 乱数を持たない場面で問い合わせても失敗しない (選ぶ処理を通れば乱数がなくて失敗する)
             var near = new CardContext(star, match.GetPlayer(PlayerSide.Player1), match.GetPlayer(PlayerSide.Player2), match.Board);
 
             // 相手自身が 3×3 の中心にいるので、どのマスが選ばれても使う前は「対象あり」と言える
-            Assert.That(star.HasTarget(near, new List<BoardPosition>()), Is.True);
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.That(star.HasTarget(near, new List<BoardPosition>()), Is.True);
+            }
+
+            match.TryUseCard(PlayerSide.Player1, star);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max - 4));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Piece.Health.Current, Is.EqualTo(Max - 4));
         }
 
         // ---- 朝霧 ----

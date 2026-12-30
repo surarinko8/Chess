@@ -8,6 +8,7 @@ namespace Chess.Core.Cards
     /// 欄に書くのはカードの効果の部品 (<see cref="AddLastingEffect"/> など)、欄を読んで効果を働かせ、期限で戻すのはタイミングの処理 (Timings の既定の処理、docs/decisions/0025)
     /// 読むのは公開し (HUD などの表示、<see cref="GetActive"/>)、書くのは Core の中だけにする (変更は試合を通す約束、docs/decisions/0019)
     /// 種類ごとに、重ねがけできるか (<see cref="IsStackable"/>) と、不利な効果 (デバフ) か (<see cref="IsDebuff"/>) が決まっている (ユーザーの判断、#110)
+    /// 罠でかかる効果 (#134) のうち落とし穴と毒の薔薇は、持ち主の次の手番から効く分として書き、次の手番の始めに効かせ始める (<see cref="AddFromOwnNextTurn"/>、docs/decisions/0030 の追記)
     /// </summary>
     public sealed class LastingEffects
     {
@@ -19,6 +20,12 @@ namespace Chess.Core.Cards
 
         /// <summary>鍛冶場の蹄鉄の値引きのうち、持ち主の次の手番の終わりに消える分 (使った手番に足し、持ち主の手番が終わると上の分に移す)</summary>
         private int _discountUntilNextTurnEnd;
+
+        /// <summary>落とし穴の「移動補助カードを使えない」のうち、持ち主の次の手番から効く分 (まだ効いていない、#134)</summary>
+        private int _pendingMoveSupportBan;
+
+        /// <summary>毒の薔薇の「通常の移動のコストが 1 マスにつき +」のうち、持ち主の次の手番から効く分 (まだ効いていない、#134)</summary>
+        private int _pendingMoveCostIncrease;
 
         /// <summary>Core の中でだけ作る プレイヤーの状態 (<see cref="CardPlayer"/>) が 1 つ持つ</summary>
         internal LastingEffects()
@@ -51,7 +58,31 @@ namespace Chess.Core.Cards
         /// </summary>
         public int LeadShackleCostPerSquare { get; private set; }
 
-        /// <summary>不利な効果 (デバフ) が 1 つでもかかっているか (清めの香炉で消えるものがあるか)</summary>
+        /// <summary>
+        /// 自分で動かす移動ができないか (くくり罠、#134) 1 以上なら止まっている 今の手番の終わりに 0 に戻る
+        /// 止めるのは通常の移動と移動補助カードの移動で、相手の女王の扇で動かされるのは止めない (ユーザーの判断、#134)
+        /// </summary>
+        public int MoveLock { get; private set; }
+
+        /// <summary>移動補助カードを使えないか (落とし穴、#134) 1 以上なら使えない 効いている分だけで、次の手番から効く分は含めない 持ち主の手番が終わると 0 に戻る</summary>
+        public int MoveSupportBan { get; private set; }
+
+        /// <summary>
+        /// 持ち主の駒の通常の移動にかかるコストへ、1 マスにつき足す量 (毒の薔薇、ナイトは 1 回につき、#134)
+        /// 効いている分だけで、次の手番から効く分は含めない 持ち主の手番が終わると 0 に戻る
+        /// </summary>
+        public int MoveCostIncreasePerSquare { get; private set; }
+
+        /// <summary>持ち主の駒が使う攻撃カードのダメージから 1 回ごとに引く量 (朝霧) 持ち主の手番が終わると 0 に戻る</summary>
+        public int AttackDamageReduction { get; private set; }
+
+        /// <summary>持ち主の次の手番の始めに回復する量 (薬草の干し場の 1 回目) 回復したら 0 になり、次の次の分がここへ移る</summary>
+        private int _healAtNextTurnStart;
+
+        /// <summary>持ち主の次の次の手番の始めに回復する量 (薬草の干し場の 2 回目)</summary>
+        private int _healAtSecondTurnStart;
+
+        /// <summary>不利な効果 (デバフ) が 1 つでもかかっているか (清めの香炉で消えるものがあるか) 次の手番から効く分も含める</summary>
         public bool HasDebuffs
         {
             get
@@ -82,9 +113,14 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveSupportCostDiscount:
                 case LastingEffectKind.DamageReduction:
                 case LastingEffectKind.NextTurnCostBonus:
+                case LastingEffectKind.HealAtTurnStart:
                     return false;
                 case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.LeadShackle:
+                case LastingEffectKind.MoveLock:
+                case LastingEffectKind.MoveSupportBan:
+                case LastingEffectKind.MoveCostIncrease:
+                case LastingEffectKind.AttackDamageReduction:
                     return true;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
@@ -93,7 +129,10 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
-        /// 基本は重ねがけできるが、今のカードでは宝物庫の扉の分とドローのコスト + (#135 で変更、docs/decisions/0037) のほかは重ならない (ユーザーの判断、#110)
+        /// 基本は重ねがけできる (ユーザーの判断、#110) 今のカードで重ならないのは、大弩の巻き上げ・騎士の挑戦状・鍛冶場の蹄鉄・祝福の鐘・鉛の足枷だけ
+        /// 罠でかかる不利な効果 (くくり罠・落とし穴・毒の薔薇) は重なる (毒の薔薇 2 つで 1 マスにつき +2、ユーザーの判断、#134)
+        /// 朝霧と薬草の干し場は仕様に重ならないとは書かれていないので、基本どおり重ねがけできる (#137)
+        /// 霧の帳・霧の退きのドローのコスト + は重なる (#110 では重ならないとしていたが、#135 でユーザーの判断で変えた、docs/decisions/0037)
         /// </summary>
         /// <param name="kind">種類</param>
         /// <returns>重ねがけできるなら true</returns>
@@ -105,6 +144,11 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.NextTurnCostBonus:
                 // 霧の帳・霧の退きのドローのコスト + は重なる (#110 では重ならないとしていたが、#135 でユーザーの判断で変えた、docs/decisions/0037)
                 case LastingEffectKind.DrawCostIncrease:
+                case LastingEffectKind.MoveLock:
+                case LastingEffectKind.MoveSupportBan:
+                case LastingEffectKind.MoveCostIncrease:
+                case LastingEffectKind.AttackDamageReduction:
+                case LastingEffectKind.HealAtTurnStart:
                     return true;
                 case LastingEffectKind.AttackDamageBonus:
                 case LastingEffectKind.MoveSupportCostDiscount:
@@ -119,6 +163,7 @@ namespace Chess.Core.Cards
         /// <summary>
         /// 今かかっている効果を、呼び出し側のバッファに書く (HUD などの表示のため、#110) 量が 0 の欄は含めない
         /// 並びは <see cref="LastingEffectKind"/> の順 鍛冶場の蹄鉄は、消えるときが違う分を別々に書く
+        /// 次の手番から効く分 (落とし穴・毒の薔薇) は、効いている分のあとに消えるとき <see cref="LastingEffectExpiry.OwnNextTurn"/> で書く
         /// 画面が表示を直すたびに呼べるよう、一覧は呼び出し側が持って使い回す (docs/decisions/0016 と同じ形)
         /// </summary>
         /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
@@ -134,6 +179,14 @@ namespace Chess.Core.Cards
             AddIfActive(results, LastingEffectKind.NextTurnCostBonus, NextTurnCostBonus, LastingEffectExpiry.OwnTurnStart);
             AddIfActive(results, LastingEffectKind.DrawCostIncrease, DrawCostIncrease, LastingEffectExpiry.OwnTurnEnd);
             AddIfActive(results, LastingEffectKind.LeadShackle, LeadShackleCostPerSquare, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveLock, MoveLock, LastingEffectExpiry.CurrentTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveSupportBan, MoveSupportBan, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveSupportBan, _pendingMoveSupportBan, LastingEffectExpiry.OwnNextTurn);
+            AddIfActive(results, LastingEffectKind.MoveCostIncrease, MoveCostIncreasePerSquare, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.MoveCostIncrease, _pendingMoveCostIncrease, LastingEffectExpiry.OwnNextTurn);
+            AddIfActive(results, LastingEffectKind.AttackDamageReduction, AttackDamageReduction, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.HealAtTurnStart, _healAtNextTurnStart, LastingEffectExpiry.OwnTurnStart);
+            AddIfActive(results, LastingEffectKind.HealAtTurnStart, _healAtSecondTurnStart, LastingEffectExpiry.OwnSecondTurnStart);
         }
 
         /// <summary>
@@ -175,6 +228,23 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.LeadShackle:
                     LeadShackleCostPerSquare = Combine(LeadShackleCostPerSquare, amount, stackable);
                     break;
+                case LastingEffectKind.MoveLock:
+                    MoveLock = Combine(MoveLock, amount, stackable);
+                    break;
+                case LastingEffectKind.MoveSupportBan:
+                    MoveSupportBan = Combine(MoveSupportBan, amount, stackable);
+                    break;
+                case LastingEffectKind.MoveCostIncrease:
+                    MoveCostIncreasePerSquare = Combine(MoveCostIncreasePerSquare, amount, stackable);
+                    break;
+                case LastingEffectKind.AttackDamageReduction:
+                    AttackDamageReduction = Combine(AttackDamageReduction, amount, stackable);
+                    break;
+                case LastingEffectKind.HealAtTurnStart:
+                    // 使った手番から数えて、次と次の次の自分の手番の始めに同じ量を回復する
+                    _healAtNextTurnStart = Combine(_healAtNextTurnStart, amount, stackable);
+                    _healAtSecondTurnStart = Combine(_healAtSecondTurnStart, amount, stackable);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
@@ -182,7 +252,7 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の欄をすべて 0 に戻す 期限が来たときと、不利な効果を消すとき (清めの香炉) に呼ぶ
-        /// 鍛冶場の蹄鉄は、消えるときの違う分をどちらも戻す
+        /// 鍛冶場の蹄鉄は、消えるときの違う分をどちらも戻す 落とし穴・毒の薔薇は、次の手番から効く分も戻す
         /// </summary>
         /// <param name="kind">種類</param>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
@@ -209,6 +279,24 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.LeadShackle:
                     LeadShackleCostPerSquare = 0;
                     break;
+                case LastingEffectKind.MoveLock:
+                    MoveLock = 0;
+                    break;
+                case LastingEffectKind.MoveSupportBan:
+                    MoveSupportBan = 0;
+                    _pendingMoveSupportBan = 0;
+                    break;
+                case LastingEffectKind.MoveCostIncrease:
+                    MoveCostIncreasePerSquare = 0;
+                    _pendingMoveCostIncrease = 0;
+                    break;
+                case LastingEffectKind.AttackDamageReduction:
+                    AttackDamageReduction = 0;
+                    break;
+                case LastingEffectKind.HealAtTurnStart:
+                    _healAtNextTurnStart = 0;
+                    _healAtSecondTurnStart = 0;
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
@@ -222,6 +310,81 @@ namespace Chess.Core.Cards
         {
             _discountUntilTurnEnd = _discountUntilNextTurnEnd;
             _discountUntilNextTurnEnd = 0;
+        }
+
+        /// <summary>
+        /// 効果を、持ち主の次の手番から効く分としてかける (落とし穴・毒の薔薇の「罠に止まった人のその次の手番」、ユーザーの判断、#134、docs/decisions/0030 に書き足した)
+        /// 次の手番の始め (<see cref="ActivatePending"/>) までは効かない 重ねがけできる種類は量を足す
+        /// </summary>
+        /// <param name="kind">種類 次の手番から効く分を持てるのは <see cref="LastingEffectKind.MoveSupportBan"/> と <see cref="LastingEffectKind.MoveCostIncrease"/> だけ</param>
+        /// <param name="amount">量 1 以上</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が 1 未満のとき、<paramref name="kind"/> が次の手番から効く分を持てない種類のとき</exception>
+        internal void AddFromOwnNextTurn(LastingEffectKind kind, int amount)
+        {
+            if (amount < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "量は 1 以上");
+            }
+            var stackable = IsStackable(kind);
+            switch (kind)
+            {
+                case LastingEffectKind.MoveSupportBan:
+                    _pendingMoveSupportBan = Combine(_pendingMoveSupportBan, amount, stackable);
+                    break;
+                case LastingEffectKind.MoveCostIncrease:
+                    _pendingMoveCostIncrease = Combine(_pendingMoveCostIncrease, amount, stackable);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "次の手番から効く分を持てない種類");
+            }
+        }
+
+        /// <summary>次の手番から効く分を効かせ始める 持ち主の手番の始めに処理が呼ぶ 効いている分に合わせ、次の手番から効く分は 0 に戻す</summary>
+        internal void ActivatePending()
+        {
+            if (_pendingMoveSupportBan > 0)
+            {
+                MoveSupportBan = Combine(MoveSupportBan, _pendingMoveSupportBan, IsStackable(LastingEffectKind.MoveSupportBan));
+                _pendingMoveSupportBan = 0;
+            }
+            if (_pendingMoveCostIncrease > 0)
+            {
+                MoveCostIncreasePerSquare = Combine(MoveCostIncreasePerSquare, _pendingMoveCostIncrease, IsStackable(LastingEffectKind.MoveCostIncrease));
+                _pendingMoveCostIncrease = 0;
+            }
+        }
+
+        /// <summary>
+        /// 期限が来た効果の、効いている分だけを 0 に戻す 持ち主の手番の終わりに処理が呼ぶ
+        /// 罠に止まった手番の終わりにも呼ばれるので、次の手番から効く分は残す (<see cref="Clear"/> は両方を戻す)
+        /// </summary>
+        /// <param name="kind">種類 <see cref="LastingEffectKind.MoveSupportBan"/> か <see cref="LastingEffectKind.MoveCostIncrease"/></param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が次の手番から効く分を持てない種類のとき</exception>
+        internal void ExpireActive(LastingEffectKind kind)
+        {
+            switch (kind)
+            {
+                case LastingEffectKind.MoveSupportBan:
+                    MoveSupportBan = 0;
+                    break;
+                case LastingEffectKind.MoveCostIncrease:
+                    MoveCostIncreasePerSquare = 0;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "次の手番から効く分を持てない種類");
+            }
+        }
+
+        /// <summary>
+        /// 手番の始めに回復する量を取り出して、次の次の分を次の分へ進める (薬草の干し場) 持ち主の手番の始めに処理が呼ぶ
+        /// </summary>
+        /// <returns>この手番の始めに回復する量 なければ 0</returns>
+        internal int TakeHealAtTurnStart()
+        {
+            var amount = _healAtNextTurnStart;
+            _healAtNextTurnStart = _healAtSecondTurnStart;
+            _healAtSecondTurnStart = 0;
+            return amount;
         }
 
         /// <summary>次の手番に足すコストを取り出して 0 に戻す 持ち主の手番の始めに処理が呼ぶ</summary>
@@ -248,7 +411,7 @@ namespace Chess.Core.Cards
             }
         }
 
-        /// <summary>その種類の今の量 (鍛冶場の蹄鉄は効いている量)</summary>
+        /// <summary>その種類の今の量 (鍛冶場の蹄鉄は効いている量、落とし穴・毒の薔薇は次の手番から効く分も足した量)</summary>
         /// <param name="kind">種類</param>
         /// <returns>量 かかっていなければ 0</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> が定義されていない値のとき</exception>
@@ -262,6 +425,11 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.NextTurnCostBonus: return NextTurnCostBonus;
                 case LastingEffectKind.DrawCostIncrease: return DrawCostIncrease;
                 case LastingEffectKind.LeadShackle: return LeadShackleCostPerSquare;
+                case LastingEffectKind.MoveLock: return MoveLock;
+                case LastingEffectKind.MoveSupportBan: return MoveSupportBan + _pendingMoveSupportBan;
+                case LastingEffectKind.MoveCostIncrease: return MoveCostIncreasePerSquare + _pendingMoveCostIncrease;
+                case LastingEffectKind.AttackDamageReduction: return AttackDamageReduction;
+                case LastingEffectKind.HealAtTurnStart: return _healAtNextTurnStart + _healAtSecondTurnStart;
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
         }

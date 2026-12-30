@@ -21,5 +21,17 @@ namespace Chess.Core.Cards
 
         /// <summary>持ち主の次の手番の始めに働いて消える (宝物庫の扉)</summary>
         OwnTurnStart,
+
+        /// <summary>持ち主か相手かに関係なく、今の手番の終わりに消える (くくり罠の「その手番」、#134)</summary>
+        CurrentTurnEnd,
+
+        /// <summary>
+        /// まだ効いておらず、持ち主の次の手番の始めに効き始め、その手番の終わりに消える (落とし穴・毒の薔薇の「罠に止まった人のその次の手番」、#134)
+        /// 効き始めたあとは <see cref="OwnTurnEnd"/> になる
+        /// </summary>
+        OwnNextTurn,
+
+        /// <summary>持ち主の次の次の手番の始めに働いて消える (薬草の干し場の 2 回目、#137) 持ち主の次の手番の始めを迎えると <see cref="OwnTurnStart"/> になる</summary>
+        OwnSecondTurnStart,
     }
 }

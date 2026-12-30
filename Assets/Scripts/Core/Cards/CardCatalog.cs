@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Chess.Core.Placements;
 
 namespace Chess.Core.Cards
 {
@@ -9,6 +10,8 @@ namespace Chess.Core.Cards
     /// カードは作った後に変わらないので、試合やデッキをまたいで共有してよい コスト・ダメージ・回復量は仕様書の一覧の値 (目安、Q-03 が決まってから調整)
     /// 入れたカードは、効果の部品 (docs/decisions/0024) が揃っているものだけ 攻撃カードは #108 で 16 枚、移動補助カードは #109 で入れた
     /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030) 試合の中の数でダメージが決まる攻撃カードは #120 で入れた
+    /// 罠のカード 5 枚と、相手の駒を動かす女王の扇は #134 で入れた (docs/decisions/0033)
+    /// 攻撃・回復などの採用カード 5 枚 (四隅のつむじ・流れ星・朝霧・野営の鍋・薬草の干し場) は #137 で入れた
     /// #135 で移動補助カード 6 枚 (踏み越し段・山の隧道・退却の鐘・通りがけの一突き・霧の退き・追い風) を足した (docs/decisions/0037)
     /// </summary>
     public static class CardCatalog
@@ -165,6 +168,53 @@ namespace Chess.Core.Cards
 
         /// <summary>足音の代償 (クイーン・攻撃・コスト 4) 8 方向の盤の端までにダメージ、ダメージは直前の相手の手番に相手が移動で使ったコストと同じ (最大 5)</summary>
         public const string QueenTollOfSteps = "queen-toll-of-steps";
+        /// <summary>
+        /// くくり罠 (共通・特殊・コスト 1) 罠: 盤の空きマス 1 つに置く (相手には見えない) 相手の駒が止まると、その手番その駒はそれ以上移動できない
+        /// 発動するまで残る、1 つまで
+        /// </summary>
+        public const string CommonSnare = "common-snare";
+
+        /// <summary>
+        /// 落とし穴 (ナイト・特殊・コスト 2) 罠: 自分の駒から L 字の位置の空きマス 1 つに置く (相手には見えない)
+        /// 相手の駒が止まると 3 ダメージ、止まった人のその次の手番は移動補助カードを使えない 発動するまで残る、1 つまで
+        /// </summary>
+        public const string KnightPitfall = "knight-pitfall";
+
+        /// <summary>
+        /// 毒の薔薇 (クイーン・特殊・コスト 2) 罠: 自分の駒から 8 方向で 3 マス以内の空きマス 1 つに置く (相手には見えない)
+        /// 相手の駒が止まると 3 ダメージ、止まった人のその次の手番は通常の移動のコストが 1 マスにつき +1 (ナイトは 1 回につき +1) 発動するまで残る、2 つまで
+        /// </summary>
+        public const string QueenPoisonRose = "queen-poison-rose";
+
+        /// <summary>
+        /// 四方の鉄菱 (共通・特殊・コスト 2) 罠: 自分の駒の上下左右の隣の空きマスに撒き菱を置く (相手から見える)
+        /// 相手の駒が止まるたびに 2 ダメージ 発動しても消えず、相手の次の手番の終わりまで残る
+        /// </summary>
+        public const string CommonCaltrops = "common-caltrops";
+
+        /// <summary>角灯 (共通・特殊・コスト 1) 盤にある罠をすべて自分から見えるようにする (相手の見えない罠も)、そのあと 1 枚引く</summary>
+        public const string CommonLantern = "common-lantern";
+
+        /// <summary>
+        /// 女王の扇 (クイーン・特殊・コスト 2) 相手の駒を縦・横・斜めのどれか 1 方向へ 1 マス動かす (動かす先が空いているときだけ)
+        /// 動かした先が罠のマスなら罠が発動する
+        /// </summary>
+        public const string QueenFan = "queen-fan";
+
+        /// <summary>四隅のつむじ (共通・攻撃・コスト 3) 盤の四隅の 2×2 (16 マス) にダメージ 3、自分の駒がその範囲にいれば自分にも当たる</summary>
+        public const string CommonFourWinds = "common-four-winds";
+
+        /// <summary>流れ星 (共通・攻撃・コスト 4) 相手の駒を中心とする 3×3 から無作為に 3 マスにダメージ 4、自分の駒がそのマスにいれば自分にも当たる</summary>
+        public const string CommonFallingStar = "common-falling-star";
+
+        /// <summary>朝霧 (共通・特殊・コスト 2) 相手の次の手番、相手の攻撃カードのダメージ -1 (0 まで)</summary>
+        public const string CommonMorningFog = "common-morning-fog";
+
+        /// <summary>野営の鍋 (共通・回復・コスト 3) 自分の駒の体力を、自分の手札の枚数と同じだけ回復 (このカードは数えない、上限 20)</summary>
+        public const string CommonFieldKitchen = "common-field-kitchen";
+
+        /// <summary>薬草の干し場 (共通・回復・コスト 2) 自分の駒の体力を 1 回復、次と、その次の自分の手番の始めにそれぞれ 2 回復 (上限 20)</summary>
+        public const string CommonHerbDrying = "common-herb-drying";
 
         /// <summary>踏み越し段 (ポーン・移動補助・コスト 1) 斜め前の左か右へ 1 マス進む (行き先が空いていること)</summary>
         public const string PawnDewStile = "pawn-dew-stile";
@@ -389,6 +439,50 @@ namespace Chess.Core.Cards
                     new CleanseEffect(), new DrawEffect(1),
                 }),
                 [QueenRavenLetter] = new SpecialCard("鴉の密書", 3, DeckType.Queen, new CardEffect[] { new DiscardRandomEffect() }),
+
+                // 罠のカード (#134) 部品は置き場に置くだけで、発動させて期限で取り除くのはタイミングの既定の処理 (TrapRule、docs/decisions/0033)
+                // 止まった人にかける効果は続く効果の欄に書く くくり罠はすぐ効き、落とし穴と毒の薔薇は止まった人のその次の手番に効く (ユーザーの判断)
+                [CommonSnare] = new SpecialCard("くくり罠", 1, DeckType.Common, new CardEffect[]
+                {
+                    new PlaceTrapEffect(new TrapDefinition(PlacedObjectKind.Snare, false, 1, TrapLifetime.UntilTriggered, 0,
+                        LastingEffectKind.MoveLock, 1), MoveShapes.AnyFreeSquare()),
+                }),
+                [KnightPitfall] = new SpecialCard("落とし穴", 2, DeckType.Knight, new CardEffect[]
+                {
+                    new PlaceTrapEffect(new TrapDefinition(PlacedObjectKind.Pitfall, false, 1, TrapLifetime.UntilTriggered, 3,
+                        LastingEffectKind.MoveSupportBan, 1, true), MoveShapes.KnightMoves()),
+                }),
+                [QueenPoisonRose] = new SpecialCard("毒の薔薇", 2, DeckType.Queen, new CardEffect[]
+                {
+                    new PlaceTrapEffect(new TrapDefinition(PlacedObjectKind.PoisonRose, false, 2, TrapLifetime.UntilTriggered, 3,
+                        LastingEffectKind.MoveCostIncrease, 1, true), MoveShapes.EightDirectionsWithin(3)),
+                }),
+                // 上限は書かれていないので 0 (上限なし、ユーザーの判断) 空いた隣のすべてに置く
+                [CommonCaltrops] = new SpecialCard("四方の鉄菱", 2, DeckType.Common, new CardEffect[]
+                {
+                    new PlaceTrapEffect(new TrapDefinition(PlacedObjectKind.Caltrops, true, 0, TrapLifetime.UntilOpponentTurnEnd, 2),
+                        MoveShapes.Orthogonal(1), true),
+                }),
+                // 仕様の文の順に、見えるようにしてから引く
+                [CommonLantern] = new SpecialCard("角灯", 1, DeckType.Common, new CardEffect[]
+                {
+                    new RevealTrapsEffect(), new DrawEffect(1),
+                }),
+                [QueenFan] = new SpecialCard("女王の扇", 2, DeckType.Queen, new CardEffect[] { new PushOpponentEffect(MoveShapes.Neighbors()) }),
+                // 攻撃・回復などの採用カード (#137) 自分にも当たる攻撃 (四隅のつむじ・流れ星) は friendlyFire が true
+                [CommonFourWinds] = new AttackCard("四隅のつむじ", 3, DeckType.Common, RangeShapes.Corners(2), 3, true),
+                // 3 マスは試合の乱数で選ぶ (docs/decisions/0030 の 7-A)
+                [CommonFallingStar] = new AttackCard("流れ星", 4, DeckType.Common, RangeShapes.RandomAroundOpponent(1, 3), 4, true),
+                [CommonMorningFog] = new SpecialCard("朝霧", 2, DeckType.Common, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.AttackDamageReduction, 1, LastingEffectTarget.Opponent),
+                }),
+                [CommonFieldKitchen] = new HealCard("野営の鍋", 3, DeckType.Common, new HandCountHeal()),
+                // 使ったときの 1 回復のあと、次と次の次の自分の手番の始めの 2 回復を欄に書く
+                [CommonHerbDrying] = new HealCard("薬草の干し場", 2, DeckType.Common, 1, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.HealAtTurnStart, 2, LastingEffectTarget.User),
+                }),
             };
         }
     }

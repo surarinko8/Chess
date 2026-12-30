@@ -41,6 +41,20 @@ namespace Chess.Presentation.Ui
         [SerializeField]
         private Button useButton;
 
+        /// <summary>
+        /// 千鳥足の行軍の続きの移動を選ぶ間だけ出す「ここで止める」ボタン (Issue #130、docs/decisions/0028) 「使用する」ボタンと同じく帯の下に置き、
+        /// 位置は選んだカードがないので手札の真ん中の上 null なら止めるボタンなしで動く
+        /// </summary>
+        [SerializeField]
+        private Button stopButton;
+
+        /// <summary>
+        /// 行き先を選ぶ段階の間だけ出す「戻る」ボタン (Issue #130、docs/decisions/0035) 手札の段階に戻る 位置は「ここで止める」と同じ (同時には出ない)
+        /// null なら戻るボタンなしで動く (右クリックでは戻れる)
+        /// </summary>
+        [SerializeField]
+        private Button backButton;
+
         /// <summary>隣のカードの中心どうしの間隔 カードの幅より狭くして重ねる (縮めて並べる)</summary>
         [SerializeField]
         [Min(1f)]
@@ -91,8 +105,14 @@ namespace Chess.Presentation.Ui
         /// <summary>カードのドラッグが始まった 引数は手札の添え字</summary>
         public event Action<int> DragStarted;
 
-        /// <summary>ドラッグしたカードが落とされた 引数は手札の添え字と、使う位置 (帯より上) に落とされたか</summary>
+        /// <summary>ドラッグしたカードが落とされた 引数は手札の添え字と、使う位置 (帯より上) に落とされたか 落とした位置は行き先には使わない (docs/decisions/0035)</summary>
         public event Action<int, bool> DragEnded;
+
+        /// <summary>「戻る」ボタンが押された</summary>
+        public event Action BackRequested;
+
+        /// <summary>「ここで止める」ボタンが押された</summary>
+        public event Action StopRequested;
 
         /// <summary>「使用する」ボタンが押された</summary>
         public event Action UseRequested;
@@ -101,12 +121,16 @@ namespace Chess.Presentation.Ui
         private void OnEnable()
         {
             if (useButton != null) useButton.onClick.AddListener(OnUseClicked);
+            if (stopButton != null) stopButton.onClick.AddListener(OnStopClicked);
+            if (backButton != null) backButton.onClick.AddListener(OnBackClicked);
         }
 
         /// <summary>無効になったときに「使用する」ボタンを外す</summary>
         private void OnDisable()
         {
             if (useButton != null) useButton.onClick.RemoveListener(OnUseClicked);
+            if (stopButton != null) stopButton.onClick.RemoveListener(OnStopClicked);
+            if (backButton != null) backButton.onClick.RemoveListener(OnBackClicked);
         }
 
         /// <summary>
@@ -186,6 +210,40 @@ namespace Chess.Presentation.Ui
                 if (slot.gameObject.activeSelf) slot.gameObject.SetActive(false);
             }
             if (useButton != null && useButton.gameObject.activeSelf) useButton.gameObject.SetActive(false);
+            if (stopButton != null && stopButton.gameObject.activeSelf) stopButton.gameObject.SetActive(false);
+            if (backButton != null && backButton.gameObject.activeSelf) backButton.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 行き先を選ぶ段階の間だけ「戻る」を出し、「使用する」を隠す (Issue #130、docs/decisions/0035) <see cref="Show"/> のあとに呼ぶ
+        /// </summary>
+        /// <param name="choosing">行き先を選ぶ段階なら true</param>
+        public void SetChoosingDestination(bool choosing)
+        {
+            if (choosing && useButton != null && useButton.gameObject.activeSelf) useButton.gameObject.SetActive(false);
+            if (backButton == null) return;
+            if (backButton.gameObject.activeSelf != choosing) backButton.gameObject.SetActive(choosing);
+            if (choosing) PlaceCenterButton((RectTransform)backButton.transform);
+        }
+
+        /// <summary>
+        /// 続きの移動 (千鳥足の行軍の 2 回目) を選ぶ間だけ「ここで止める」を出す (Issue #130) 手札を出し直すとき (<see cref="Show"/> のあと) に、操作の結果を反映するときにだけ呼ぶ
+        /// </summary>
+        /// <param name="following">続きの移動を選ぶ途中なら true</param>
+        public void SetFollowUp(bool following)
+        {
+            if (stopButton == null) return;
+            if (stopButton.gameObject.activeSelf != following) stopButton.gameObject.SetActive(following);
+            if (following) PlaceCenterButton((RectTransform)stopButton.transform);
+        }
+
+        /// <summary>選んだカードの代わりに、手札の真ん中の上にボタンを置く 位置の計算は「使用する」ボタンと同じ</summary>
+        /// <param name="button">置くボタン</param>
+        private void PlaceCenterButton(RectTransform button)
+        {
+            float cardHeight = cardPrefab != null ? ((RectTransform)cardPrefab.transform).rect.height : 0f;
+            button.anchoredPosition = new Vector2(0f, GetLayout().GetUseButtonY(baseY, cardHeight, useButtonGap, button.rect.height));
+            button.SetAsLastSibling();
         }
 
         /// <summary>マウスが乗っているカードを決めて飛び出させる 撮影のプレビューが、乗せた状態を作るのにも使う</summary>
@@ -268,6 +326,18 @@ namespace Chess.Presentation.Ui
         private void OnUseClicked()
         {
             UseRequested?.Invoke();
+        }
+
+        /// <summary>「戻る」ボタンが押されたとき</summary>
+        private void OnBackClicked()
+        {
+            BackRequested?.Invoke();
+        }
+
+        /// <summary>「ここで止める」ボタンが押されたとき</summary>
+        private void OnStopClicked()
+        {
+            StopRequested?.Invoke();
         }
 
         /// <summary>ドラッグしているカードを、ポインターの位置に動かす</summary>

@@ -172,6 +172,7 @@ MonoBehaviour:
   unaffordableMaterial: {fileID: 2100000, guid: c76c7f35266ceb849857fc6c09142bbd, type: 2}
   selectedMaterial: {fileID: 2100000, guid: 5b623aa5d28d19c458ecd927f7dc45b3, type: 2}
   rangeMaterial: {fileID: 2100000, guid: fe075e15b7b90bd4ea3560a51c345772, type: 2}
+  destinationMaterial: {fileID: 2100000, guid: 794d5f0816c3a384c9b657b6b202fa41, type: 2}
   heightOffset: 0.01
 --- !u!1001 &6217163335239953697
 PrefabInstance:

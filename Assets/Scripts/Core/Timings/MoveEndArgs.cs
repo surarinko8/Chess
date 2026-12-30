@@ -31,7 +31,10 @@ namespace Chess.Core.Timings
         /// <summary>止まったマス</summary>
         public BoardPosition Destination { get; }
 
-        /// <summary>この移動で払ったコスト (移動開始時の処理で変わったあとの値) カードの移動では 0</summary>
+        /// <summary>
+        /// この移動で共用のコストから払った量 (移動開始時の処理で変わったあとの値) カードの移動では 0
+        /// 追い風の「通常の移動にだけ使える残り」から払った分は含めない (使ったコストに数えない、ユーザーの判断、docs/decisions/0037)
+        /// </summary>
         public int PaidCost { get; }
 
         /// <summary>作る 作るのは試合のタイミング (Core の中) だけ</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Chess.Core.Pieces;
 
 namespace Chess.Core.Cards
@@ -43,10 +44,24 @@ namespace Chess.Core.Cards
         /// </summary>
         public int ForwardDiagonalSteps { get; private set; }
 
-        /// <summary>斜め前に 1 マス動いた回数を 1 増やす 移動終了時の処理が呼ぶ</summary>
+        /// <summary>
+        /// この手番に自分の駒が斜め前に 1 マス動いた回数 (槍の隊列の「この手番に斜め前に1マス動いていれば」、#136)
+        /// 数え方は <see cref="ForwardDiagonalSteps"/> と同じ (ポーンの駒だけ、持ち主に数える、ユーザーの判断、#136) で、自分のターン開始時に 0 に戻す
+        /// 相手の手番のあいだは、前の自分の手番の回数のまま (相手のカードで動かされた分は足される) 読むのは自分の手番だけにする (<see cref="MovesThisTurn"/> と同じ)
+        /// </summary>
+        public int ForwardDiagonalStepsThisTurn { get; private set; }
+
+        /// <summary>斜め前に 1 マス動いた回数 (試合のあいだと、この手番) を 1 増やす 移動終了時の処理が呼ぶ</summary>
         internal void CountForwardDiagonalStep()
         {
             ForwardDiagonalSteps++;
+            ForwardDiagonalStepsThisTurn++;
+        }
+
+        /// <summary>この手番に斜め前に 1 マス動いた回数を 0 に戻す 自分のターン開始時の処理が呼ぶ (試合のあいだの回数は戻さない)</summary>
+        internal void ResetForwardDiagonalStepsThisTurn()
+        {
+            ForwardDiagonalStepsThisTurn = 0;
         }
 
         /// <summary>
@@ -139,6 +154,59 @@ namespace Chess.Core.Cards
         public abstract bool HasUsedThisTurn(Card card);
 
         /// <summary>
+        /// この試合で使った「1 試合に 1 枚だけ」のカード (王の賭け、#136) 同じカードは同じインスタンスなので参照で比べる (docs/decisions/0018)
+        /// 部品 (<see cref="OncePerMatchEffect"/>) を持つカードだけを記録するので、試合のあいだに増えるのはその種類の数まで
+        /// </summary>
+        private readonly List<Card> _usedOncePerMatch = new List<Card>();
+
+        /// <summary>「1 試合に 1 枚だけ」のカードを、この試合で既に使ったか (王の賭け、#136)</summary>
+        /// <param name="card">調べるカード</param>
+        /// <returns>使っていれば true 「1 試合に 1 枚だけ」の部品を持たないカードはいつも false</returns>
+        public bool HasUsedOncePerMatch(Card card)
+        {
+            for (var i = 0; i < _usedOncePerMatch.Count; i++)
+            {
+                if (ReferenceEquals(_usedOncePerMatch[i], card))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>「1 試合に 1 枚だけ」のカードを使ったと記録する 部品 (<see cref="OncePerMatchEffect"/>) が効果を与えるときに呼ぶ</summary>
+        /// <param name="card">使ったカード</param>
+        internal void RecordOncePerMatchUse(Card card)
+        {
+            if (!HasUsedOncePerMatch(card))
+            {
+                _usedOncePerMatch.Add(card);
+            }
+        }
+
+        /// <summary>山札の上から数えた位置のカードを、取り出さずに見る (古い地図、#136)</summary>
+        /// <param name="fromTop">上から何枚目か 0 が一番上 山札の枚数より小さいこと</param>
+        /// <returns>そのカード</returns>
+        internal abstract Card PeekDeckCard(int fromTop);
+
+        /// <summary>捨て札の位置のカードを見る (拾い物、#136) 捨て札は公開</summary>
+        /// <param name="index">捨て札の位置 先頭が一番前に捨てたもの</param>
+        /// <returns>そのカード</returns>
+        internal abstract Card GetDiscardCard(int index);
+
+        /// <summary>山札の上の count 枚から 1 枚を手札に加え、残りを指定の順で山札の上に戻す (古い地図、#136) コストは払わず、ドローの回数にも数えない</summary>
+        /// <param name="count">見た枚数</param>
+        /// <param name="pick">手札に加えるカードの、上から何枚目か</param>
+        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとの山札の上から順に並べたもの</param>
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        internal abstract bool TakeFromDeckTop(int count, int pick, IReadOnlyList<int> returnOrder);
+
+        /// <summary>捨て札の位置のカードを手札に加える (拾い物、#136) コストは払わず、ドローの回数にも数えない</summary>
+        /// <param name="index">捨て札の位置</param>
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        internal abstract bool TakeFromDiscard(int index);
+
+        /// <summary>
         /// カードの効果で最大 count 枚引く ドローのコストを払わず、手番のドローの回数にも数えない (#107 で決定)
         /// 手札の上限か、山札と捨て札が尽きたら止める 山札が空なら捨て札を切り直す (ふつうのドローと同じ)
         /// </summary>
@@ -149,6 +217,10 @@ namespace Chess.Core.Cards
         /// <summary>この手番に使えるコストを足す 1 ターンの量 (Q-03) を超えてよい 使い残した分は、ほかの残りと同じく手番の終わりの決まりに従う</summary>
         /// <param name="amount">足す量 0 以上</param>
         internal abstract void AddCost(int amount);
+
+        /// <summary>この手番に使えるコストを引く 0 より下にはしない (借り物の時間・王の関所の「次の手番に使えるコスト -」、#136)</summary>
+        /// <param name="amount">引く量 0 以上</param>
+        internal abstract void ReduceCost(int amount);
 
         /// <summary>
         /// 手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く (鴉の密書、#110) 手札が空なら何もしない

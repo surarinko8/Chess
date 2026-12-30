@@ -29,6 +29,9 @@ namespace Chess.Core.Cards
         /// <summary>この手番に使ったカード 「1回の手番に1枚だけ使える」の確かめに使う 手番ごとに作り直さず、空にして使い回す</summary>
         private readonly List<TCard> _playedThisTurn = new List<TCard>();
 
+        /// <summary>古い地図で見た札を並べ直すときの作業用 使い回す</summary>
+        private readonly List<TCard> _lookBuffer = new List<TCard>();
+
         /// <summary>手札。</summary>
         public IReadOnlyList<TCard> Hand => _hand;
 
@@ -37,6 +40,9 @@ namespace Chess.Core.Cards
 
         /// <summary>捨て札の枚数。</summary>
         public int DiscardCount => _pile.DiscardCount;
+
+        /// <summary>捨て札 先頭が一番前に捨てたもの 自分も相手も見られる (公開、ユーザーの判断、#136)</summary>
+        public IReadOnlyList<TCard> DiscardPile => _pile.Discard;
 
         /// <summary>この手番でコストを払ってドローした回数。</summary>
         public int DrawsThisTurn { get; private set; }
@@ -180,6 +186,112 @@ namespace Chess.Core.Cards
             Discard(card);
             _playedThisTurn.Add(card);
             return PlayResult.Success;
+        }
+
+        /// <summary>山札の上から数えた位置のカードを、取り出さずに見る (古い地図、#136) 捨て札は切り直さない</summary>
+        /// <param name="fromTop">上から何枚目か 0 が一番上</param>
+        /// <returns>そのカード</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="fromTop"/> が山札の枚数の範囲の外のとき</exception>
+        public TCard PeekDeck(int fromTop)
+        {
+            return _pile.PeekTop(fromTop);
+        }
+
+        /// <summary>
+        /// 山札の上の count 枚から 1 枚を手札に加え、残りを指定の順で山札の上に戻す (古い地図、#136) コストは払わず、ドローの回数にも数えない
+        /// 手札が上限なら何も変えない (古い地図は使って捨て札に置いてから選ぶので、実際には上限にならない)
+        /// </summary>
+        /// <param name="count">見た枚数 1 以上、山札の枚数以下</param>
+        /// <param name="pick">手札に加えるカードの、上から何枚目か (0 から count - 1)</param>
+        /// <param name="returnOrder">戻す残りのカードの、上から何枚目か (見たときの位置) を、戻したあとの山札の上から順に並べたもの pick を除いた位置をちょうど 1 回ずつ含む</param>
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="returnOrder"/> が null のとき</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> が範囲の外のとき</exception>
+        /// <exception cref="ArgumentException"><paramref name="pick"/> と <paramref name="returnOrder"/> の組が <see cref="IsValidDeckTopChoice"/> を満たさないとき</exception>
+        public bool TakeFromDeckTop(int count, int pick, IReadOnlyList<int> returnOrder)
+        {
+            if (returnOrder == null) throw new ArgumentNullException(nameof(returnOrder));
+            if (count < 1 || count > _pile.DeckCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "1 以上、山札の枚数以下で指定する");
+            }
+            if (!IsValidDeckTopChoice(count, pick, returnOrder))
+            {
+                throw new ArgumentException("手札に加える位置と戻す順が、見た枚数に合っていない", nameof(returnOrder));
+            }
+            if (_hand.Count >= _config.HandLimit)
+            {
+                return false;
+            }
+            // 見た札を写してから山札から取り除き、戻す順の最後 (一番下に戻すもの) から積み直す
+            // 写す一覧は使い回す (カードを使ったときの 1 回だけだが、作らずに済むので)
+            _lookBuffer.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                _lookBuffer.Add(_pile.PeekTop(i));
+            }
+            _pile.RemoveTop(count);
+            for (var i = returnOrder.Count - 1; i >= 0; i--)
+            {
+                _pile.PutOnTop(_lookBuffer[returnOrder[i]]);
+            }
+            _hand.Add(_lookBuffer[pick]);
+            _lookBuffer.Clear();
+            return true;
+        }
+
+        /// <summary>
+        /// 山札の上から見た count 枚のうち 1 枚を手札に加え、残りを戻す選び方として正しいかを返す (古い地図、#136)
+        /// pick が 0 から count - 1 で、returnOrder が pick を除いた位置をちょうど 1 回ずつ含むときに正しい
+        /// </summary>
+        /// <param name="count">見た枚数 1 以上</param>
+        /// <param name="pick">手札に加えるカードの位置</param>
+        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとの山札の上から順に並べたもの null なら正しくない</param>
+        /// <returns>正しければ true</returns>
+        public static bool IsValidDeckTopChoice(int count, int pick, IReadOnlyList<int> returnOrder)
+        {
+            if (count < 1 || pick < 0 || pick >= count || returnOrder == null || returnOrder.Count != count - 1)
+            {
+                return false;
+            }
+            for (var i = 0; i < returnOrder.Count; i++)
+            {
+                var position = returnOrder[i];
+                if (position < 0 || position >= count || position == pick)
+                {
+                    return false;
+                }
+                // 見る枚数は 3 枚までなので、同じ位置が 2 回ないかは前を見直すだけで調べる
+                for (var j = 0; j < i; j++)
+                {
+                    if (returnOrder[j] == position)
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 捨て札の位置のカードを手札に加える (拾い物、#136) コストは払わず、ドローの回数にも数えない
+        /// 手札が上限なら何も変えない (拾い物は使って捨て札に置いてから選ぶので、実際には上限にならない)
+        /// </summary>
+        /// <param name="index">捨て札の位置 (<see cref="DiscardPile"/> の添え字)</param>
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> が範囲の外のとき</exception>
+        public bool TakeFromDiscard(int index)
+        {
+            if (index < 0 || index >= _pile.DiscardCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), index, "捨て札の枚数の範囲で指定する");
+            }
+            if (_hand.Count >= _config.HandLimit)
+            {
+                return false;
+            }
+            _hand.Add(_pile.TakeFromDiscard(index));
+            return true;
         }
 
         /// <summary>手札のカードをコストを払わずに捨て札に置く。コストを払って使うときは <see cref="TryPlay"/> を使う。</summary>

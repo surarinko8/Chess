@@ -48,11 +48,13 @@ namespace Chess.Core.Timings
             _player2 = player2;
             // 既定の処理を先に並べる 足した処理からは、既定の処理が欄を変えたあとの値が見える
             // 続く効果 (#110、docs/decisions/0030) のうち、量を置き換える鉛の足枷は、量を足し引きする処理より前に並べる (docs/decisions/0025 の 2-A)
+            // 次の手番のコストの「-」(#136) は、「+」を足したあとに引いて 0 で止めるため、NextTurnCostBonusRule の後ろに並べる
             var rules = new List<TimingRule>
             {
                 new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
                 new LeadShackleRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
                 new AttackDamageBonusRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
+                new NextTurnCostPenaltyRule(), new NextTurnDrawRule(), new MatchAttackDamageBonusRule(),
             };
             if (extraRules != null)
             {

@@ -51,6 +51,18 @@ namespace Chess.Core.Cards
         /// </summary>
         public int LeadShackleCostPerSquare { get; private set; }
 
+        /// <summary>
+        /// 持ち主の次の手番の始めに、その手番に使えるコストから引く量 (借り物の時間・王の関所の相手の分、#136) 引いたら 0 に戻る
+        /// 引くのは <see cref="NextTurnCostBonus"/> を足したあと (コストは 0 より下にしない、Timings.NextTurnCostPenaltyRule)
+        /// </summary>
+        public int NextTurnCostPenalty { get; private set; }
+
+        /// <summary>持ち主の次の手番の始めに引く枚数 (狼煙、#136) 引いたら (手札が上限で引けなかった分も) 0 に戻る</summary>
+        public int NextTurnDraw { get; private set; }
+
+        /// <summary>この試合のあいだ、持ち主の攻撃カードのダメージに足す量 (王の賭け、#136) 試合の終わりまで戻らない</summary>
+        public int MatchAttackDamageBonus { get; private set; }
+
         /// <summary>不利な効果 (デバフ) が 1 つでもかかっているか (清めの香炉で消えるものがあるか)</summary>
         public bool HasDebuffs
         {
@@ -82,9 +94,12 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.MoveSupportCostDiscount:
                 case LastingEffectKind.DamageReduction:
                 case LastingEffectKind.NextTurnCostBonus:
+                case LastingEffectKind.NextTurnDraw:
+                case LastingEffectKind.MatchAttackDamageBonus:
                     return false;
                 case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.LeadShackle:
+                case LastingEffectKind.NextTurnCostPenalty:
                     return true;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
@@ -93,7 +108,8 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
-        /// 基本は重ねがけできるが、今のカードでは宝物庫の扉の分のほかは重ならない (ユーザーの判断、#110)
+        /// 基本は重ねがけできるが、#110 のカードでは宝物庫の扉の分のほかは重ならない (ユーザーの判断、#110)
+        /// #136 の借り物の時間・王の関所の「次の手番のコスト -」、狼煙の「次の手番に引く」、王の賭けの「この試合のあいだ攻撃 +」は、基本のとおり重なる
         /// </summary>
         /// <param name="kind">種類</param>
         /// <returns>重ねがけできるなら true</returns>
@@ -103,6 +119,9 @@ namespace Chess.Core.Cards
             switch (kind)
             {
                 case LastingEffectKind.NextTurnCostBonus:
+                case LastingEffectKind.NextTurnCostPenalty:
+                case LastingEffectKind.NextTurnDraw:
+                case LastingEffectKind.MatchAttackDamageBonus:
                     return true;
                 case LastingEffectKind.AttackDamageBonus:
                 case LastingEffectKind.MoveSupportCostDiscount:
@@ -133,6 +152,9 @@ namespace Chess.Core.Cards
             AddIfActive(results, LastingEffectKind.NextTurnCostBonus, NextTurnCostBonus, LastingEffectExpiry.OwnTurnStart);
             AddIfActive(results, LastingEffectKind.DrawCostIncrease, DrawCostIncrease, LastingEffectExpiry.OwnTurnEnd);
             AddIfActive(results, LastingEffectKind.LeadShackle, LeadShackleCostPerSquare, LastingEffectExpiry.OwnTurnEnd);
+            AddIfActive(results, LastingEffectKind.NextTurnCostPenalty, NextTurnCostPenalty, LastingEffectExpiry.OwnTurnStart);
+            AddIfActive(results, LastingEffectKind.NextTurnDraw, NextTurnDraw, LastingEffectExpiry.OwnTurnStart);
+            AddIfActive(results, LastingEffectKind.MatchAttackDamageBonus, MatchAttackDamageBonus, LastingEffectExpiry.MatchEnd);
         }
 
         /// <summary>
@@ -174,6 +196,15 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.LeadShackle:
                     LeadShackleCostPerSquare = Combine(LeadShackleCostPerSquare, amount, stackable);
                     break;
+                case LastingEffectKind.NextTurnCostPenalty:
+                    NextTurnCostPenalty = Combine(NextTurnCostPenalty, amount, stackable);
+                    break;
+                case LastingEffectKind.NextTurnDraw:
+                    NextTurnDraw = Combine(NextTurnDraw, amount, stackable);
+                    break;
+                case LastingEffectKind.MatchAttackDamageBonus:
+                    MatchAttackDamageBonus = Combine(MatchAttackDamageBonus, amount, stackable);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
@@ -208,6 +239,15 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.LeadShackle:
                     LeadShackleCostPerSquare = 0;
                     break;
+                case LastingEffectKind.NextTurnCostPenalty:
+                    NextTurnCostPenalty = 0;
+                    break;
+                case LastingEffectKind.NextTurnDraw:
+                    NextTurnDraw = 0;
+                    break;
+                case LastingEffectKind.MatchAttackDamageBonus:
+                    MatchAttackDamageBonus = 0;
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
@@ -230,6 +270,24 @@ namespace Chess.Core.Cards
             var bonus = NextTurnCostBonus;
             NextTurnCostBonus = 0;
             return bonus;
+        }
+
+        /// <summary>次の手番に引くコストを取り出して 0 に戻す 持ち主の手番の始めに処理が呼ぶ</summary>
+        /// <returns>引く量</returns>
+        internal int TakeNextTurnCostPenalty()
+        {
+            var penalty = NextTurnCostPenalty;
+            NextTurnCostPenalty = 0;
+            return penalty;
+        }
+
+        /// <summary>次の手番の始めに引く枚数を取り出して 0 に戻す 持ち主の手番の始めに処理が呼ぶ</summary>
+        /// <returns>引く枚数</returns>
+        internal int TakeNextTurnDraw()
+        {
+            var count = NextTurnDraw;
+            NextTurnDraw = 0;
+            return count;
         }
 
         /// <summary>
@@ -261,6 +319,9 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.NextTurnCostBonus: return NextTurnCostBonus;
                 case LastingEffectKind.DrawCostIncrease: return DrawCostIncrease;
                 case LastingEffectKind.LeadShackle: return LeadShackleCostPerSquare;
+                case LastingEffectKind.NextTurnCostPenalty: return NextTurnCostPenalty;
+                case LastingEffectKind.NextTurnDraw: return NextTurnDraw;
+                case LastingEffectKind.MatchAttackDamageBonus: return MatchAttackDamageBonus;
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "定義されていない種類");
             }
         }

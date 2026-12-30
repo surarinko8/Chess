@@ -21,5 +21,8 @@ namespace Chess.Core.Cards
 
         /// <summary>持ち主の次の手番の始めに働いて消える (宝物庫の扉)</summary>
         OwnTurnStart,
+
+        /// <summary>試合の終わりまで消えない (王の賭けの「この試合のあいだ」、#136)</summary>
+        MatchEnd,
     }
 }

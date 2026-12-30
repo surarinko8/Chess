@@ -50,6 +50,22 @@ namespace Chess.Core.Health
             Lowest = Math.Min(Lowest, Current);
         }
 
+        /// <summary>
+        /// 体力を半分 (切り捨て) にする (王の賭け、#136) ダメージではない (ユーザーの判断、#136) ので、ダメージの決まり (1 以上を受ける) は通らない
+        /// 1 より下にはしない (体力 1 なら 1 のまま、ユーザーの判断) 戦闘不能 (0) なら何もしない
+        /// 減った体力は、勝敗で比べる一番低くなった体力 (<see cref="Lowest"/>) に記録する (ユーザーの判断)
+        /// </summary>
+        public void Halve()
+        {
+            // 戦闘不能の駒は復活しない (Max(1, …) で 0 から 1 にしない)
+            if (IsDefeated)
+            {
+                return;
+            }
+            Current = Math.Max(1, Current / 2);
+            Lowest = Math.Min(Lowest, Current);
+        }
+
         /// <summary>回復する。戦闘不能なら何もしない。上限は GameConfig.AllowOverheal に従う。最低値 (<see cref="Lowest"/>) は変えない。</summary>
         /// <param name="amount">回復量。1 以上。</param>
         /// <exception cref="ArgumentOutOfRangeException">amount が 0 以下のとき。</exception>

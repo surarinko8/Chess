@@ -88,6 +88,22 @@ namespace Chess.Core.Turns
             Remaining += amount;
         }
 
+        /// <summary>
+        /// この手番の残りから引く カードの効果 (「次の自分の手番に使えるコスト -3」など、#136) が使う
+        /// 残りは 0 より下にしない (仕様書「カードの効果が働くタイミング」の「ダメージやコストを増減する効果は、0 より下にはしない」)
+        /// 払った量 (<see cref="PaidThisTurn"/>) には数えない (払ったのではなく、使える量が減っただけ)
+        /// </summary>
+        /// <param name="amount">引く量 0 以上</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> が負のとき</exception>
+        public void Reduce(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "引く量は 0 以上");
+            }
+            Remaining = Math.Max(0, Remaining - amount);
+        }
+
         /// <summary>残りで払えるかを調べる。残りは変えない。</summary>
         /// <param name="amount">払う量。</param>
         /// <returns>払えれば true。</returns>

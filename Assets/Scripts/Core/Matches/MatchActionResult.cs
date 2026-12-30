@@ -41,5 +41,14 @@ namespace Chess.Core.Matches
 
         /// <summary>続きの移動を選ぶ途中ではないので、2 回目の行き先を選ぶ操作も止める操作もできない</summary>
         NoFollowUpMove,
+
+        /// <summary>
+        /// 使ったカードの選ぶ段階 (古い地図・拾い物、#136) の途中なので、ほかの操作はできない (ユーザーの判断、docs/decisions/0036)
+        /// 手札に加えるカードを選ぶ (Match.TryChooseCard) と、ほかの操作ができるようになる
+        /// </summary>
+        CardChoicePending,
+
+        /// <summary>選ぶ段階の途中ではないので、カードを選ぶ操作はできない</summary>
+        NoCardChoice,
     }
 }

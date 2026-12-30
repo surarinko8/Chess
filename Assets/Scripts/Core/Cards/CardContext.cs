@@ -12,7 +12,7 @@ namespace Chess.Core.Cards
     /// (効果の部品が手札・山札・コストに触れるため、docs/decisions/0024) 試合の状態を持つのは試合 (Match) で、ここは使う間だけ指す
     /// 駒と盤だけの場面は、攻撃と回復の範囲や問い合わせを試合なしで確かめるために残している
     /// 試合が作る場面は試合のタイミングにもつなぎ、部品のダメージと回復はタイミングを通る (docs/decisions/0025)
-    /// 前の部品の結果を後の部品が使えるよう、カードを使うあいだの記録 (<see cref="HasHitEnemy"/>、<see cref="MoveOrigin"/>、<see cref="FollowUpMove"/>) も持つ (docs/decisions/0026)
+    /// 前の部品の結果を後の部品が使えるよう、カードを使うあいだの記録 (<see cref="HasHitEnemy"/>、<see cref="MoveOrigin"/>、<see cref="FollowUpMove"/>、<see cref="CardChoice"/>) も持つ (docs/decisions/0026)
     /// 移動の部品が駒を動かすときも、ダメージと回復と同じく場面を通してタイミングを通る (docs/decisions/0025、#109)
     /// </summary>
     public sealed class CardContext
@@ -71,6 +71,16 @@ namespace Chess.Core.Cards
         /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
         /// </summary>
         public MoveEffect FollowUpMove { get; private set; }
+
+        /// <summary>
+        /// カードを使うあいだの記録「使ったあとに選ぶカード」(古い地図・拾い物、#136、docs/decisions/0036)
+        /// 部品 (<see cref="CardChoiceEffect"/>) が書き、試合 (Match) がカードを使い終えたあとに読んで、選ぶ途中の状態にする なければ null
+        /// 書けるのは Core の中だけで、使うたびに <see cref="CardActions"/> が効果を与える前に消す
+        /// </summary>
+        public CardChoiceEffect CardChoice { get; private set; }
+
+        /// <summary>選ぶ候補の枚数 <see cref="CardChoice"/> がなければ 0</summary>
+        public int CardChoiceCount { get; private set; }
 
         /// <summary>候補のマスを確かめるときの作業用のバッファ 使えるかの確かめで一覧を毎回作らないよう、場面ごとに 1 つを初めて使うときに作る</summary>
         private List<BoardPosition> _scratchPositions;
@@ -145,6 +155,15 @@ namespace Chess.Core.Cards
             FollowUpMove = move;
         }
 
+        /// <summary>使ったあとに選ぶカードを記録する 選ぶ部品が呼ぶ</summary>
+        /// <param name="choice">選ぶ部品</param>
+        /// <param name="count">候補の枚数 1 以上</param>
+        internal void RecordCardChoice(CardChoiceEffect choice, int count)
+        {
+            CardChoice = choice;
+            CardChoiceCount = count;
+        }
+
         /// <summary>
         /// 使うあいだの記録を消す 同じ場面で使い直したときに、前に使ったときの記録を後の部品が読まないよう、効果を与える前に呼ぶ
         /// </summary>
@@ -153,6 +172,8 @@ namespace Chess.Core.Cards
             HasHitEnemy = false;
             MoveOrigin = null;
             FollowUpMove = null;
+            CardChoice = null;
+            CardChoiceCount = 0;
         }
 
         /// <summary>候補のマスを確かめるときの作業用のバッファ 部品が使い終えたら空にして返す</summary>

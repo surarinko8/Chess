@@ -25,5 +25,20 @@ namespace Chess.Core.Cards
 
         /// <summary>通常の移動のコストが 1 マスにつき決まった値 (ナイトは 1 回につき決まった値) になる (鉛の足枷) 不利な効果 重ならない 量は 1 マスあたりのコスト</summary>
         LeadShackle,
+
+        /// <summary>
+        /// 次の自分の手番に使えるコスト - (借り物の時間の自分の分、王の関所の相手の分、#136) 不利な効果 重ねがけできる
+        /// 借り物の時間は自分にかける不利な効果になる (清めの香炉で消える、docs/decisions/0030)
+        /// </summary>
+        NextTurnCostPenalty,
+
+        /// <summary>次の自分の手番の始めにカードを引く (狼煙、#136) 有利な効果 重ねがけできる 量は引く枚数</summary>
+        NextTurnDraw,
+
+        /// <summary>
+        /// この試合のあいだ、自分の攻撃カードのダメージ + (王の賭け、#136) 有利な効果 重ねがけできる (王の賭けは 1 試合に 1 枚だけなので、今は重ならない)
+        /// 試合の終わりまで消えない 足し方は「次の攻撃 +」(<see cref="AttackDamageBonus"/>) と同じ決まり (ユーザーの判断、#136)
+        /// </summary>
+        MatchAttackDamageBonus,
     }
 }

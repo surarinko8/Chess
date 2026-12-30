@@ -13,3 +13,6 @@ Assets/Scenes/Review/BoardResultTurnLimit.unity
 Assets/Scenes/Review/BoardResultDraw.unity
 Assets/Scenes/PieceSelect.unity
 Assets/Scenes/Review/PieceSelectChosen.unity
+Assets/Scenes/Review/BoardHandHover.unity
+Assets/Scenes/Review/BoardHandAttackRange.unity
+Assets/Scenes/Review/BoardHandHealConfirm.unity

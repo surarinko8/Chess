@@ -166,6 +166,26 @@ namespace Chess.Core.Tests.Cards
             Assert.That(enemy.Health.Current, Is.EqualTo(Max - 3 - 4));
         }
 
+        [TestCase(CardCatalog.RookBatteringRam, 3, 5, 3 + 2 - 1)]
+        [TestCase(CardCatalog.BishopLitany, 5, 3, 0 + 2 - 1)]
+        public void 王の賭けの2と朝霧の1は足し引きしてから最後に0で切る(string attackId, int enemyX, int enemyY, int expectedDamage)
+        {
+            // 既定の一覧では朝霧の -1 (AttackDamageReductionRule) が王の賭けの +2 (MatchAttackDamageBonusRule) より前に並ぶ
+            // 途中で 0 に切ると、元のダメージ 0 の祈りの数珠は 0 - 1 → 0 → +2 で 2 になってしまう 最後に切るので並びによらず 1 になる (docs/decisions/0025 の 2-A)
+            var attack = CardCatalog.Get(attackId);
+            var fog = CardCatalog.Get(CardCatalog.CommonMorningFog);
+            var match = Start(PieceKind.King, (3, 1), PieceKind.King, (enemyX, enemyY), new[] { attack, AllIn }, new[] { fog });
+            var enemy = match.GetPlayer(PlayerSide.Player2).Piece;
+            match.TryUseCard(PlayerSide.Player1, AllIn);
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.TryUseCard(PlayerSide.Player2, fog), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, attack), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(enemy.Health.Current, Is.EqualTo(Max - expectedDamage));
+        }
+
         [Test]
         public void 王の賭けの2は元のダメージが0の攻撃にも足す()
         {

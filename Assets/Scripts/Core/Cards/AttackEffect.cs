@@ -64,7 +64,8 @@ namespace Chess.Core.Cards
         public bool HasTarget(CardContext context, List<BoardPosition> buffer)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
-            Range.GetPositions(context, buffer);
+            // 乱数で選ぶ範囲でも、使う前は乱数を使わず、選ばれうるマスに対象がいるかで答える
+            Range.GetCandidatePositions(context, buffer);
             foreach (var position in buffer)
             {
                 if (context.Board.TryGetPieceAt(position, out var piece) && IsTarget(context, piece))

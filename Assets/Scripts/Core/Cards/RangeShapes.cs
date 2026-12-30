@@ -180,6 +180,25 @@ namespace Chess.Core.Cards
             return new CenterColumnsRange();
         }
 
+        /// <summary>盤の四隅の size×size のマス (四隅のつむじ) size が 2 なら 16 マス</summary>
+        /// <param name="size">隅の一辺のマス数 1 以上</param>
+        /// <returns>範囲</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> が 1 未満のとき</exception>
+        public static AttackRange Corners(int size)
+        {
+            return new CornersRange(size);
+        }
+
+        /// <summary>相手の駒を中心とする (2 × radius + 1) 四方の盤の上のマスから、無作為に count マス (流れ星) radius が 1、count が 3 なら 3×3 から 3 マス</summary>
+        /// <param name="radius">相手からの離れ方の上限 1 以上</param>
+        /// <param name="count">選ぶマスの数 1 以上</param>
+        /// <returns>範囲</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> か <paramref name="count"/> が 1 未満のとき</exception>
+        public static AttackRange RandomAroundOpponent(int radius, int count)
+        {
+            return new RandomAroundOpponentRange(radius, count);
+        }
+
         /// <summary>持ち主から見て奥の半分 (相手側の行)</summary>
         /// <returns>範囲</returns>
         public static AttackRange FarHalf()

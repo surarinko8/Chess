@@ -259,6 +259,105 @@ namespace Chess.Core.Tests.Cards
             Assert.That(match2.GetPlayer(PlayerSide.Player1).LastingEffects.AttackDamageBonus, Is.EqualTo(2));
         }
 
+        [Test]
+        public void 移動補助カードの移動で落とし穴に止まっても発動して3ダメージ()
+        {
+            var pitfall = Get(CardCatalog.KnightPitfall);
+            var ferry = Get(CardCatalog.CommonFerry);
+            var match = Start(PieceKind.Knight, (3, 3), PieceKind.King, (4, 7), new[] { pitfall }, new[] { ferry });
+            match.TryUseCard(PlayerSide.Player1, pitfall, At(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+
+            // 渡し舟は 2 マス先へ跳ぶ
+            Assert.That(match.TryUseCard(PlayerSide.Player2, ferry, At(4, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max - 3));
+            Assert.That(Visible(match, PlayerSide.Player1), Is.Empty);
+        }
+
+        [Test]
+        public void 千鳥足の行軍の1回目でくくり罠に止まると2回目には進めない()
+        {
+            // 1 回目のマスも「止まった」とみなす (ユーザーの判断、#134)
+            var snare = Get(CardCatalog.CommonSnare);
+            var zigzag = Get(CardCatalog.PawnZigzagMarch);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.Pawn, (3, 6), new[] { snare }, new[] { zigzag });
+            match.TryUseCard(PlayerSide.Player1, snare, At(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player2, zigzag, At(4, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.MoveLock, Is.EqualTo(1));
+            Assert.That(match.HasFollowUpMove, Is.False);
+            Assert.That(match.TryFollowUpMove(PlayerSide.Player2, At(5, 4)), Is.EqualTo(MatchActionResult.NoFollowUpMove));
+        }
+
+        [Test]
+        public void 千鳥足の行軍の1回目で落とし穴に止まるとダメージを受け_2回目は選べる()
+        {
+            var pitfall = Get(CardCatalog.KnightPitfall);
+            var zigzag = Get(CardCatalog.PawnZigzagMarch);
+            var match = Start(PieceKind.Knight, (3, 3), PieceKind.Pawn, (3, 6), new[] { pitfall }, new[] { zigzag });
+            match.TryUseCard(PlayerSide.Player1, pitfall, At(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player2, zigzag, At(4, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max - 3));
+            Assert.That(match.HasFollowUpMove, Is.True);
+            Assert.That(match.TryFollowUpMove(PlayerSide.Player2, At(5, 4)), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 入れ替えの仮面で相手の罠のマスへ入れ替わっても発動しない()
+        {
+            // 入れ替えは移動ではない (docs/decisions/0028)
+            var snare = Get(CardCatalog.CommonSnare);
+            var masks = Get(CardCatalog.QueenMasks);
+            var match = Start(PieceKind.Queen, (4, 4), PieceKind.King, (7, 7), new[] { masks, snare }, new Card[0]);
+            match.TryUseCard(PlayerSide.Player1, snare, At(4, 5));
+            match.TryMoveTo(PlayerSide.Player1, At(4, 5));
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, masks), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.Board.TryGetPieceAt(At(4, 5), out var swapped) && swapped == match.GetPlayer(PlayerSide.Player2).Piece, Is.True);
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.MoveLock, Is.EqualTo(0));
+            Assert.That(Visible(match, PlayerSide.Player1), Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void くくり罠で止まったあと清めの香炉を使うとその手番にまた動ける()
+        {
+            var snare = Get(CardCatalog.CommonSnare);
+            var censer = Get(CardCatalog.BishopCenser);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.King, (4, 6), new[] { snare }, new[] { censer });
+            match.TryUseCard(PlayerSide.Player1, snare, At(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+            match.TryMoveTo(PlayerSide.Player2, At(4, 5));
+            Assert.That(match.TryMoveTo(PlayerSide.Player2, At(4, 4)), Is.EqualTo(MatchActionResult.CannotMove));
+
+            match.TryUseCard(PlayerSide.Player2, censer);
+
+            Assert.That(match.TryMoveTo(PlayerSide.Player2, At(4, 4)), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 毒の薔薇に止まった手番に清めの香炉を使うと次の手番から効く分も消える()
+        {
+            var rose = Get(CardCatalog.QueenPoisonRose);
+            var censer = Get(CardCatalog.BishopCenser);
+            var match = Start(PieceKind.Queen, (3, 3), PieceKind.Rook, (3, 7), new[] { rose }, new[] { censer });
+            match.TryUseCard(PlayerSide.Player1, rose, At(3, 6));
+            match.EndTurn(PlayerSide.Player1);
+            match.TryMoveTo(PlayerSide.Player2, At(3, 6));
+
+            match.TryUseCard(PlayerSide.Player2, censer);
+            SkipRound(match);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.MoveCostIncreasePerSquare, Is.EqualTo(0));
+            Assert.That(MoveCost(match, At(3, 4)), Is.EqualTo(2));
+        }
+
         // ---- 落とし穴 ----
 
         [Test]
@@ -499,6 +598,24 @@ namespace Chess.Core.Tests.Cards
             Assert.That(match.GetPlayer(PlayerSide.Player1).RemainingCost, Is.EqualTo(before));
         }
 
+        [Test]
+        public void 四方の鉄菱を2回使うと前の分も残る()
+        {
+            // 鉄菱には置ける数の上限がない (ユーザーの判断、#134) 自分の駒が自分の鉄菱に止まっても発動しない
+            var caltrops = Get(CardCatalog.CommonCaltrops);
+            var match = Start(PieceKind.Rook, (3, 3), PieceKind.King, (7, 7), new[] { caltrops, caltrops }, new Card[0]);
+            match.TryUseCard(PlayerSide.Player1, caltrops);
+            match.TryMoveTo(PlayerSide.Player1, At(3, 4));
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, caltrops), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(Visible(match, PlayerSide.Player1).Select(v => v.Position), Is.EquivalentTo(new[]
+            {
+                At(3, 4), At(3, 2), At(4, 3), At(2, 3), At(3, 5), At(3, 3), At(4, 4), At(2, 4),
+            }));
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Piece.Health.Current, Is.EqualTo(Max));
+        }
+
         // ---- 角灯 ----
 
         [Test]
@@ -526,6 +643,25 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(Visible(match, PlayerSide.Player2).Select(v => v.Kind), Is.EqualTo(new[] { PlacedObjectKind.Snare }));
             Assert.That(Visible(match, PlayerSide.Player1), Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void 角灯で見えた相手の罠のマスは自分の罠の候補に出ず_置いた人には相手に見えていると出る()
+        {
+            var snare = Get(CardCatalog.CommonSnare);
+            var lantern = Get(CardCatalog.CommonLantern);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.King, (7, 7), new[] { snare }, new[] { snare, lantern });
+            match.TryUseCard(PlayerSide.Player1, snare, At(2, 2));
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(Destinations(match, snare), Does.Contain(At(2, 2)));
+
+            match.TryUseCard(PlayerSide.Player2, lantern);
+
+            Assert.That(Destinations(match, snare), Does.Not.Contain(At(2, 2)));
+            Assert.That(Visible(match, PlayerSide.Player1), Is.EqualTo(new[]
+            {
+                new PlacedObjectView(PlacedObjectKind.Snare, PlayerSide.Player1, At(2, 2), true),
+            }));
         }
 
         // ---- 女王の扇 ----

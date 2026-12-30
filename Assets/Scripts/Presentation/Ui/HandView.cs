@@ -248,7 +248,8 @@ namespace Chess.Presentation.Ui
 
         /// <summary>
         /// ドラッグしたカードが落とされたとき 帯より上なら使う、帯の中なら取り消すとして持ち主に知らせる (#26 のユーザーの判断)
-        /// 判定は <see cref="HandLayout.IsUseDrop"/> カードは並びの位置に戻し、そのあとの表示は持ち主が <see cref="Show"/> で直す
+        /// 判定は <see cref="HandLayout.IsUseDrop"/> 線は帯の上の縁と飛び出したカードの上の縁の高いほう (<see cref="HandLayout.GetUseLine"/>)
+        /// カードは並びの位置に戻し、そのあとの表示は持ち主が <see cref="Show"/> で直す
         /// </summary>
         /// <param name="index">カードの添え字</param>
         /// <param name="eventData">ポインターの情報</param>
@@ -256,7 +257,8 @@ namespace Chess.Presentation.Ui
         {
             if (index != draggingIndex) return;
             draggingIndex = -1;
-            bool use = TryGetLocalPoint(eventData, out Vector2 local) && HandLayout.IsUseDrop(local.y, cardRoot.rect.height);
+            float useLine = GetLayout().GetUseLine(cardRoot.rect.height, baseY, slots[index].Rect.rect.height);
+            bool use = TryGetLocalPoint(eventData, out Vector2 local) && HandLayout.IsUseDrop(local.y, useLine);
             hoveredIndex = -1;
             Relayout();
             DragEnded?.Invoke(index, use);
@@ -313,9 +315,9 @@ namespace Chess.Presentation.Ui
             if (useButton != null && selectedIndex >= 0 && slots[selectedIndex] != null)
             {
                 RectTransform card = slots[selectedIndex].Rect;
-                float top = baseY + hand.GetY(true) + card.rect.height / 2f;
                 RectTransform button = (RectTransform)useButton.transform;
-                button.anchoredPosition = new Vector2(hand.GetX(selectedIndex, shownCount), top + useButtonGap + button.rect.height / 2f);
+                float y = hand.GetUseButtonY(baseY, card.rect.height, useButtonGap, button.rect.height);
+                button.anchoredPosition = new Vector2(hand.GetX(selectedIndex, shownCount), y);
                 button.SetAsLastSibling();
             }
         }

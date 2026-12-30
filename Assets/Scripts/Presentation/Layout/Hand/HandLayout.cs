@@ -82,6 +82,31 @@ namespace Chess.Presentation.Layout
         /// <returns>飛び出していれば <see cref="HoverRaise"/>、そうでなければ 0</returns>
         public float GetY(bool raised) => raised ? HoverRaise : 0f;
 
+        /// <summary>飛び出したカードの上の縁の高さを返す (並びの基準からの高さ)</summary>
+        /// <param name="baseY">飛び出していないカードの中心の高さ</param>
+        /// <param name="cardHeight">カード 1 枚の高さ</param>
+        /// <returns>上の縁の高さ</returns>
+        public float GetRaisedTop(float baseY, float cardHeight) => baseY + HoverRaise + cardHeight / 2f;
+
+        /// <summary>
+        /// ドラッグしたカードを使う線 (<see cref="IsUseDrop"/> に渡す上の縁) を返す 手札の帯の上の縁と、飛び出したカードの上の縁の高いほう
+        /// 飛び出したカードの上の部分をつかんで少し動かしただけで使ってしまわないよう、カードが帯からはみ出していればカードの縁まで上げる
+        /// </summary>
+        /// <param name="handTop">手札の帯の上の縁の高さ</param>
+        /// <param name="baseY">飛び出していないカードの中心の高さ</param>
+        /// <param name="cardHeight">カード 1 枚の高さ</param>
+        /// <returns>使う線の高さ</returns>
+        public float GetUseLine(float handTop, float baseY, float cardHeight) => Math.Max(handTop, GetRaisedTop(baseY, cardHeight));
+
+        /// <summary>選んだカードの上に出す「使用する」ボタンの中心の高さを返す 飛び出したカードの上の縁から隙間をあけて置く</summary>
+        /// <param name="baseY">飛び出していないカードの中心の高さ</param>
+        /// <param name="cardHeight">カード 1 枚の高さ</param>
+        /// <param name="gap">カードの上の縁とボタンの下の縁の隙間</param>
+        /// <param name="buttonHeight">ボタンの高さ</param>
+        /// <returns>ボタンの中心の高さ</returns>
+        public float GetUseButtonY(float baseY, float cardHeight, float gap, float buttonHeight) =>
+            GetRaisedTop(baseY, cardHeight) + gap + buttonHeight / 2f;
+
         /// <summary>
         /// ドラッグしたカードを落とした位置で、カードを使うかを決める (Issue #26 のユーザーの判断)
         /// 手札の帯より上ならどこに落としても使い、帯の中に戻したら取り消す 縁ちょうどは帯の中として取り消す

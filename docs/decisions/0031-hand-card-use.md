@@ -59,8 +59,9 @@
 - Core: `Match.CheckUseCard` (使えるかを使わずに確かめる。結果は `TryUseCard` と同じ理由) と `Match.CreateCardQueryContext` (0024 の「画面が問い合わせ用の場面を作る口」) を足した。どちらも状態を変えない。
 - 操作の状態は `CardUseController` (Presentation/Layout/Hand)。並べ方は `HandLayout`、カードの文字は `CardFace`、仮の山札は `TrialDeck`。
 - 表示は `HandView` (Assets/Prefabs/Ui/HandUi.prefab) と、カード 1 枚の `HandCardView` (HandCard.prefab)。カードは試合の始めに手札の上限の枚数だけ作って使い回す (0013)。見た目 (枠・色・フォント) は HandCard.prefab にまとめ、#99 が決まったら差し替える。
+- 「帯より上」の線は、帯の上の縁と飛び出したカードの上の縁の高いほう (`HandLayout.GetUseLine`)。飛び出したカードは帯からはみ出すので、カードの上の部分をつかんで少し動かしただけで使わないようにした。
 - カードは当たり判定を持つ根と、飛び出す見た目 (Visual) に分けた。根ごと動かすと、カードの下の端にあるマウスが外れて下がり、また乗って上がることを繰り返すため。
 - 確認は `ConfirmDialogView` (Assets/Prefabs/Ui/ConfirmUi.prefab)。文と答えを受け取る処理を呼び出し側が渡すので、#69 と #70 でも使い回せる。出している間は幕が後ろの操作を受け止める。
 - Canvas の重なりの順 (sortingOrder): HUD・手番 0、手札 1、メッセージ 5 (手札より手前に出すため 0 から変えた)、結果 10、確認 20。
-- 移動補助カードの行き先の選び方と千鳥足の行軍の続きの移動は、別の Issue で `CardUseController` に足す (`CardUsability.NeedsDestination` を使えるようにする)。
+- 移動補助カードの行き先の選び方と千鳥足の行軍の続きの移動は、別の Issue (#130) で `CardUseController` に足す (`CardUsability.NeedsDestination` を使えるようにする)。
 - 撮影用のシーン: `Assets/Scenes/Review/BoardHandHover.unity` (手札にマウスを乗せた状態)、`BoardHandAttackRange.unity` (攻撃カードを選んで範囲を出した状態)、`BoardHandHealConfirm.unity` (満タンの回復の確認)。状態は `MatchScenePreview` が、見たいカードが手札に来る乱数の種を 0 から順に探して作る。

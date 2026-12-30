@@ -75,6 +75,37 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
+        public void 落とす線_飛び出したカードの上の縁が帯より上ならその縁にする()
+        {
+            // 基準の高さ 30、飛び出し 40、カードの高さ 240 なら、飛び出したカードの上の縁は 30 + 40 + 120 = 190
+            // 帯の上の縁 150 より上なので、飛び出したカードの上の部分をつかんで少し動かしただけでは使わないよう 190 を線にする
+            Assert.That(Standard().GetRaisedTop(30f, 240f), Is.EqualTo(190f));
+            Assert.That(Standard().GetUseLine(150f, 30f, 240f), Is.EqualTo(190f));
+        }
+
+        [Test]
+        public void 落とす線_帯の上の縁のほうが高ければ帯の縁にする()
+        {
+            Assert.That(Standard().GetUseLine(300f, 30f, 240f), Is.EqualTo(300f));
+        }
+
+        [Test]
+        public void 落とす線_飛び出したカードの上の縁ちょうどで離しても使わない()
+        {
+            HandLayout layout = Standard();
+            float line = layout.GetUseLine(150f, 30f, 240f);
+            Assert.That(HandLayout.IsUseDrop(line, line), Is.False);
+            Assert.That(HandLayout.IsUseDrop(line + 1f, line), Is.True);
+        }
+
+        [Test]
+        public void 使用ボタン_飛び出したカードの上の縁から隙間をあけた上に置く()
+        {
+            // 上の縁 190 から隙間 20、ボタンの高さ 64 の半分の 32 だけ上が、ボタンの中心
+            Assert.That(Standard().GetUseButtonY(30f, 240f, 20f, 64f), Is.EqualTo(242f));
+        }
+
+        [Test]
         public void 位置_添え字が枚数の範囲外なら例外()
         {
             HandLayout layout = Standard();

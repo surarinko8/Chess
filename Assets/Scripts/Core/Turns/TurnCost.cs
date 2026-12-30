@@ -17,6 +17,13 @@ namespace Chess.Core.Turns
         /// <summary>今のコストの残り。</summary>
         public int Remaining { get; private set; }
 
+        /// <summary>
+        /// この手番に払った量の合計 (移動・ドロー・カードの使用のすべて) <see cref="StartTurn"/> で 0 に戻し、それまでは終えた手番の合計が読める
+        /// 足りずに失敗した支払いと、<see cref="Add"/> で足した分・持ち越しは数えない
+        /// 「直前の相手の手番に相手がカードとドローで使ったコスト」(浪費の報い) を、合計から移動の分を引いて出すのに使う (#120、docs/decisions/0032)
+        /// </summary>
+        public int PaidThisTurn { get; private set; }
+
         /// <summary>量の決め方を指定して作る。ターンを始めるまで残りは 0。</summary>
         /// <param name="supply">1ターンの量の決め方。</param>
         /// <exception cref="ArgumentNullException"><paramref name="supply"/> が null のとき。</exception>
@@ -45,6 +52,7 @@ namespace Chess.Core.Turns
                 throw new InvalidOperationException("コストの量の決め方が負の値を返した。");
             }
             Remaining = amount + _carried;
+            PaidThisTurn = 0;
             // 持ち越しは1度だけ使う。続けて始め直したときに二重に加わらないようにする。
             _carried = 0;
         }
@@ -104,6 +112,7 @@ namespace Chess.Core.Turns
                 return false;
             }
             Remaining -= amount;
+            PaidThisTurn += amount;
             return true;
         }
     }

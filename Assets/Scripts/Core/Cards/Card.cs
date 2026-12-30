@@ -35,6 +35,7 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// 行き先を選んで使うカードか (移動補助カード、docs/decisions/0024 の 3-A、#109)
+        /// 1 方向を選ぶ攻撃カード (鎖の一閃) も、方向ごとの候補のマスから選んで同じ口で使う (#120、docs/decisions/0032)
         /// true のカードは、候補のマス (<see cref="GetDestinations"/>) から選んだ行き先を付けて使う 付けずに使うと使えない (<see cref="CardActions.TryUse"/>)
         /// false のカードに行き先を付けても使えない
         /// </summary>

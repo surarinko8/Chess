@@ -37,6 +37,34 @@ namespace Chess.Core.Cards
             results.RemoveRange(kept, results.Count - kept);
         }
 
+        /// <summary>
+        /// 範囲を決めるのに、選んだマス (<see cref="CardContext.Destination"/>) を使うか 既定では使わない
+        /// 使う範囲 (鎖の一閃の「1 方向を選ぶ」<see cref="ChosenDirectionRange"/>、#120) を持つ攻撃カードは、移動補助カードの行き先と同じ口で、候補のマスから選んで使う (docs/decisions/0032)
+        /// </summary>
+        public virtual bool UsesDestination => false;
+
+        /// <summary>選べるマスの候補を、呼び出し側のバッファに書く 状態は変えない 既定では候補がない (空にする)</summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public virtual void GetDestinations(CardContext context, List<BoardPosition> results)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
+        }
+
+        /// <summary>マスが選べる候補かを返す 状態は変えない 既定では候補がないので false</summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="position">調べるマス</param>
+        /// <returns>候補なら true</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき</exception>
+        public virtual bool IsDestination(CardContext context, BoardPosition position)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            return false;
+        }
+
         /// <summary>範囲のマスを盤の外も含めて <paramref name="results"/> に足す。盤の外は <see cref="GetPositions"/> が除く。</summary>
         /// <param name="context">使う場面。</param>
         /// <param name="results">足す先。空で渡される。</param>

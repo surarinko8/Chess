@@ -50,7 +50,7 @@ namespace Chess.Core.Timings
             // 続く効果 (#110、docs/decisions/0030) のうち、量を置き換える鉛の足枷は、量を足し引きする処理より前に並べる (docs/decisions/0025 の 2-A)
             var rules = new List<TimingRule>
             {
-                new HealCountRule(), new MoveCountRule(),
+                new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
                 new LeadShackleRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
                 new AttackDamageBonusRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
             };
@@ -241,7 +241,9 @@ namespace Chess.Core.Timings
         /// </summary>
         /// <param name="source">ダメージを与えるプレイヤー</param>
         /// <param name="target">ダメージを受ける駒</param>
-        /// <param name="amount">元のダメージの量 1 以上</param>
+        /// <param name="amount">
+        /// 元のダメージの量 0 以上 0 でも与えるとき・受けるときを通す (元のダメージが 0 の攻撃にも「次の攻撃 +2」を効かせる、ユーザーの判断、#120)
+        /// </param>
         /// <param name="card">もとになったカード なければ null</param>
         internal void DealDamage(CardPlayer source, Piece target, int amount, Card card)
         {

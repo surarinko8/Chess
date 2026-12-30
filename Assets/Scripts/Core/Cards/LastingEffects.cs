@@ -42,7 +42,7 @@ namespace Chess.Core.Cards
         /// <summary>持ち主の次の手番の始めに、その手番に使えるコストへ足す量 (宝物庫の扉) 足したら 0 に戻る</summary>
         public int NextTurnCostBonus { get; private set; }
 
-        /// <summary>持ち主のコストを払うドローに、1 枚ごとに足す量 (霧の帳) 持ち主の手番が終わると 0 に戻る</summary>
+        /// <summary>持ち主のコストを払うドローに、1 枚ごとに足す量 (霧の帳・霧の退き、重なる) 持ち主の手番が終わると 0 に戻る</summary>
         public int DrawCostIncrease { get; private set; }
 
         /// <summary>
@@ -93,7 +93,7 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
-        /// 基本は重ねがけできるが、今のカードでは宝物庫の扉の分のほかは重ならない (ユーザーの判断、#110)
+        /// 基本は重ねがけできるが、今のカードでは宝物庫の扉の分とドローのコスト + (#135 で変更、docs/decisions/0037) のほかは重ならない (ユーザーの判断、#110)
         /// </summary>
         /// <param name="kind">種類</param>
         /// <returns>重ねがけできるなら true</returns>
@@ -103,11 +103,12 @@ namespace Chess.Core.Cards
             switch (kind)
             {
                 case LastingEffectKind.NextTurnCostBonus:
+                // 霧の帳・霧の退きのドローのコスト + は重なる (#110 では重ならないとしていたが、#135 でユーザーの判断で変えた、docs/decisions/0037)
+                case LastingEffectKind.DrawCostIncrease:
                     return true;
                 case LastingEffectKind.AttackDamageBonus:
                 case LastingEffectKind.MoveSupportCostDiscount:
                 case LastingEffectKind.DamageReduction:
-                case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.LeadShackle:
                     return false;
                 default:

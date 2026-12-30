@@ -393,8 +393,9 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
-        public void 霧の帳は2枚使っても重ならずドローのコストは1増えるだけ()
+        public void 霧の帳は2枚使うと重なりドローのコストは2増える()
         {
+            // #110 では重ならないとしていたが、#135 で重なる効果に変えた (ユーザーの判断、docs/decisions/0037)
             var veil = Get(CardCatalog.QueenFogVeil);
             var match = Start(PieceKind.Queen, (3, 1), PieceKind.King, (0, 7), new[] { veil, veil }, new Card[0]);
 
@@ -402,7 +403,8 @@ namespace Chess.Core.Tests.Cards
             match.TryUseCard(PlayerSide.Player1, veil);
             match.EndTurn(PlayerSide.Player1);
 
-            Assert.That(match.GetPlayer(PlayerSide.Player2).NextDrawCost, Is.EqualTo(2));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.DrawCostIncrease, Is.EqualTo(2));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).NextDrawCost, Is.EqualTo(3));
         }
 
         // ---- 鉛の足枷 ----

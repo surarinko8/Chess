@@ -15,7 +15,7 @@ namespace Chess.Core.Cards
         /// 画面が使う前のダメージを見せるのにも使う
         /// </summary>
         /// <param name="context">使う場面</param>
-        /// <returns>元のダメージの量</returns>
+        /// <returns>元のダメージの量 0 以上 0 でもダメージを与えるとき・受けるときは通る (#120)</returns>
         /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき</exception>
         /// <exception cref="InvalidOperationException">試合の中の場面が要る決め方を、駒と盤だけの場面で呼んだとき</exception>
         public abstract int GetAmount(CardContext context);

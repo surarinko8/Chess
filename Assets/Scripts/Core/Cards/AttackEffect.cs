@@ -46,6 +46,45 @@ namespace Chess.Core.Cards
             FriendlyFire = friendlyFire;
         }
 
+        /// <summary>
+        /// 範囲が選んだマスを使うときは true (鎖の一閃の「1 方向を選ぶ」、#120) 移動補助カードの行き先と同じ口で、候補のマスから選んで使う (docs/decisions/0032)
+        /// </summary>
+        public override bool UsesDestination => Range.UsesDestination;
+
+        /// <summary>範囲が選んだマスを使うときの候補のマスを、呼び出し側のバッファに書く 使わない範囲では空</summary>
+        /// <param name="context">使う場面</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException">引数のいずれかが null のとき</exception>
+        public override void GetDestinations(CardContext context, List<BoardPosition> results)
+        {
+            Range.GetDestinations(context, results);
+        }
+
+        /// <summary>
+        /// 範囲が選んだマスを使わなければいつでも true (対象がいなくても使える) 使うときは、マスを選んだ場面ではそのマスが候補にあれば true、
+        /// 選ぶ前の場面 (画面が使えるカードを見分けるとき) では候補が 1 つでもあれば true (移動の部品と同じ、docs/decisions/0028)
+        /// </summary>
+        /// <param name="context">使う場面</param>
+        /// <returns>実行できるなら true</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> が null のとき</exception>
+        public override bool CanApply(CardContext context)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (!Range.UsesDestination)
+            {
+                return true;
+            }
+            if (context.Destination.HasValue)
+            {
+                return Range.IsDestination(context, context.Destination.Value);
+            }
+            var buffer = context.ScratchPositions;
+            Range.GetDestinations(context, buffer);
+            var any = buffer.Count > 0;
+            buffer.Clear();
+            return any;
+        }
+
         /// <summary>この場面で与える元のダメージの量 (タイミングで変わる前) を返す 状態は変えない 画面が使う前に見せるのに使う</summary>
         /// <param name="context">使う場面</param>
         /// <returns>元のダメージの量</returns>
@@ -80,8 +119,8 @@ namespace Chess.Core.Cards
         /// <param name="context">使う場面</param>
         protected internal override void Apply(CardContext context)
         {
-            // 範囲のすべての駒に同じ量を与えるので、量は 1 回だけ決める
-            var amount = Damage.GetAmount(context);
+            // 範囲のすべての駒に同じ量を与えるので、量は 1 回だけ決める 決め方はマイナスを返さない約束だが、0 より下にはしない決まり (仕様書) に合わせて切っておく
+            var amount = Math.Max(0, Damage.GetAmount(context));
             // 使うのは 1 回の操作につき 1 回だけなので、一覧を新しく作っても docs/decisions/0012 の範囲内 (毎フレームや繰り返しの生成ではない)
             var positions = new List<BoardPosition>();
             Range.GetPositions(context, positions);
@@ -96,12 +135,9 @@ namespace Chess.Core.Cards
                 {
                     context.RecordHitEnemy();
                 }
-                // 決め方が 0 以下を返すことは今のカードではないが、体力のダメージは 1 以上しか受け付けないので与えない
-                if (amount > 0)
-                {
-                    // 試合の中ではダメージを与えるとき・受けるときを通して量が変わるので、場面を通して与える (docs/decisions/0025)
-                    context.DealDamage(piece, amount);
-                }
+                // 試合の中ではダメージを与えるとき・受けるときを通して量が変わるので、場面を通して与える (docs/decisions/0025)
+                // 元のダメージが 0 (回復した回数が 0 の祈りの数珠など) でも通し、「次の攻撃 +2」を効かせる (0 + 2 = 2、ユーザーの判断、#120)
+                context.DealDamage(piece, amount);
             }
         }
 

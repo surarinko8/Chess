@@ -64,7 +64,7 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
-        public void IDの一覧は入れた47枚()
+        public void IDの一覧は入れた53枚()
         {
             Assert.That(CardCatalog.Ids, Is.EquivalentTo(new[]
             {
@@ -88,6 +88,9 @@ namespace Chess.Core.Tests.Cards
                 CardCatalog.RookBallista, CardCatalog.KnightGauntlet, CardCatalog.KnightSmithy, CardCatalog.BishopBellTower,
                 CardCatalog.KingTreasury, CardCatalog.QueenFogVeil, CardCatalog.QueenLeadShackle, CardCatalog.BishopCenser,
                 CardCatalog.QueenRavenLetter,
+                // 試合の中の数でダメージが決まる攻撃カード (#120)
+                CardCatalog.PawnMarchTally, CardCatalog.BishopLitany, CardCatalog.QueenChainLash, CardCatalog.QueenFogBlade,
+                CardCatalog.QueenSpentGold, CardCatalog.QueenTollOfSteps,
                 // 攻撃・回復などの採用カード (#137)
                 CardCatalog.CommonFourWinds, CardCatalog.CommonFallingStar, CardCatalog.CommonMorningFog,
                 CardCatalog.CommonFieldKitchen, CardCatalog.CommonHerbDrying,

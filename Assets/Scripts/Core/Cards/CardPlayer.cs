@@ -36,6 +36,19 @@ namespace Chess.Core.Cards
         }
 
         /// <summary>
+        /// この試合で自分の駒が斜め前に 1 マス動いた回数 (ポーンの軸、行軍の刻み目のため、#120) 手番をまたいで試合のあいだ数え続ける
+        /// 通常の移動もカードによる移動も数え、千鳥足の行軍は 2 回とも数える (ユーザーの判断、仕様書「カード一覧」)
+        /// 数えるのは移動終了時の既定の処理 (Timings.ForwardDiagonalStepCountRule、docs/decisions/0025) 入れ替えは移動ではないので数えない (docs/decisions/0028)
+        /// </summary>
+        public int ForwardDiagonalSteps { get; private set; }
+
+        /// <summary>斜め前に 1 マス動いた回数を 1 増やす 移動終了時の処理が呼ぶ</summary>
+        internal void CountForwardDiagonalStep()
+        {
+            ForwardDiagonalSteps++;
+        }
+
+        /// <summary>
         /// この手番に自分の駒が移動した回数 (風車への突撃の「この手番に自分の駒が移動していれば」、#108)
         /// 通常の移動もカードによる移動も数える (ユーザーの判断) 移動終了時の既定の処理 (Timings.MoveCountRule) が数え、自分のターン開始時に 0 に戻す (docs/decisions/0026)
         /// 相手の手番のあいだは、前の自分の手番の回数のまま (相手の効果で動かされた分は足される) 読むのは自分の手番だけにする
@@ -52,6 +65,47 @@ namespace Chess.Core.Cards
         internal void ResetMoves()
         {
             MovesThisTurn = 0;
+        }
+
+        /// <summary>
+        /// この人の手番に通常の移動をした回数 (鎖の一閃の「相手の駒が直前の手番に通常の移動をしていなければ」、#120)
+        /// 下の 2 つとあわせて「その人の手番の値」で、自分のターン開始時に 0 に戻す 相手の手番のあいだは直前の自分の手番の値のまま残るので、
+        /// 自分の手番に相手の欄を読むと直前の相手の手番の値になる 試合の最初の手番では 0 (「何もしなかった」とみなす、ユーザーの判断、#120)
+        /// 数えるのは手番の人の操作だけで、移動終了時とターン開始時の既定の処理 (Timings.TurnSpendingCountRule、docs/decisions/0032) が数えて戻す
+        /// </summary>
+        public int NormalMovesThisTurn { get; private set; }
+
+        /// <summary>
+        /// この人の手番に通常の移動で払ったコストの合計 (足音の代償、#120) 移動開始時の処理 (鉛の足枷など) で変わったあとの、実際に払った量
+        /// カードによる移動は払わないので 0 (移動補助カードのコストはカードの側に入る、ユーザーの判断、#120) 戻し方は <see cref="NormalMovesThisTurn"/> と同じ
+        /// </summary>
+        public int MoveCostThisTurn { get; private set; }
+
+        /// <summary>
+        /// この人の手番に払ったコストの合計 (移動・ドロー・カードの使用のすべて) 自分のターン開始時に 0 に戻り、相手の手番のあいだは直前の自分の手番の値のまま
+        /// 足りずに失敗した操作と、効果で引いたドロー (コストを払わない) は入らない
+        /// </summary>
+        public abstract int CostPaidThisTurn { get; }
+
+        /// <summary>
+        /// この人の手番にカードとドローで払ったコストの合計 (浪費の報い、#120) 実際に払った量 (鍛冶場の蹄鉄・霧の帳などで変わったあと) で、効果で引いたドローは 0
+        /// コストを使うのは移動・ドロー・カードの 3 つだけ (仕様書「ターンとコスト」) なので、払った合計から移動の分を引いて出す (docs/decisions/0032)
+        /// </summary>
+        public int CardAndDrawCostThisTurn => CostPaidThisTurn - MoveCostThisTurn;
+
+        /// <summary>通常の移動を 1 回と、その移動で払ったコストを数える 移動終了時の処理が呼ぶ</summary>
+        /// <param name="paidCost">その移動で払ったコスト</param>
+        internal void CountNormalMove(int paidCost)
+        {
+            NormalMovesThisTurn++;
+            MoveCostThisTurn += paidCost;
+        }
+
+        /// <summary>通常の移動の回数とコストを 0 に戻す 自分のターン開始時の処理が呼ぶ (払った合計は手番のコストが自分で戻す)</summary>
+        internal void ResetNormalMoves()
+        {
+            NormalMovesThisTurn = 0;
+            MoveCostThisTurn = 0;
         }
 
         /// <summary>どちらのプレイヤーか</summary>

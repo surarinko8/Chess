@@ -64,7 +64,7 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
-        public void IDの一覧は入れた33枚()
+        public void IDの一覧は入れた42枚()
         {
             Assert.That(CardCatalog.Ids, Is.EquivalentTo(new[]
             {
@@ -84,6 +84,10 @@ namespace Chess.Core.Tests.Cards
                 CardCatalog.QueenMasks,
                 CardCatalog.KingSecretPassage,
                 CardCatalog.CommonHiddenPath, CardCatalog.CommonFerry,
+                // しばらく続く効果のカードと、相手の手札を捨てさせるカード (#110)
+                CardCatalog.RookBallista, CardCatalog.KnightGauntlet, CardCatalog.KnightSmithy, CardCatalog.BishopBellTower,
+                CardCatalog.KingTreasury, CardCatalog.QueenFogVeil, CardCatalog.QueenLeadShackle, CardCatalog.BishopCenser,
+                CardCatalog.QueenRavenLetter,
             }));
         }
 

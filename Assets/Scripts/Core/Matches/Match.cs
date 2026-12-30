@@ -48,6 +48,9 @@ namespace Chess.Core.Matches
         /// <summary>カードの効果が働くタイミングを、処理の一覧に知らせる (docs/decisions/0025)</summary>
         private readonly EffectTimings _timings;
 
+        /// <summary>効果の部品が使う乱数 (鴉の密書が捨てるカードを選ぶ、#110) 乱数は注入する決まり (docs/architecture.md)</summary>
+        private readonly Random _effectRandom;
+
         /// <summary>試合終了時を知らせたか 1 回だけ知らせるために覚えておく</summary>
         private bool _matchEndRaised;
 
@@ -111,12 +114,14 @@ namespace Chess.Core.Matches
         /// <param name="costSupply">1 ターンのコストの量の決め方 (Q-03)。両者で共通。</param>
         /// <param name="random">白黒の割り当てに使う乱数 (テストではシード固定)。</param>
         /// <param name="extraRules">既定の処理のあとに並べるタイミングの処理 (テストなど、docs/decisions/0025) なければ null</param>
-        /// <exception cref="ArgumentNullException"><paramref name="extraRules"/> 以外の引数のいずれかが null のとき。</exception>
+        /// <param name="effectRandom">効果の部品が使う乱数 (鴉の密書など、#110) null なら <paramref name="random"/> を使う</param>
+        /// <exception cref="ArgumentNullException"><paramref name="extraRules"/> と <paramref name="effectRandom"/> 以外の引数のいずれかが null のとき</exception>
         /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。<paramref name="extraRules"/> が null を含むとき</exception>
         public Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
             DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, Random random,
-            IEnumerable<TimingRule> extraRules = null)
-            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateRandomOrder(config, random), extraRules)
+            IEnumerable<TimingRule> extraRules = null, Random effectRandom = null)
+            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateRandomOrder(config, random), extraRules,
+                effectRandom ?? random)
         {
         }
 
@@ -134,13 +139,18 @@ namespace Chess.Core.Matches
         /// <param name="costSupply">1 ターンのコストの量の決め方 (Q-03)。両者で共通。</param>
         /// <param name="firstPlayer">先攻 (白) のプレイヤー。</param>
         /// <param name="extraRules">既定の処理のあとに並べるタイミングの処理 (テストなど、docs/decisions/0025) なければ null</param>
-        /// <exception cref="ArgumentNullException"><paramref name="extraRules"/> 以外の引数のいずれかが null のとき。</exception>
+        /// <param name="effectRandom">
+        /// 効果の部品が使う乱数 (鴉の密書など、#110 テストでは固定する) null なら実行ごとに違う乱数を作る
+        /// (この作り方は先攻を乱数で決めないので、受け取る乱数がほかにない)
+        /// </param>
+        /// <exception cref="ArgumentNullException"><paramref name="extraRules"/> と <paramref name="effectRandom"/> 以外の引数のいずれかが null のとき</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="firstPlayer"/> が定義されていない値のとき。</exception>
         /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。<paramref name="extraRules"/> が null を含むとき</exception>
         public Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
             DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, PlayerSide firstPlayer,
-            IEnumerable<TimingRule> extraRules = null)
-            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateFixedOrder(config, firstPlayer), extraRules)
+            IEnumerable<TimingRule> extraRules = null, Random effectRandom = null)
+            : this(config, board, player1Piece, player2Piece, player1Deck, player2Deck, costSupply, CreateFixedOrder(config, firstPlayer), extraRules,
+                effectRandom ?? new Random())
         {
         }
 
@@ -154,17 +164,19 @@ namespace Chess.Core.Matches
         /// <param name="costSupply">1 ターンのコストの量の決め方。</param>
         /// <param name="order">手番の順番。</param>
         /// <param name="extraRules">既定の処理のあとに並べるタイミングの処理 なければ null</param>
+        /// <param name="effectRandom">効果の部品が使う乱数</param>
         /// <exception cref="ArgumentNullException"><paramref name="extraRules"/> 以外の引数のいずれかが null のとき。</exception>
         /// <exception cref="ArgumentException">駒の持ち主が違う、または駒が盤上にないとき。<paramref name="extraRules"/> が null を含むとき</exception>
         private Match(GameConfig config, GameBoard board, Piece player1Piece, Piece player2Piece,
             DeckPile<TCard> player1Deck, DeckPile<TCard> player2Deck, ICostSupply costSupply, TurnOrder order,
-            IEnumerable<TimingRule> extraRules)
+            IEnumerable<TimingRule> extraRules, Random effectRandom)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
             Board = board ?? throw new ArgumentNullException(nameof(board));
             if (player1Deck == null) throw new ArgumentNullException(nameof(player1Deck));
             if (player2Deck == null) throw new ArgumentNullException(nameof(player2Deck));
             if (costSupply == null) throw new ArgumentNullException(nameof(costSupply));
+            _effectRandom = effectRandom ?? throw new ArgumentNullException(nameof(effectRandom));
             RequirePiece(board, player1Piece, PlayerSide.Player1, nameof(player1Piece));
             RequirePiece(board, player2Piece, PlayerSide.Player2, nameof(player2Piece));
 
@@ -616,7 +628,7 @@ namespace Chess.Core.Matches
         /// <returns>場面</returns>
         private CardContext CreateCardContext(TCard card, BoardPosition? destination)
         {
-            return new CardContext(card, GetPlayer(ActivePlayer), GetPlayer(ActivePlayer.Opponent()), Board, destination, _timings);
+            return new CardContext(card, GetPlayer(ActivePlayer), GetPlayer(ActivePlayer.Opponent()), Board, destination, _timings, _effectRandom);
         }
 
         /// <summary>カードを使う 2 つの使い方の共通部分</summary>

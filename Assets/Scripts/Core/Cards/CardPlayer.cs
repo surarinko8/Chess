@@ -1,3 +1,4 @@
+using System;
 using Chess.Core.Pieces;
 
 namespace Chess.Core.Cards
@@ -6,7 +7,7 @@ namespace Chess.Core.Cards
     /// カードの効果の部品 (<see cref="CardEffect"/>) から触れる、1 人のプレイヤーの状態 (docs/decisions/0024)
     /// 試合のプレイヤーの状態 (Matches.PlayerState) がこれを継承する 手札の型 (TCard) によらずに部品から触れられるよう、型引数のない基底にしている
     /// 読むものは公開し、状態を変える操作は Core の中 (部品) からだけ呼べる (変更は試合を通す約束、docs/decisions/0019)
-    /// しばらく続く効果 (#110) は、ここか PlayerState に欄を足して持つ
+    /// しばらく続く効果 (#110) の欄は <see cref="LastingEffects"/> にまとめて持つ (docs/decisions/0030)
     /// 欄を読んで効果を実際に働かせる処理は、タイミングの処理 (Timings.TimingRule) に書く (docs/decisions/0025)
     /// </summary>
     public abstract class CardPlayer
@@ -15,6 +16,12 @@ namespace Chess.Core.Cards
         internal CardPlayer()
         {
         }
+
+        /// <summary>
+        /// このプレイヤーにかかっている、しばらく続く効果 (#110) HUD などは <see cref="Cards.LastingEffects.GetActive"/> で今かかっている効果を読む
+        /// 書くのはカードの部品、読んで働かせて期限で戻すのはタイミングの既定の処理 (docs/decisions/0025、0030)
+        /// </summary>
+        public LastingEffects LastingEffects { get; } = new LastingEffects();
 
         /// <summary>
         /// この試合で自分の駒が回復した回数 (祈りの数珠のため、#115) 体力が実際に増えたときだけ数える
@@ -87,5 +94,12 @@ namespace Chess.Core.Cards
         /// <summary>この手番に使えるコストを足す 1 ターンの量 (Q-03) を超えてよい 使い残した分は、ほかの残りと同じく手番の終わりの決まりに従う</summary>
         /// <param name="amount">足す量 0 以上</param>
         internal abstract void AddCost(int amount);
+
+        /// <summary>
+        /// 手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く (鴉の密書、#110) 手札が空なら何もしない
+        /// </summary>
+        /// <param name="random">選ぶのに使う乱数 試合が注入したもの</param>
+        /// <returns>捨てたら true、手札が空なら false</returns>
+        internal abstract bool DiscardRandomFromHand(Random random);
     }
 }

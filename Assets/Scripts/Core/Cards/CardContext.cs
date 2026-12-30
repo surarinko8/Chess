@@ -45,6 +45,12 @@ namespace Chess.Core.Cards
         internal EffectTimings Timings { get; }
 
         /// <summary>
+        /// 効果の部品が使う乱数 (鴉の密書が捨てるカードを選ぶ、#110) 試合が注入したものを試合の中の場面だけが持つ
+        /// 駒と盤だけの場面と、試合の外で作った場面では null
+        /// </summary>
+        internal Random Random { get; }
+
+        /// <summary>
         /// カードを使うあいだの記録「このカードの攻撃が敵の駒に当たったか」(docs/decisions/0026)
         /// 攻撃の部品 (<see cref="AttackEffect"/>) が書き、後ろに並べた部品 (祈りの灯火の回復など) が条件 (<see cref="HitEnemyCondition"/>) で読む
         /// 当たったとは、範囲に敵の駒がいてダメージの対象になったこと (ダメージがタイミングで 0 に減っても当たり、ユーザーの判断)
@@ -88,7 +94,7 @@ namespace Chess.Core.Cards
         /// <exception cref="ArgumentNullException"><paramref name="destination"/> 以外の引数が null のとき</exception>
         /// <exception cref="ArgumentException">使ったプレイヤーと相手が同じ側のとき</exception>
         public CardContext(Card card, CardPlayer player, CardPlayer opponent, GameBoard board, BoardPosition? destination = null)
-            : this(card, player, opponent, board, destination, null)
+            : this(card, player, opponent, board, destination, null, null)
         {
         }
 
@@ -99,9 +105,11 @@ namespace Chess.Core.Cards
         /// <param name="board">盤</param>
         /// <param name="destination">選んだ行き先のマス 選ばないカードでは null</param>
         /// <param name="timings">試合のタイミング null ならダメージと回復を駒の体力にじかに与える</param>
-        /// <exception cref="ArgumentNullException"><paramref name="destination"/> と <paramref name="timings"/> 以外の引数が null のとき</exception>
+        /// <param name="random">効果の部品が使う乱数 試合の外の場面では null</param>
+        /// <exception cref="ArgumentNullException"><paramref name="destination"/>・<paramref name="timings"/>・<paramref name="random"/> 以外の引数が null のとき</exception>
         /// <exception cref="ArgumentException">使ったプレイヤーと相手が同じ側のとき</exception>
-        internal CardContext(Card card, CardPlayer player, CardPlayer opponent, GameBoard board, BoardPosition? destination, EffectTimings timings)
+        internal CardContext(Card card, CardPlayer player, CardPlayer opponent, GameBoard board, BoardPosition? destination, EffectTimings timings,
+            Random random)
         {
             Card = card ?? throw new ArgumentNullException(nameof(card));
             Player = player ?? throw new ArgumentNullException(nameof(player));
@@ -114,6 +122,7 @@ namespace Chess.Core.Cards
             User = player.Piece;
             Destination = destination;
             Timings = timings;
+            Random = random;
         }
 
         /// <summary>敵の駒に当たったことを記録する 攻撃の部品が呼ぶ</summary>

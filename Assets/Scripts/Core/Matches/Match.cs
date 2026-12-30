@@ -676,13 +676,14 @@ namespace Chess.Core.Matches
         /// <param name="pick">手札に加える候補の位置 (<see cref="GetCardChoiceCandidates"/> の添え字)</param>
         /// <param name="returnOrder">
         /// <see cref="CardChoiceReordersRest"/> が true のとき (古い地図)、手札に加えなかった候補の位置を、戻したあとのデッキの上から順に並べたもの pick を除いた位置をちょうど 1 回ずつ含む
+        /// 候補が 1 枚 (残りがない) なら null も空の一覧と同じに受ける 候補が 2 枚以上で null なら正しくない選び方
         /// false のとき (拾い物) は null か空
         /// </param>
         /// <returns>
         /// 結果 成功以外では手札・山札・捨て札は変わらず、選ぶ途中のまま 選び方が正しくなければ <see cref="MatchActionResult.CannotApply"/>、
         /// 途中でなければ <see cref="MatchActionResult.NoCardChoice"/>
         /// </returns>
-        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき</exception>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき 手札が上限で加えられなかったとき (起きてはいけない状態)</exception>
         public MatchActionResult TryChooseCard(PlayerSide actor, int pick, IReadOnlyList<int> returnOrder = null)
         {
             var refusal = CheckActor(actor);
@@ -699,7 +700,12 @@ namespace Chess.Core.Matches
                 return MatchActionResult.CannotApply;
             }
             var player = GetPlayer(actor);
-            _cardChoice.Take(player, _cardChoiceCount, pick, returnOrder);
+            // 使ったカードを先に捨て札に置いてから選ぶ段階に入り、選ぶ途中はほかの操作ができないので、手札は上限より少ないはず
+            // 加えられなかったら試合の状態が崩れているので、黙って続けずに止める
+            if (!_cardChoice.Take(player, _cardChoiceCount, pick, returnOrder))
+            {
+                throw new InvalidOperationException("選ぶ段階で手札が上限になっていて、選んだカードを手札に加えられない");
+            }
             var card = _cardChoiceCard;
             // 知らせる処理から試合を読んでも途中に見えないよう、先に途中の状態を消す
             _cardChoice = null;

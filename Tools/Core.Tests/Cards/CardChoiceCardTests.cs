@@ -211,6 +211,25 @@ namespace Chess.Core.Tests.Cards
             Assert.That(player.Discard, Is.EqualTo(new[] { OldMap }));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void 古い地図はデッキが1枚でも選ぶ段階に入り_戻す順は空でもnullでもよい(bool nullOrder)
+        {
+            // 候補が 1 枚だけでも選ぶ段階に入る (ユーザーの判断、#136) 残りがないので、戻す順は null も空の一覧と同じに受ける
+            var match = StartKing(new[] { A, Filler, Filler, OldMap }, fillers: 0);
+            var player = match.GetPlayer(PlayerSide.Player1);
+
+            match.TryUseCard(PlayerSide.Player1, OldMap);
+            Assert.That(match.HasCardChoice, Is.True);
+            Assert.That(Candidates(match), Is.EqualTo(new[] { A }));
+
+            Assert.That(match.TryChooseCard(PlayerSide.Player1, 0, nullOrder ? null : new int[0]), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(player.Hand, Is.EqualTo(new[] { Filler, Filler, A }));
+            Assert.That(player.DeckCount, Is.EqualTo(0));
+            Assert.That(match.HasCardChoice, Is.False);
+        }
+
         [Test]
         public void 古い地図はデッキが空なら効果はないが使え_選ぶ段階に入らない()
         {
@@ -285,6 +304,16 @@ namespace Chess.Core.Tests.Cards
 
             Assert.That(match.TryChooseCard(PlayerSide.Player1, 0, new[] { 0 }), Is.EqualTo(MatchActionResult.CannotApply));
             Assert.That(match.TryChooseCard(PlayerSide.Player1, 0, new int[0]), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 拾い物は戻す順がnullでも選べる()
+        {
+            var match = StartKing(new[] { Filler, Filler, Scavenger });
+            match.TryUseCard(PlayerSide.Player1, Filler);
+            match.TryUseCard(PlayerSide.Player1, Scavenger);
+
+            Assert.That(match.TryChooseCard(PlayerSide.Player1, 0, null), Is.EqualTo(MatchActionResult.Success));
         }
 
         [Test]

@@ -50,10 +50,11 @@ namespace Chess.Core.Cards
         /// <param name="player">使った人</param>
         /// <param name="count">見た枚数</param>
         /// <param name="pick">手札に加えるカードの位置</param>
-        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとのデッキの上から順に並べたもの</param>
-        internal override void Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder)
+        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとのデッキの上から順に並べたもの 見た札が 1 枚なら null でもよい</param>
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        internal override bool Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder)
         {
-            player.TakeFromDeckTop(count, pick, returnOrder);
+            return player.TakeFromDeckTop(count, pick, returnOrder);
         }
     }
 }

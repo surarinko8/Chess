@@ -28,16 +28,21 @@ namespace Chess.Core.Cards
         /// <returns>そのカード</returns>
         internal abstract Card GetCandidate(CardPlayer player, int index);
 
-        /// <summary>選んだ候補を手札に加え、<see cref="ReordersRest"/> なら残りを指定の順で戻す 選び方は <see cref="IsValidChoice"/> で確かめてから呼ぶ</summary>
+        /// <summary>
+        /// 選んだ候補を手札に加え、<see cref="ReordersRest"/> なら残りを指定の順で戻す 選び方は <see cref="IsValidChoice"/> で確かめてから呼ぶ
+        /// 手札が上限なら何も変えずに false を返す (使ったカードを先に捨て札に置くので、選ぶ途中の手札は上限より少なく、実際には起きない)
+        /// </summary>
         /// <param name="player">使った人</param>
         /// <param name="count">候補の枚数</param>
         /// <param name="pick">手札に加える候補の位置</param>
         /// <param name="returnOrder">戻す残りの候補の位置を、戻したあとの並びの上から順に並べたもの 戻さない部品では使わない</param>
-        internal abstract void Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder);
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        internal abstract bool Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder);
 
         /// <summary>
         /// 選び方が正しいかを返す 状態は変えない
-        /// pick は 0 から count - 1 で、<see cref="ReordersRest"/> なら returnOrder が pick を除いた位置をちょうど 1 回ずつ含み、そうでなければ returnOrder は null か空
+        /// pick は 0 から count - 1 で、<see cref="ReordersRest"/> なら returnOrder が pick を除いた位置をちょうど 1 回ずつ含み (候補が 1 枚なら null か空)、
+        /// そうでなければ returnOrder は null か空
         /// </summary>
         /// <param name="count">候補の枚数</param>
         /// <param name="pick">手札に加える候補の位置</param>

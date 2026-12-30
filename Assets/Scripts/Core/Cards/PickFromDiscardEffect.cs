@@ -49,9 +49,10 @@ namespace Chess.Core.Cards
         /// <param name="count">候補の枚数</param>
         /// <param name="pick">捨て札の位置</param>
         /// <param name="returnOrder">使わない</param>
-        internal override void Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder)
+        /// <returns>手札に加えたら true、手札が上限なら false</returns>
+        internal override bool Take(CardPlayer player, int count, int pick, IReadOnlyList<int> returnOrder)
         {
-            player.TakeFromDiscard(pick);
+            return player.TakeFromDiscard(pick);
         }
     }
 }

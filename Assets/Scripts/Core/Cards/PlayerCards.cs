@@ -203,14 +203,15 @@ namespace Chess.Core.Cards
         /// </summary>
         /// <param name="count">見た枚数 1 以上、山札の枚数以下</param>
         /// <param name="pick">手札に加えるカードの、上から何枚目か (0 から count - 1)</param>
-        /// <param name="returnOrder">戻す残りのカードの、上から何枚目か (見たときの位置) を、戻したあとの山札の上から順に並べたもの pick を除いた位置をちょうど 1 回ずつ含む</param>
+        /// <param name="returnOrder">
+        /// 戻す残りのカードの、上から何枚目か (見たときの位置) を、戻したあとの山札の上から順に並べたもの pick を除いた位置をちょうど 1 回ずつ含む
+        /// 見た札が 1 枚 (残りがない) なら null でもよい (空の一覧と同じ)
+        /// </param>
         /// <returns>手札に加えたら true、手札が上限なら false</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="returnOrder"/> が null のとき</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> が範囲の外のとき</exception>
-        /// <exception cref="ArgumentException"><paramref name="pick"/> と <paramref name="returnOrder"/> の組が <see cref="IsValidDeckTopChoice"/> を満たさないとき</exception>
+        /// <exception cref="ArgumentException"><paramref name="pick"/> と <paramref name="returnOrder"/> の組が <see cref="IsValidDeckTopChoice"/> を満たさないとき (残りがあるのに null のときも)</exception>
         public bool TakeFromDeckTop(int count, int pick, IReadOnlyList<int> returnOrder)
         {
-            if (returnOrder == null) throw new ArgumentNullException(nameof(returnOrder));
             if (count < 1 || count > _pile.DeckCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(count), count, "1 以上、山札の枚数以下で指定する");
@@ -231,7 +232,8 @@ namespace Chess.Core.Cards
                 _lookBuffer.Add(_pile.PeekTop(i));
             }
             _pile.RemoveTop(count);
-            for (var i = returnOrder.Count - 1; i >= 0; i--)
+            // 見た札が 1 枚なら戻すものはなく、null も空の一覧と同じに扱う (IsValidDeckTopChoice で確かめ済み)
+            for (var i = (returnOrder?.Count ?? 0) - 1; i >= 0; i--)
             {
                 _pile.PutOnTop(_lookBuffer[returnOrder[i]]);
             }
@@ -246,11 +248,22 @@ namespace Chess.Core.Cards
         /// </summary>
         /// <param name="count">見た枚数 1 以上</param>
         /// <param name="pick">手札に加えるカードの位置</param>
-        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとの山札の上から順に並べたもの null なら正しくない</param>
+        /// <param name="returnOrder">
+        /// 戻す残りのカードの位置を、戻したあとの山札の上から順に並べたもの 見た札が 1 枚 (残りがない) なら null も空の一覧と同じに受け、2 枚以上なら null は正しくない
+        /// </param>
         /// <returns>正しければ true</returns>
         public static bool IsValidDeckTopChoice(int count, int pick, IReadOnlyList<int> returnOrder)
         {
-            if (count < 1 || pick < 0 || pick >= count || returnOrder == null || returnOrder.Count != count - 1)
+            if (count < 1 || pick < 0 || pick >= count)
+            {
+                return false;
+            }
+            // 画面が「残りがないので並びを渡さない」ときに null を渡しても受けられるよう、残りがなければ null も空と同じにする (#136 のレビュー)
+            if (returnOrder == null)
+            {
+                return count == 1;
+            }
+            if (returnOrder.Count != count - 1)
             {
                 return false;
             }

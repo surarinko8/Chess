@@ -72,8 +72,20 @@ namespace Chess.Core.Tests.Cards
 
             Assert.Throws<ArgumentOutOfRangeException>(() => cards.TakeFromDeckTop(3, 0, new[] { 1, 2 }));
             Assert.Throws<ArgumentException>(() => cards.TakeFromDeckTop(2, 0, new[] { 0 }));
-            Assert.Throws<ArgumentNullException>(() => cards.TakeFromDeckTop(2, 0, null));
+            // 残りがあるのに戻す順がないのは、並びが足りないのと同じ
+            Assert.Throws<ArgumentException>(() => cards.TakeFromDeckTop(2, 0, null));
             Assert.That(cards.DeckCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void 見た札が1枚なら戻す順はnullでもよい()
+        {
+            var cards = Make(5);
+
+            Assert.That(cards.TakeFromDeckTop(1, 0, null), Is.True);
+
+            Assert.That(cards.Hand, Is.EqualTo(new[] { 5 }));
+            Assert.That(cards.DeckCount, Is.EqualTo(4));
         }
 
         [TestCase(3, 0, new[] { 1, 2 }, true)]
@@ -84,6 +96,8 @@ namespace Chess.Core.Tests.Cards
         [TestCase(3, 0, new[] { 2, 2 }, false)]
         [TestCase(3, 0, new[] { 0, 1 }, false)]
         [TestCase(0, 0, new int[0], false)]
+        [TestCase(1, 0, null, true)]
+        [TestCase(3, 0, null, false)]
         public void 見た札の選び方が正しいかを確かめられる(int count, int pick, int[] returnOrder, bool valid)
         {
             Assert.That(PlayerCards<int>.IsValidDeckTopChoice(count, pick, returnOrder), Is.EqualTo(valid));

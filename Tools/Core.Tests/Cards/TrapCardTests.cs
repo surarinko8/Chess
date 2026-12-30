@@ -731,6 +731,52 @@ namespace Chess.Core.Tests.Cards
             Assert.That(match.TryUseCard(PlayerSide.Player1, fan, At(5, 7)), Is.EqualTo(MatchActionResult.CannotApply));
         }
 
+        // ---- 攻撃・回復のカード (#137) との関わり ----
+
+        [Test]
+        public void 罠のダメージは朝霧では減らない()
+        {
+            // 朝霧が減らすのは攻撃カードのダメージだけ 罠は攻撃カードではない (仕様書「罠」)
+            var rose = Get(CardCatalog.QueenPoisonRose);
+            var fan = Get(CardCatalog.QueenFan);
+            var fog = Get(CardCatalog.CommonMorningFog);
+            var match = Start(PieceKind.Queen, (3, 3), PieceKind.King, (5, 6), new[] { rose, fan }, new[] { fog });
+            match.TryUseCard(PlayerSide.Player1, rose, At(5, 5));
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.TryUseCard(PlayerSide.Player2, fog), Is.EqualTo(MatchActionResult.Success));
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, fan, At(5, 5)), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(match.GetPlayer(PlayerSide.Player1).LastingEffects.AttackDamageReduction, Is.EqualTo(1));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).Piece.Health.Current, Is.EqualTo(Max - 3));
+        }
+
+        [Test]
+        public void 落とし穴の次の手番の効果と薬草の干し場の手番の始めの回復はどちらも働く()
+        {
+            var pitfall = Get(CardCatalog.KnightPitfall);
+            var herb = Get(CardCatalog.CommonHerbDrying);
+            var match = Start(PieceKind.Knight, (3, 3), PieceKind.King, (4, 7), new[] { pitfall }, new[] { herb });
+            match.TryUseCard(PlayerSide.Player1, pitfall, At(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+            match.TryMoveTo(PlayerSide.Player2, At(4, 6));
+            match.TryMoveTo(PlayerSide.Player2, At(4, 5));
+            Assert.That(match.TryUseCard(PlayerSide.Player2, herb), Is.EqualTo(MatchActionResult.Success));
+            var victim = match.GetPlayer(PlayerSide.Player2);
+            Assert.That(victim.Piece.Health.Current, Is.EqualTo(Max - 2));
+
+            SkipRound(match);
+
+            Assert.That(victim.Piece.Health.Current, Is.EqualTo(Max));
+            Assert.That(victim.LastingEffects.MoveSupportBan, Is.EqualTo(1));
+
+            SkipRound(match);
+
+            // 薬草の干し場の 2 回目も済み、続く効果は残らない
+            Assert.That(Active(victim), Is.Empty);
+        }
+
         // ---- 問い合わせ ----
 
         [Test]

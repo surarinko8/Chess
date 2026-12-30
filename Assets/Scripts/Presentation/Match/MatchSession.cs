@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Config;
@@ -24,7 +25,9 @@ namespace Chess.Presentation.Match
     /// 仮のもの (決まったら差し替える):
     /// 開発用の交互操作 (#14) として、1 つの画面で「手番を終える」ボタンを押して 1P と 2P が交代しながら操作する (#80)。
     /// 先攻は乱数で決まる (Q-06)。手番・ターン数・コスト・体力の常時表示は HUD (<see cref="HudView"/>、#81)。手番が替わったときの一時メッセージも残す。
-    /// 山札は空 (カードの定義は #13、手札の画面は #26)。1 ターンのコストの量はインスペクターの値 (Q-03)。
+    /// 山札は仮の山札 (<see cref="TrialDeck"/>: 駒のデッキタイプと共通のカードを 3 枚ずつ、30 枚まで、#26 のユーザーの判断) デッキを組む仕組みができたら差し替える
+    /// 1 ターンのコストの量はインスペクターの値 (Q-03)。
+    /// 手番の人の手札を画面下に出し (<see cref="HandView"/>)、選んだカードを「使用する」かドラッグアンドドロップで使う (#26、<see cref="CardUseController"/>)
     /// 初期配置の順番は 1P→2P (Q-08)。
     /// </para>
     /// <para>
@@ -45,6 +48,18 @@ namespace Chess.Presentation.Match
 
         /// <summary>動ける先がないときに出すメッセージ。仕様に決まりがない補助の表示で、文言は仮。</summary>
         private const string NoDestinationMessage = "この駒は動けるマスがありません";
+
+        /// <summary>満タンの駒に回復カードを使う前の確認の文 (#26 のユーザーの判断)</summary>
+        private const string NoEffectConfirmMessage = "効果がありませんが、使用しますか？";
+
+        /// <summary>コストが足りないカードを使おうとしたときのメッセージ 移動のコスト不足 (Issue #25) に文言をそろえた</summary>
+        private const string CardInsufficientCostMessage = "コストが不足していて、使用できません";
+
+        /// <summary>行き先を選ぶ移動補助カードを使おうとしたときのメッセージ 行き先の選び方は別の Issue で作る (#26 のユーザーの判断) 文言は仮</summary>
+        private const string CardNeedsDestinationMessage = "移動補助カードの行き先の選び方は、まだ使えません";
+
+        /// <summary>効果を与えられないカードを使おうとしたときのメッセージ 文言は仮</summary>
+        private const string CardCannotApplyMessage = "今はこのカードを使えません";
 
         /// <summary>駒を表示する。</summary>
         [SerializeField]
@@ -68,6 +83,20 @@ namespace Chess.Presentation.Match
         /// <summary>メッセージの表示。</summary>
         [SerializeField]
         private MessageView messageView;
+
+        /// <summary>
+        /// 手番の人の手札の表示 (Issue #26) シーンの Prefab (Assets/Prefabs/Ui/HandUi.prefab) 内のものを指す null なら手札を出さない
+        /// 操作の結果を反映するとき (試合の開始、移動、カードの使用、手番を終える) にここから手札を渡す (docs/decisions/0023)
+        /// </summary>
+        [SerializeField]
+        private HandView handView;
+
+        /// <summary>
+        /// 使う前の確認 (「はい」「いいえ」、Issue #26) シーンの Prefab (Assets/Prefabs/Ui/ConfirmUi.prefab) 内のものを指す
+        /// null なら確認を出さずに「はい」として使う
+        /// </summary>
+        [SerializeField]
+        private ConfirmDialogView confirmDialog;
 
         /// <summary>
         /// 手番・ターン数・コスト・体力の常時表示 (Issue #81)。null なら出さない。
@@ -141,6 +170,18 @@ namespace Chess.Presentation.Match
         /// <summary>移動モードの状態。試合と同時に作り、試合がないあいだは null。</summary>
         private MoveController controller;
 
+        /// <summary>手札のカードを選んで使う操作の状態 (#26) 試合と同時に作り、試合がないあいだは null</summary>
+        private CardUseController cardController;
+
+        /// <summary>手札のカードごとの使えるか 手札を出すたびに作らず使い回す (docs/decisions/0016)</summary>
+        private readonly List<CardUsability> usabilities = new List<CardUsability>();
+
+        /// <summary>
+        /// 山札のシャッフルに使う乱数 撮影のプレビューが乱数を渡したときはそれを使い、手札を毎回同じにする (乱数は注入する、docs/architecture.md)
+        /// null なら試合を作るときに実行ごとに違う乱数を作る
+        /// </summary>
+        private System.Random shuffleRandom;
+
         /// <summary>初期配置で 1P が置く駒。配置を終えたときに、試合の 1P の駒として渡す。</summary>
         private Piece placingPlayer1Piece;
 
@@ -168,6 +209,10 @@ namespace Chess.Presentation.Match
         /// <summary>今の盤。<see cref="StartSession()"/> の前は null。</summary>
         public GameBoard Board => board;
 
+        /// <summary>手番の人の手札 試合がないあいだ (初期配置の間) は空 撮影のプレビューが、見せたいカードを探すのに使う</summary>
+        public IReadOnlyList<Card> ActiveHand =>
+            match != null ? (IReadOnlyList<Card>)match.GetPlayer(match.ActivePlayer).Hand : System.Array.Empty<Card>();
+
         /// <summary>操作するプレイヤー。初期配置の間は次に置く人、試合が始まったら手番の人。<see cref="StartSession()"/> の前は 1P。</summary>
         public PlayerSide ActivePlayer =>
             placement != null ? placement.CurrentPlayer : match != null ? match.ActivePlayer : PlayerSide.Player1;
@@ -194,6 +239,14 @@ namespace Chess.Presentation.Match
                 resultView.RetryRequested += Restart;
                 resultView.ReselectRequested += ReturnToSelect;
             }
+            if (handView != null)
+            {
+                handView.CardClicked += SelectHandCard;
+                handView.CancelRequested += CancelCardSelection;
+                handView.DragStarted += OnCardDragStarted;
+                handView.DragEnded += OnCardDragEnded;
+                handView.UseRequested += RequestCardUse;
+            }
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
 
@@ -207,6 +260,14 @@ namespace Chess.Presentation.Match
                 resultView.RetryRequested -= Restart;
                 resultView.ReselectRequested -= ReturnToSelect;
             }
+            if (handView != null)
+            {
+                handView.CardClicked -= SelectHandCard;
+                handView.CancelRequested -= CancelCardSelection;
+                handView.DragStarted -= OnCardDragStarted;
+                handView.DragEnded -= OnCardDragEnded;
+                handView.UseRequested -= RequestCardUse;
+            }
         }
 
         /// <summary>
@@ -217,10 +278,13 @@ namespace Chess.Presentation.Match
         public void EndTurn()
         {
             if (match == null || controller == null) return;
+            // 確認の途中は幕でボタンを押せないが、念のため確認の答えを待つ
+            if (IsConfirming) return;
             if (match.EndTurn(match.ActivePlayer) != MatchActionResult.Success) return;
 
-            // 前の手番の選択が残ると、新しい手番の人に相手の駒の移動先が見えてしまうので、ここで消す
+            // 前の手番の選択が残ると、新しい手番の人に相手の駒の移動先や手札の選びが見えてしまうので、ここで消す
             controller.Cancel();
+            if (cardController != null) cardController.Cancel();
             if (messageView != null)
             {
                 // 打ち切りで試合が終わったときは次の手番がないので、手番の知らせは出さない
@@ -231,6 +295,7 @@ namespace Chess.Presentation.Match
             RefreshCamera();
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshHand();
             RefreshResult();
         }
 
@@ -242,6 +307,7 @@ namespace Chess.Presentation.Match
         {
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshHand();
             RefreshResult();
         }
 
@@ -336,8 +402,10 @@ namespace Chess.Presentation.Match
             currentCostForTurn = costForTurn;
             // 白黒 (先攻) は対戦を始めた時点で乱数 (Q-06) で決める。初期配置の順番 (1P→2P) とは別 (Q-08 は未決定)
             firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
+            shuffleRandom = firstPlayerRandom;
             match = null;
             controller = null;
+            cardController = null;
             placingPlayer1Piece = new Piece(player1Kind, PlayerSide.Player1, config);
             placingPlayer2Piece = new Piece(player2Kind, PlayerSide.Player2, config);
             // 置く順は 1P→2P (仮、#8)
@@ -367,6 +435,7 @@ namespace Chess.Presentation.Match
         {
             // 白黒 (先攻) は試合を始める前に乱数 (Q-06) で決める (#104)
             firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
+            shuffleRandom = firstPlayerRandom;
             GameConfig config = GameConfig.Standard;
             board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
             placement = null;
@@ -385,19 +454,22 @@ namespace Chess.Presentation.Match
         /// <exception cref="System.ArgumentOutOfRangeException">1 ターンのコストが負のとき。</exception>
         private void StartMatch(GameConfig config, Piece player1Piece, Piece player2Piece)
         {
-            // シャッフルの乱数。山札が空のあいだは使われないが、試合には注入する決まり (docs/architecture.md)
-            var random = new System.Random();
+            // シャッフルの乱数 撮影のプレビューが渡したときはそれを使い、手札を毎回同じにする (docs/architecture.md)
+            System.Random random = shuffleRandom ?? new System.Random();
+            // 山札は仮の山札 (駒のデッキタイプと共通のカードを 3 枚ずつ、#26 のユーザーの判断)
             // 先攻 (白) は始める前に決めたものを使う (Q-06、#104)。手番は「手番を終える」ボタンで替える (#80)
             match = new Match<Card>(
                 config, board, player1Piece, player2Piece,
-                new DeckPile<Card>(System.Array.Empty<Card>(), random),
-                new DeckPile<Card>(System.Array.Empty<Card>(), random),
+                new DeckPile<Card>(TrialDeck.Create(player1Piece.Kind, config), random),
+                new DeckPile<Card>(TrialDeck.Create(player2Piece.Kind, config), random),
                 new FixedCostSupply(currentCostForTurn),
                 firstPlayer);
             match.Start();
             controller = new MoveController(match);
+            cardController = new CardUseController(match);
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshHand();
         }
 
         /// <summary>表示と入力を今の盤に合わせて準備する。強調表示の板は最初の1回だけ作られる。</summary>
@@ -409,8 +481,12 @@ namespace Chess.Presentation.Match
                 highlightView.Hide();
             }
             if (messageView != null) messageView.Hide();
+            if (confirmDialog != null) confirmDialog.Hide();
+            // カードは手札の上限の枚数だけ最初の 1 回だけ作り、以降は使い回す (docs/decisions/0013)
+            if (handView != null) handView.Build(GameConfig.Standard.HandLimit);
             RefreshEndTurnButton();
             RefreshHud();
+            RefreshHand();
             RefreshResult();
             if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
             if (boardView != null) boardView.Show(board, firstPlayer);
@@ -427,16 +503,19 @@ namespace Chess.Presentation.Match
                 return;
             }
             if (controller == null) return;
-            // 結果を出している間は盤を操作させない
-            if (match.IsOver) return;
+            // 結果を出している間と、確認の答えを待つ間は盤を操作させない
+            if (match.IsOver || IsConfirming) return;
+            // カードを選んでいるときに盤を選んだら、カードの選びを解く そのまま移動の操作に渡すので、自分の駒なら移動モードに入る
+            CancelCardSelectionQuietly();
             Apply(controller.SelectSquare(position));
         }
 
         /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
         public void OnSelectionCleared()
         {
-            if (placement != null || controller == null || match.IsOver) return;
+            if (placement != null || controller == null || match.IsOver || IsConfirming) return;
             controller.Cancel();
+            CancelCardSelectionQuietly();
             if (messageView != null) messageView.Hide();
             RefreshHighlight();
             RefreshCamera();
@@ -469,8 +548,9 @@ namespace Chess.Presentation.Match
                     // 駒の位置が変わったので、駒の表示を直す (動いた駒の位置だけが変わる)
                     if (boardView != null) boardView.Show(board, firstPlayer);
                     if (messageView != null) messageView.Hide();
-                    // 移動でコストが減るので、HUD を直す
+                    // 移動でコストが減るので、HUD と手札 (使えるか) を直す
                     RefreshHud();
+                    RefreshHand();
                     break;
                 case SquareSelectionResult.InsufficientCost:
                     // 払えない行き先を選んだとき 移動モードと板はそのままで、理由だけを出す
@@ -510,10 +590,167 @@ namespace Chess.Presentation.Match
             {
                 highlightView.Show(controller.SelectedPosition, controller.MoveSquares);
             }
+            else if (cardController != null && cardController.RangePositions.Count > 0)
+            {
+                // 選んだ攻撃カードの範囲 (#26) 範囲は Core が求めたもの
+                highlightView.ShowRange(cardController.RangePositions);
+            }
             else
             {
                 highlightView.Hide();
             }
+        }
+
+        /// <summary>使う前の確認の答えを待っているか</summary>
+        private bool IsConfirming => cardController != null && cardController.IsConfirming;
+
+        /// <summary>
+        /// 手札のカードを選ぶ (飛び出したカードのクリック、#22 のコメントの「使用カードの選択」) 選んでいるカードなら選びを解く
+        /// 攻撃カードなら範囲を盤上に出す 撮影のプレビューも、実際の操作と同じくこれで選ぶ
+        /// </summary>
+        /// <param name="index">手番の人の手札の添え字</param>
+        public void SelectHandCard(int index)
+        {
+            if (cardController == null || match.IsOver || IsConfirming) return;
+            // 移動モードとカードの選びは同時に持たない (盤の強調表示が 1 つだけなので)
+            CancelMoveMode();
+            ApplyCardStep(cardController.Toggle(index));
+        }
+
+        /// <summary>選んでいるカードを使う (「使用する」ボタン) 撮影のプレビューも、確認を出すのにこれを呼ぶ</summary>
+        public void RequestCardUse()
+        {
+            if (cardController == null || match.IsOver) return;
+            ApplyCardStep(cardController.RequestUse());
+        }
+
+        /// <summary>カードの選びを解く (カードの右クリック) 確認の途中は何もしない (確認の「いいえ」で閉じる)</summary>
+        private void CancelCardSelection()
+        {
+            if (cardController == null || IsConfirming) return;
+            cardController.Cancel();
+            RefreshHand();
+            RefreshHighlight();
+        }
+
+        /// <summary>
+        /// カードのドラッグが始まったとき 持ち上げたカードを選ぶ (クリックと違い、選んでいるカードでも選びを解かない)
+        /// </summary>
+        /// <param name="index">手番の人の手札の添え字</param>
+        private void OnCardDragStarted(int index)
+        {
+            if (cardController == null || match.IsOver || IsConfirming) return;
+            CancelMoveMode();
+            ApplyCardStep(cardController.Select(index));
+        }
+
+        /// <summary>ドラッグしたカードが落とされたとき 帯より上なら使い、帯の中なら選びを解く (#26 のユーザーの判断)</summary>
+        /// <param name="index">手番の人の手札の添え字</param>
+        /// <param name="use">帯より上に落とされたか</param>
+        private void OnCardDragEnded(int index, bool use)
+        {
+            if (cardController == null || match.IsOver || IsConfirming) return;
+            if (use && cardController.SelectedIndex == index)
+            {
+                ApplyCardStep(cardController.RequestUse());
+                return;
+            }
+            cardController.Cancel();
+            RefreshHand();
+            RefreshHighlight();
+        }
+
+        /// <summary>確認の答えを受けたとき 「はい」なら使い、「いいえ」なら使わずにカードを選んだままにする</summary>
+        /// <param name="yes">「はい」なら true</param>
+        private void OnConfirmAnswered(bool yes)
+        {
+            if (cardController == null) return;
+            ApplyCardStep(yes ? cardController.Confirm() : cardController.Decline());
+        }
+
+        /// <summary>カードの操作の結果を表示に反映する</summary>
+        /// <param name="step">何が起きたか</param>
+        private void ApplyCardStep(CardUseStep step)
+        {
+            switch (step)
+            {
+                case CardUseStep.Used:
+                    // 手札・コスト・体力・駒の位置 (入れ替えの仮面) が変わったので、盤と HUD と結果を直す
+                    if (boardView != null) boardView.Show(board, firstPlayer);
+                    if (messageView != null) messageView.Hide();
+                    RefreshEndTurnButton();
+                    RefreshHud();
+                    RefreshResult();
+                    break;
+                case CardUseStep.NeedsConfirmation:
+                    // 確認を出す場所がなければ、確認なしで使う (満タンでも使える、#21)
+                    if (confirmDialog == null)
+                    {
+                        ApplyCardStep(cardController.Confirm());
+                        return;
+                    }
+                    confirmDialog.Show(NoEffectConfirmMessage, OnConfirmAnswered);
+                    break;
+                case CardUseStep.Refused:
+                    ShowRefusal(cardController.LastRefusal);
+                    break;
+                case CardUseStep.Selected:
+                case CardUseStep.Cancelled:
+                    if (messageView != null) messageView.Hide();
+                    break;
+            }
+            RefreshHand();
+            RefreshHighlight();
+            RefreshCamera();
+        }
+
+        /// <summary>カードを使えなかった理由をメッセージで出す</summary>
+        /// <param name="usability">使えなかった理由</param>
+        private void ShowRefusal(CardUsability usability)
+        {
+            if (messageView == null) return;
+            switch (usability)
+            {
+                case CardUsability.NotEnoughCost: messageView.Show(CardInsufficientCostMessage, messageSeconds); break;
+                case CardUsability.NeedsDestination: messageView.Show(CardNeedsDestinationMessage, messageSeconds); break;
+                case CardUsability.CannotApply: messageView.Show(CardCannotApplyMessage, messageSeconds); break;
+            }
+        }
+
+        /// <summary>移動モードを抜ける カードを選ぶ前に呼ぶ 視点は <see cref="ApplyCardStep"/> の最後に直す</summary>
+        private void CancelMoveMode()
+        {
+            if (controller != null) controller.Cancel();
+        }
+
+        /// <summary>カードを選んでいれば選びを解き、手札の表示を直す 盤の操作の前に呼ぶ (強調表示はそのあとの操作が直す)</summary>
+        private void CancelCardSelectionQuietly()
+        {
+            if (cardController == null || !cardController.HasSelection) return;
+            cardController.Cancel();
+            RefreshHand();
+        }
+
+        /// <summary>
+        /// 手札の表示を、手番の人の今の手札と使えるかに合わせる 試合がないあいだと終わったあとは消す
+        /// 操作の結果を反映するときにだけ呼ぶ (docs/decisions/0023)
+        /// </summary>
+        private void RefreshHand()
+        {
+            if (handView == null) return;
+            if (match == null || cardController == null || match.IsOver)
+            {
+                handView.Hide();
+                if (confirmDialog != null) confirmDialog.Hide();
+                return;
+            }
+            IReadOnlyList<Card> hand = match.GetPlayer(match.ActivePlayer).Hand;
+            usabilities.Clear();
+            for (int i = 0; i < hand.Count; i++)
+            {
+                usabilities.Add(cardController.GetUsability(i));
+            }
+            handView.Show(hand, usabilities, cardController.SelectedIndex);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Chess.Core.Board;
+using Chess.Core.Cards;
 using Chess.Core.Config;
 using Chess.Core.Pieces;
 using Chess.Presentation.Board;
@@ -61,7 +62,16 @@ namespace Chess.Editor.Preview
             ResultTurnLimit,
 
             /// <summary>両方の駒の体力が同時に 0 になって引き分けた結果の画面 (#82)。</summary>
-            ResultDraw
+            ResultDraw,
+
+            /// <summary>手番の人の手札を出し、真ん中のカードにマウスを乗せて飛び出させた状態 (#26)</summary>
+            HandHover,
+
+            /// <summary>手札の攻撃カードを選び、範囲を盤上に出して「使用する」ボタンを出した状態 (#26)</summary>
+            HandAttackRange,
+
+            /// <summary>満タンの駒への回復カードを選んで「使用する」を押し、確認を出した状態 (#26)</summary>
+            HandHealConfirm
         }
 
         /// <summary>
@@ -86,7 +96,13 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardResultDefeat.unity", PreviewState.ResultDefeat },
             { "Assets/Scenes/Review/BoardResultTurnLimit.unity", PreviewState.ResultTurnLimit },
             { "Assets/Scenes/Review/BoardResultDraw.unity", PreviewState.ResultDraw },
+            { "Assets/Scenes/Review/BoardHandHover.unity", PreviewState.HandHover },
+            { "Assets/Scenes/Review/BoardHandAttackRange.unity", PreviewState.HandAttackRange },
+            { "Assets/Scenes/Review/BoardHandHealConfirm.unity", PreviewState.HandHealConfirm },
         };
+
+        /// <summary>撮影の手札を作るときに試す乱数の種の数 見せたいカードが手札に来る種を、0 から順に探す</summary>
+        private const int HandSeedAttempts = 1000;
 
         /// <summary>駒の選択のシーン (#83) のうち、1P と 2P の駒を選んだ状態を見せるシーンのパス ほかの選択のシーンは何も選んでいない状態</summary>
         private const string PieceSelectChosenScene = "Assets/Scenes/Review/PieceSelectChosen.unity";
@@ -177,6 +193,11 @@ namespace Chess.Editor.Preview
                     foreach (MatchSession session in sessions)
                     {
                         if (!session.enabled || !session.gameObject.activeInHierarchy) continue;
+                        if (state == PreviewState.HandHover || state == PreviewState.HandAttackRange || state == PreviewState.HandHealConfirm)
+                        {
+                            ApplyHand(scene, session, state);
+                            continue;
+                        }
                         ApplyState(session, state);
                     }
                 }
@@ -259,6 +280,52 @@ namespace Chess.Editor.Preview
             session.RefreshState();
         }
 
+        /// <summary>
+        /// 手札の状態を作る (#26) 見せたいカードが手番の人の手札に来るまで、乱数の種を 0 から順に変えてサンプルの試合を始め直す
+        /// 種は決まった順に試すので、撮るたびに同じ手札になる カードを選ぶ・使うのは実際の操作と同じ経路 (SelectHandCard、RequestCardUse) を通す
+        /// </summary>
+        /// <param name="scene">シーン 手札の表示を探すのに使う</param>
+        /// <param name="session">試合の持ち主</param>
+        /// <param name="state">手札の状態</param>
+        private static void ApplyHand(Scene scene, MatchSession session, PreviewState state)
+        {
+            int index = -1;
+            for (int seed = 0; seed < HandSeedAttempts && index < 0; seed++)
+            {
+                session.StartSession(session.CostPerTurn, new System.Random(seed));
+                index = FindHandCard(session.ActiveHand, state, session.CostPerTurn);
+            }
+            if (index < 0)
+            {
+                Debug.LogWarning($"撮影の手札に見せたいカードが来なかったため、{state} の状態を作れませんでした。");
+                return;
+            }
+            if (state == PreviewState.HandHover)
+            {
+                foreach (HandView hand in FindInScene<HandView>(scene)) hand.SetHovered(index);
+                return;
+            }
+            session.SelectHandCard(index);
+            if (state == PreviewState.HandHealConfirm) session.RequestCardUse();
+        }
+
+        /// <summary>手札の状態ごとに、見せたいカードの添え字を探す</summary>
+        /// <param name="hand">手番の人の手札</param>
+        /// <param name="state">手札の状態</param>
+        /// <param name="cost">1 ターンのコスト 攻撃カードは使える (暗くない) ものを選ぶ</param>
+        /// <returns>添え字 なければ -1</returns>
+        private static int FindHandCard(IReadOnlyList<Card> hand, PreviewState state, int cost)
+        {
+            // 乗せた状態は、カードが重なって見えるよう手札が 3 枚以上のときの真ん中のカード
+            if (state == PreviewState.HandHover) return hand.Count >= 3 ? hand.Count / 2 : -1;
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (state == PreviewState.HandAttackRange && hand[i] is AttackCard && hand[i].Cost <= cost) return i;
+                if (state == PreviewState.HandHealConfirm && hand[i] is HealCard) return i;
+            }
+            return -1;
+        }
+
         /// <summary>白黒の割り当てで、指定した側が先攻 (白) になる乱数を作る。最初に Next(2) を 1 回引き、0 なら 1P、1 なら 2P が先攻。</summary>
         /// <param name="first">先攻にしたいプレイヤー。</param>
         /// <returns>最初の Next(2) の結果が <paramref name="first"/> を先攻にする乱数。</returns>
@@ -297,6 +364,11 @@ namespace Chess.Editor.Preview
             // 生成先の表示の子に、保存しない印が付いたものが残っていれば消す
             DestroyMarkedChildren(FindInScene<BoardView>(scene));
             DestroyMarkedChildren(FindInScene<SquareHighlightView>(scene));
+            // 手札のカードは手札の表示の子 (帯) の下に作られるので、子孫まで調べる
+            foreach (HandView hand in FindInScene<HandView>(scene))
+            {
+                DestroyMarkedDescendants(hand.transform);
+            }
 
             foreach (MessageView message in FindInScene<MessageView>(scene))
             {
@@ -306,6 +378,17 @@ namespace Chess.Editor.Preview
             foreach (ResultView result in FindInScene<ResultView>(scene))
             {
                 result.Hide();
+            }
+
+            // 手札と確認も、保存される状態 (非表示) に戻す
+            foreach (HandView hand in FindInScene<HandView>(scene))
+            {
+                hand.Hide();
+            }
+
+            foreach (ConfirmDialogView confirm in FindInScene<ConfirmDialogView>(scene))
+            {
+                confirm.Hide();
             }
 
             // 駒の選択も、保存される状態 (何も選んでいない) に戻す
@@ -362,6 +445,19 @@ namespace Chess.Editor.Preview
                     GameObject child = parent.GetChild(i).gameObject;
                     if ((child.hideFlags & HideFlags.DontSaveInEditor) != 0) Object.DestroyImmediate(child);
                 }
+            }
+        }
+
+        /// <summary>子孫のうち、保存しない印が付いたものを消す (印の付いたものの子は親と一緒に消える)</summary>
+        /// <param name="parent">調べる親</param>
+        private static void DestroyMarkedDescendants(Transform parent)
+        {
+            // 消すと子の並びが詰まるので、後ろから調べる
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = parent.GetChild(i);
+                if ((child.gameObject.hideFlags & HideFlags.DontSaveInEditor) != 0) Object.DestroyImmediate(child.gameObject);
+                else DestroyMarkedDescendants(child);
             }
         }
 

@@ -202,12 +202,16 @@ namespace Chess.Core.Cards
         /// 試合の中ではダメージを与えるとき・受けるときを通して量が変わる (docs/decisions/0025) 試合の外の場面では体力にじかに与える
         /// </summary>
         /// <param name="target">ダメージを受ける駒</param>
-        /// <param name="amount">元のダメージの量 1 以上</param>
+        /// <param name="amount">元のダメージの量 0 以上 試合の中では 0 でもタイミングを通る (「次の攻撃 +2」で 2 になりうる、#120)</param>
         internal void DealDamage(Piece target, int amount)
         {
             if (Timings == null)
             {
-                target.Health.Damage(amount);
+                // 試合の外の場面には量を変える処理がないので、0 ならそのまま何も起きない 体力のダメージは 1 以上しか受け付けない
+                if (amount > 0)
+                {
+                    target.Health.Damage(amount);
+                }
                 return;
             }
             Timings.DealDamage(Player, target, amount, Card);

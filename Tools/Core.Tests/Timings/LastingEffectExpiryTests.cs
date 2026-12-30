@@ -197,6 +197,64 @@ namespace Chess.Core.Tests.Timings
             Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.HasDebuffs, Is.True);
         }
 
+        [Test]
+        public void 罠で次の手番から効く効果は次の手番が来るまで次の手番のあいだの効果として問い合わせられる()
+        {
+            // 落とし穴は、罠に止まった人のその次の手番に効く (ユーザーの判断、#134、docs/decisions/0030 に書き足した)
+            var pitfall = Get(CardCatalog.KnightPitfall);
+            var match = Start(PieceKind.Knight, (3, 3), PieceKind.King, (4, 6), new[] { pitfall }, new Card[0]);
+            var victim = match.GetPlayer(PlayerSide.Player2);
+            match.TryUseCard(PlayerSide.Player1, pitfall, new Chess.Core.Board.BoardPosition(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+
+            match.TryMoveTo(PlayerSide.Player2, new Chess.Core.Board.BoardPosition(4, 5));
+
+            Assert.That(Active(victim), Is.EqualTo(new[]
+            {
+                new LastingEffect(LastingEffectKind.MoveSupportBan, 1, LastingEffectExpiry.OwnNextTurn),
+            }));
+            Assert.That(victim.LastingEffects.MoveSupportBan, Is.EqualTo(0));
+            Assert.That(victim.LastingEffects.HasDebuffs, Is.True);
+
+            // 止まった手番が終わっても、次の手番の分は残る
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(Active(victim), Has.Count.EqualTo(1));
+
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(Active(victim), Is.EqualTo(new[]
+            {
+                new LastingEffect(LastingEffectKind.MoveSupportBan, 1, LastingEffectExpiry.OwnTurnEnd),
+            }));
+            Assert.That(victim.LastingEffects.MoveSupportBan, Is.EqualTo(1));
+
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(Active(victim), Is.Empty);
+        }
+
+        [Test]
+        public void くくり罠で止まった効果は今の手番の終わりまでの効果として問い合わせられる()
+        {
+            var snare = Get(CardCatalog.CommonSnare);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.King, (4, 6), new[] { snare }, new Card[0]);
+            var victim = match.GetPlayer(PlayerSide.Player2);
+            match.TryUseCard(PlayerSide.Player1, snare, new Chess.Core.Board.BoardPosition(4, 5));
+            match.EndTurn(PlayerSide.Player1);
+
+            match.TryMoveTo(PlayerSide.Player2, new Chess.Core.Board.BoardPosition(4, 5));
+
+            Assert.That(Active(victim), Is.EqualTo(new[]
+            {
+                new LastingEffect(LastingEffectKind.MoveLock, 1, LastingEffectExpiry.CurrentTurnEnd),
+            }));
+
+            match.EndTurn(PlayerSide.Player2);
+
+            Assert.That(Active(victim), Is.Empty);
+        }
+
         // ---- 種類ごとの決まり ----
 
         [TestCase(LastingEffectKind.AttackDamageBonus, false, false)]
@@ -205,6 +263,9 @@ namespace Chess.Core.Tests.Timings
         [TestCase(LastingEffectKind.NextTurnCostBonus, false, true)]
         [TestCase(LastingEffectKind.DrawCostIncrease, true, false)]
         [TestCase(LastingEffectKind.LeadShackle, true, false)]
+        [TestCase(LastingEffectKind.MoveLock, true, true)]
+        [TestCase(LastingEffectKind.MoveSupportBan, true, true)]
+        [TestCase(LastingEffectKind.MoveCostIncrease, true, true)]
         public void 種類ごとに不利な効果かと重ねがけできるかが決まっている(LastingEffectKind kind, bool debuff, bool stackable)
         {
             // ユーザーの判断 (#110): 基本は重ねがけできるが、今のカードでは宝物庫の扉の分のほかは重ならない

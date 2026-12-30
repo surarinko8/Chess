@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 
 namespace Chess.Core.Cards
 {
     /// <summary>
     /// 移動補助カードの行き先の候補の形 (<see cref="MoveShape"/>) を作る (仕様書「カード一覧」の移動補助、#109)
+    /// 罠を置くマスと、女王の扇が相手の駒を動かす先の候補にも使う (#134)
     /// 相対の形の前方は持ち主から見た向き (1P と 2P で盤の上下が逆)
     /// 呼ぶたびに新しい形を作るので、カードの定義 (CardCatalog) で 1 度だけ作って使い回す 形は作った後に変わらない
     /// </summary>
@@ -68,6 +70,38 @@ namespace Chess.Core.Cards
         public static MoveShape OrthogonalLine(int maxDistance)
         {
             return new LineMoveShape(RangeShapes.Orthogonals, maxDistance);
+        }
+
+        /// <summary>縦・横・斜めの隣の 8 マス (女王の扇が相手の駒を動かす先、#134)</summary>
+        /// <returns>形</returns>
+        public static MoveShape Neighbors()
+        {
+            var offsets = new List<RangeOffset>(RangeShapes.Orthogonals);
+            offsets.AddRange(RangeShapes.Diagonals);
+            return new OffsetMoveShape(offsets);
+        }
+
+        /// <summary>
+        /// 縦・横・斜めの 8 方向で、駒から distance マス以内のマス (毒の薔薇を置くマス、#134)
+        /// 罠を置くのは移動ではないので、途中の駒に遮られない (駒の向こうのマスにも置ける)
+        /// </summary>
+        /// <param name="distance">各方向へのマス数の上限 1 以上</param>
+        /// <returns>形</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="distance"/> が 1 未満のとき</exception>
+        public static MoveShape EightDirectionsWithin(int distance)
+        {
+            if (distance < 1) throw new ArgumentOutOfRangeException(nameof(distance), distance, "マス数は 1 以上");
+            var directions = new List<RangeOffset>(RangeShapes.Orthogonals);
+            directions.AddRange(RangeShapes.Diagonals);
+            var offsets = new List<RangeOffset>();
+            foreach (var direction in directions)
+            {
+                for (var step = 1; step <= distance; step++)
+                {
+                    offsets.Add(new RangeOffset(direction.Forward * step, direction.Right * step));
+                }
+            }
+            return new OffsetMoveShape(offsets);
         }
 
         /// <summary>盤の空いているマスのどこへでも動く (王の抜け道)</summary>

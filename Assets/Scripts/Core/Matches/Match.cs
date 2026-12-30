@@ -5,6 +5,7 @@ using Chess.Core.Cards;
 using Chess.Core.Config;
 using Chess.Core.Moves;
 using Chess.Core.Pieces;
+using Chess.Core.Placements;
 using Chess.Core.Results;
 using Chess.Core.Timings;
 using Chess.Core.Turns;
@@ -251,6 +252,25 @@ namespace Chess.Core.Matches
                 case PlayerSide.Player2: return _player2;
                 default: throw new ArgumentOutOfRangeException(nameof(side), side, "定義されていないプレイヤー。");
             }
+        }
+
+        /// <summary>
+        /// 盤に置かれたもの (罠) のうち、見る人に見えるものを置いた順に呼び出し側のバッファに書く (#134、docs/decisions/0033)
+        /// 自分の置いたものはすべて、相手の置いたものは相手から見える罠と角灯で見えるようにした罠だけが出る 相手の見えない罠はここからは読めない (ユーザーの判断)
+        /// 画面は見る人 (その画面を見ているプレイヤー) を付けて呼び、表示を直すたびに呼べるよう一覧は呼び出し側が持って使い回す (docs/decisions/0016 と同じ形)
+        /// </summary>
+        /// <param name="viewer">見る人</param>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="viewer"/> が定義されていない値のとき</exception>
+        public void GetPlacedObjects(PlayerSide viewer, List<PlacedObjectView> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (viewer != PlayerSide.Player1 && viewer != PlayerSide.Player2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(viewer), viewer, "定義されていないプレイヤー");
+            }
+            _timings.Placements.GetVisible(viewer, results);
         }
 
         /// <summary>

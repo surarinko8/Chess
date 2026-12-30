@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Chess.Core.Board;
 using Chess.Core.Cards;
 using Chess.Core.Pieces;
+using Chess.Core.Placements;
 using Chess.Core.Results;
 
 namespace Chess.Core.Timings
@@ -11,6 +12,7 @@ namespace Chess.Core.Timings
     /// 1 試合のタイミング (<see cref="EffectTiming"/>) を、決まった一覧の処理 (<see cref="TimingRule"/>) に順に知らせる (docs/decisions/0025)
     /// 試合 (Match) は進行の決まった場所でここを呼ぶだけにし、効果を働かせる処理を足すときに試合の進行の書き方を変えなくてよいようにする
     /// ダメージ・回復・駒の移動は、タイミングを通すためにここで行う (カードの部品は場面を通してここを呼ぶ)
+    /// 盤に置かれたもの (罠) の置き場もここが持ち、罠を置く部品は場面を通して、発動させる処理 (TrapRule) は直接読む (#134、docs/decisions/0033)
     /// </summary>
     internal sealed class EffectTimings
     {
@@ -35,6 +37,9 @@ namespace Chess.Core.Timings
         /// <summary>カード使用時に渡すもの 使い回す</summary>
         private readonly CardUseArgs _cardUseArgs = new CardUseArgs();
 
+        /// <summary>盤に置かれたもの (罠) の置き場 相手に見えない罠を外から読めないよう、Core の中だけに持つ (ユーザーの判断、#134、docs/decisions/0033)</summary>
+        internal PlacedObjects Placements { get; } = new PlacedObjects();
+
         /// <summary>作る</summary>
         /// <param name="board">盤</param>
         /// <param name="player1">1P</param>
@@ -48,12 +53,17 @@ namespace Chess.Core.Timings
             _player2 = player2;
             // 既定の処理を先に並べる 足した処理からは、既定の処理が欄を変えたあとの値が見える
             // 続く効果 (#110、docs/decisions/0030) のうち、量を置き換える鉛の足枷は、量を足し引きする処理より前に並べる (docs/decisions/0025 の 2-A)
+            // 罠でかかる毒の薔薇の +1 はコストを足すので、置き換える鉛の足枷の後ろに並べる (#134)
+            // 手番の始めに働く、罠の次の手番から効く分 (#134) と薬草の干し場の回復 (#137) は、互いの欄を読まないので順に意味はない
             // 次の手番のコストの「-」(#136) は、「+」を足したあとに引いて 0 で止めるため、NextTurnCostBonusRule の後ろに並べる
+            // 手番の始めに働くもののうち、順に意味があるのはこの「+」と「-」だけ 狼煙のドロー (#136) は効果で引くドローでコストを変える処理が効かず、
+            // 罠の次の手番から効く分 (移動補助カード・移動のコスト) と薬草の干し場の回復とも互いの欄を読まないので、ほかとの順に意味はない
             var rules = new List<TimingRule>
             {
                 new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
-                new LeadShackleRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
+                new LeadShackleRule(), new MoveCostIncreaseRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
                 new AttackDamageBonusRule(), new AttackDamageReductionRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
+                new PendingLastingEffectRule(), new MoveLockRule(), new MoveSupportBanRule(), new TrapRule(this),
                 new HealAtTurnStartRule(this),
                 new NextTurnCostPenaltyRule(), new NextTurnDrawRule(), new MatchAttackDamageBonusRule(),
             };
@@ -313,6 +323,14 @@ namespace Chess.Core.Timings
             {
                 throw new InvalidOperationException("移動の途中か行き先のマスに入れない (行けることを確かめてから動かす): " + square);
             }
+        }
+
+        /// <summary>どちらかのプレイヤーを返す 罠の持ち主からダメージを与える人を引くのに使う</summary>
+        /// <param name="side">どちらのプレイヤーか</param>
+        /// <returns>そのプレイヤー</returns>
+        internal CardPlayer GetPlayer(PlayerSide side)
+        {
+            return side == _player1.Side ? _player1 : _player2;
         }
 
         /// <summary>駒の持ち主のプレイヤーを返す</summary>

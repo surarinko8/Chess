@@ -288,6 +288,33 @@ namespace Chess.Presentation.Layout.Tests
         }
 
         [Test]
+        public void 手札_同じ手番のまま手札が変わったら古い選びでは使わず選びを解く()
+        {
+            Match<Card> match = MakeStarted(10, Logs, Well, Ferry);
+            var controller = new CardUseController(match);
+            controller.Toggle(IndexOf(match, Logs));
+            // 選んだあとに別の経路で村の井戸を使うと、手札が詰まって選んだ添え字にカードがなくなる
+            Assert.That(match.TryUseCard(PlayerSide.Player1, Well), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(controller.RequestUse(), Is.EqualTo(CardUseStep.Ignored));
+            Assert.That(controller.HasSelection, Is.False);
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Hand, Does.Contain(Logs));
+        }
+
+        [Test]
+        public void 確認_確認の途中で選びが古くなったらはいでも使わない()
+        {
+            Match<Card> match = MakeStarted(10, Well, Logs, Ferry);
+            var controller = new CardUseController(match);
+            controller.Toggle(IndexOf(match, Well));
+            Assert.That(controller.RequestUse(), Is.EqualTo(CardUseStep.NeedsConfirmation));
+            // 確認の途中に転がる丸太が使われると、手札が詰まって選んだ添え字に村の井戸がなくなる
+            Assert.That(match.TryUseCard(PlayerSide.Player1, Logs), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(controller.Confirm(), Is.EqualTo(CardUseStep.Ignored));
+            Assert.That(controller.HasSelection, Is.False);
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Hand, Does.Contain(Well));
+        }
+
+        [Test]
         public void 手番_試合が終わったら使えない()
         {
             Match<Card> match = MakeStarted(10, Logs, Well, Ferry);

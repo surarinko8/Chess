@@ -495,7 +495,8 @@ namespace Chess.Core.Matches
         /// <summary>
         /// 手番の人がカードを使うときの場面を、問い合わせのために作る 状態は変えない (#26、docs/decisions/0024 の「画面が問い合わせ用の場面を作る口」)
         /// 画面は、攻撃の範囲 (<see cref="AttackRange.GetPositions"/>) と満タンの回復 (<see cref="HealCard.HasNoEffect"/>) をこの場面で問い合わせる
-        /// 場面を通して状態を変える操作は Core の中からしか呼べないので、受け取った側は状態を変えられない
+        /// 場面を通して効果を与える操作 (ダメージ・回復・移動、internal) は Core の外から呼べない
+        /// ただし場面の盤と駒 (Board、User) は試合のものそのもので、Match から見えるものと同じ (変えるときは試合の操作を通す約束、docs/decisions/0019)
         /// </summary>
         /// <param name="card">調べるカード</param>
         /// <returns>手番の人と相手の状態・盤を持つ場面 行き先はない</returns>

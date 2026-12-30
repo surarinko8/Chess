@@ -134,6 +134,49 @@ namespace Chess.Core.Tests.Matches
         }
 
         [Test]
+        public void 確かめる_試合が終わったら試合が終わった()
+        {
+            var match = MakeStarted(3, new[] { Well });
+            _piece2.Health.Damage(_piece2.Health.Max);
+            Assert.That(match.CheckUseCard(PlayerSide.Player1, Well), Is.EqualTo(MatchActionResult.MatchOver));
+        }
+
+        [Test]
+        public void 確かめる_続きの移動を選ぶ途中はほかのカードを使えない()
+        {
+            // 千鳥足の行軍を使うと 1 回目だけ動き、2 回目を選ぶ途中になる (docs/decisions/0028)
+            Card zigzag = CardCatalog.Get(CardCatalog.PawnZigzagMarch);
+            var match = MakeStarted(10, new[] { Well, zigzag });
+            Assert.That(match.TryUseCard(PlayerSide.Player1, zigzag, new BoardPosition(2, 4)), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(match.HasFollowUpMove, Is.True);
+            Assert.That(match.CheckUseCard(PlayerSide.Player1, Well), Is.EqualTo(MatchActionResult.FollowUpMovePending));
+        }
+
+        [Test]
+        public void 確かめる_行き先を選ぶカードは候補があれば使える()
+        {
+            // 渡し舟は上下左右の 2 マス先 (3, 3) からは (3, 5) などが空いている
+            Card ferry = CardCatalog.Get(CardCatalog.CommonFerry);
+            var match = MakeStarted(3, new[] { ferry });
+            Assert.That(match.CheckUseCard(PlayerSide.Player1, ferry), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 確かめる_始める前は例外()
+        {
+            var board = new GameBoard(Config);
+            var piece1 = new Piece(PieceKind.King, PlayerSide.Player1, Config);
+            var piece2 = new Piece(PieceKind.King, PlayerSide.Player2, Config);
+            board.Place(piece1, new BoardPosition(3, 3));
+            board.Place(piece2, new BoardPosition(3, 6));
+            var match = new Match<Card>(Config, board, piece1, piece2,
+                new DeckPile<Card>(new[] { Well }, new CardEffectTests.NoShuffleRandom()),
+                new DeckPile<Card>(new[] { Well }, new CardEffectTests.NoShuffleRandom()),
+                new FixedCostSupply(3), PlayerSide.Player1);
+            Assert.Throws<InvalidOperationException>(() => match.CheckUseCard(PlayerSide.Player1, Well));
+        }
+
+        [Test]
         public void 確かめる_カードがnullなら例外()
         {
             var match = MakeStarted(3, new[] { Well });

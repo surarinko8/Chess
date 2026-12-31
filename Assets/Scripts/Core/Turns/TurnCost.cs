@@ -88,6 +88,21 @@ namespace Chess.Core.Turns
             Remaining += amount;
         }
 
+        /// <summary>
+        /// 残りを指定の値に書き換える 払った合計 (<see cref="PaidThisTurn"/>) と持ち越しは変えない 次の <see cref="StartTurn"/> で残りは置き換わる
+        /// デバッグ用の口 (<see cref="Matches.MatchDebug"/>、#146、docs/decisions/0039) だけが使い、通常の試合の流れからは呼ばない
+        /// </summary>
+        /// <param name="value">新しい残り 0 以上 1 ターンの量を超えてよい</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> が負のとき</exception>
+        internal void SetRemaining(int value)
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "残りは 0 以上");
+            }
+            Remaining = value;
+        }
+
         /// <summary>残りで払えるかを調べる。残りは変えない。</summary>
         /// <param name="amount">払う量。</param>
         /// <returns>払えれば true。</returns>

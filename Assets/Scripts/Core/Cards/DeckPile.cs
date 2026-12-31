@@ -71,6 +71,22 @@ namespace Chess.Core.Cards
             return true;
         }
 
+        /// <summary>
+        /// カードを指定の順に山札の上に置く 先頭が一番上 (次に引くカード) になる
+        /// デバッグ用の始め方 (<see cref="Matches.MatchDebug"/>、#146、docs/decisions/0039) だけが使い、通常の試合の流れからは呼ばない
+        /// </summary>
+        /// <param name="cards">置くカード 先頭が一番上</param>
+        /// <exception cref="ArgumentNullException"><paramref name="cards"/> が null のとき</exception>
+        internal void PutOnTop(IReadOnlyList<TCard> cards)
+        {
+            if (cards == null) throw new ArgumentNullException(nameof(cards));
+            // 山札は末尾が一番上なので、指定の最後から足すと先頭が末尾 (一番上) に来る
+            for (var i = cards.Count - 1; i >= 0; i--)
+            {
+                _deck.Add(cards[i]);
+            }
+        }
+
         /// <summary>カードを捨て札に置く。</summary>
         /// <param name="card">捨てるカード。</param>
         public void AddToDiscard(TCard card)

@@ -25,6 +25,9 @@ namespace Chess.Core.Matches
     /// カードの効果が働くタイミング (<see cref="EffectTiming"/>) は、進行の決まった場所でここから呼ぶ (docs/decisions/0025)
     /// 効果を働かせる処理は <see cref="TimingRule"/> を継承したクラスに書き、ここの進行の書き方は変えない
     /// </para>
+    /// <para>
+    /// デバッグのために手番や決まりを通さず状態を変える口は、別の窓口 <see cref="MatchDebug"/> に分ける (#146、docs/decisions/0039)
+    /// </para>
     /// </summary>
     /// <typeparam name="TCard">カードの型。<see cref="CardActions.TryUse"/> で効果を与えるため <see cref="Card"/> を継承したもの (画面では Card そのもの、テストでは仮のカード)。</typeparam>
     public sealed class Match<TCard> where TCard : Card
@@ -254,20 +257,79 @@ namespace Chess.Core.Matches
         /// <exception cref="InvalidOperationException">既に始めているとき。</exception>
         public void Start()
         {
+            StartWithOpening(null);
+        }
+
+        /// <summary>
+        /// 最初の手札と山札の上の並びを指定して試合を始める (デバッグ用、#146、docs/decisions/0039)
+        /// <see cref="MatchDebug.Start{TCard}"/> だけが呼び、通常の試合の流れ (<see cref="Start()"/>) は指定なし (null) で呼ぶ
+        /// シャッフルの直後に山札の上の並びを置き、指定した手札を先に入れて、通常の枚数に足りない分を山札 (指定した並びの先頭から) で補う 進め方 (タイミング) は <see cref="Start()"/> と同じ
+        /// </summary>
+        /// <param name="opening">最初の手札と山札の上の並び 指定しないときは null</param>
+        /// <exception cref="InvalidOperationException">既に始めているとき</exception>
+        /// <exception cref="ArgumentException">指定した手札が手札の上限より多いとき 試合は始めない</exception>
+        internal void StartWithOpening(MatchOpening<TCard> opening)
+        {
             if (IsStarted)
             {
                 throw new InvalidOperationException("試合は既に始まっている。");
             }
+            // 配る途中で止まって半端な状態にならないよう、何かを変える前に確かめる
+            RequireOpeningFits(opening, PlayerSide.Player1);
+            RequireOpeningFits(opening, PlayerSide.Player2);
             IsStarted = true;
             var first = GetPlayer(FirstPlayer);
             var second = GetPlayer(SecondPlayer);
             first.Deck.Shuffle();
             second.Deck.Shuffle();
-            first.Cards.DrawFree(_config.InitialHandSize);
-            second.Cards.DrawFree(_config.InitialHandSize + 1);
+            Deal(first, _config.InitialHandSize, opening);
+            Deal(second, _config.InitialHandSize + 1, opening);
             _timings.RaiseMatchStart(first, second);
             BeginTurn(first);
             RaiseMatchEndIfOver();
+        }
+
+        /// <summary>
+        /// 最初の手札を配る 指定がなければ山札から count 枚引く (通常の試合)
+        /// 指定があれば、シャッフルした山札の上に指定の並びを置いてから、指定の手札を先に入れ、count 枚に足りない分を山札から引く (docs/decisions/0039)
+        /// 山札の上の並びをシャッフルの直後に置くのはユーザーの判断で、補う分にも指定の先頭から使われ、残りが手番で引くカードになる
+        /// </summary>
+        /// <param name="player">配る相手</param>
+        /// <param name="count">通常の最初の手札の枚数</param>
+        /// <param name="opening">最初の手札と山札の上の並び 指定しないときは null</param>
+        private static void Deal(PlayerState<TCard> player, int count, MatchOpening<TCard> opening)
+        {
+            if (opening == null)
+            {
+                player.Cards.DrawFree(count);
+                return;
+            }
+            // 山札の上を先に置くので、足りない分の補いは指定の並びの先頭から引かれる
+            player.Deck.PutOnTop(opening.GetDeckTop(player.Side));
+            var hand = opening.GetHand(player.Side);
+            for (var i = 0; i < hand.Count; i++)
+            {
+                // 上限は RequireOpeningFits で確かめているので、必ず入る
+                player.Cards.AddToHand(hand[i]);
+            }
+            player.Cards.DrawFree(Math.Max(0, count - hand.Count));
+        }
+
+        /// <summary>指定した最初の手札が手札の上限に収まることを確かめる</summary>
+        /// <param name="opening">最初の手札と山札の上の並び null なら何もしない</param>
+        /// <param name="side">確かめるプレイヤー</param>
+        /// <exception cref="ArgumentException">手札の上限より多いとき</exception>
+        private void RequireOpeningFits(MatchOpening<TCard> opening, PlayerSide side)
+        {
+            if (opening == null)
+            {
+                return;
+            }
+            var count = opening.GetHand(side).Count;
+            if (count > _config.HandLimit)
+            {
+                throw new ArgumentException(side + " の最初の手札の指定 (" + count + " 枚) が手札の上限 (" + _config.HandLimit + " 枚) より多い", nameof(opening));
+            }
         }
 
         /// <summary>
@@ -745,8 +807,9 @@ namespace Chess.Core.Matches
 
         /// <summary>
         /// 試合が終わっていて、まだ試合終了時を知らせていなければ知らせる 勝敗は体力から読むので、体力を変えうる操作のあとに呼ぶ
+        /// デバッグ用の体力の書き換え (<see cref="MatchDebug.TrySetHealth{TCard}"/>) のあとにも呼ぶので internal にしている
         /// </summary>
-        private void RaiseMatchEndIfOver()
+        internal void RaiseMatchEndIfOver()
         {
             if (_matchEndRaised || !IsOver)
             {

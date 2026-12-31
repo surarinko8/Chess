@@ -182,6 +182,22 @@ namespace Chess.Core.Cards
             return PlayResult.Success;
         }
 
+        /// <summary>
+        /// カードを山札から引かずに手札の最後に足す 手札が上限なら足さない コストもドローの回数も変えない
+        /// デバッグ用の口 (<see cref="Matches.MatchDebug"/>、#146、docs/decisions/0039) だけが使い、通常の試合の流れからは呼ばない
+        /// </summary>
+        /// <param name="card">足すカード</param>
+        /// <returns>足したら true、手札が上限なら false</returns>
+        internal bool AddToHand(TCard card)
+        {
+            if (_hand.Count >= _config.HandLimit)
+            {
+                return false;
+            }
+            _hand.Add(card);
+            return true;
+        }
+
         /// <summary>手札のカードをコストを払わずに捨て札に置く。コストを払って使うときは <see cref="TryPlay"/> を使う。</summary>
         /// <param name="card">捨てるカード。</param>
         /// <returns>手札にあって捨てられたら true。</returns>

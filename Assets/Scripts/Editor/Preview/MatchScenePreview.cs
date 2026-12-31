@@ -52,6 +52,9 @@ namespace Chess.Editor.Preview
             /// <summary>2P が先攻 (白) の、何も選んでいない普通の状態。駒の色が先攻に合うことを撮影で確かめる (#104)。</summary>
             ObliquePlayer2First,
 
+            /// <summary>2P が先攻で、何も選んでいない普通の状態 交互操作で 2P のカメラ (盤の反対側からの斜め見下ろし) に切り替わることを撮影で確かめる (#145)</summary>
+            ObliquePlayer2Turn,
+
             /// <summary>2P が先攻 (白) の、初期配置の途中。配置の間から駒に色が付くことを撮影で確かめる (#104)。</summary>
             PlacementPlayer2First,
 
@@ -90,6 +93,7 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardInsufficientCost.unity", PreviewState.InsufficientCost },
             { "Assets/Scenes/Review/BoardMoveCostMixed.unity", PreviewState.MoveCostMixed },
             { "Assets/Scenes/Review/BoardOblique.unity", PreviewState.None },
+            { "Assets/Scenes/Review/BoardObliquePlayer2Turn.unity", PreviewState.ObliquePlayer2Turn },
             { "Assets/Scenes/Review/BoardPlacement.unity", PreviewState.Placement },
             { "Assets/Scenes/Review/BoardObliquePlayer2First.unity", PreviewState.ObliquePlayer2First },
             { "Assets/Scenes/Review/BoardPlacementPlayer2First.unity", PreviewState.PlacementPlayer2First },
@@ -234,7 +238,7 @@ namespace Chess.Editor.Preview
             // コスト不足は、コストが 0 のターンで駒を選んで作る
             // 先攻は撮影用に固定する。実行時は乱数 (Q-06) だが、撮影が撮るたびに変わらないよう、決まった側が先攻になる乱数を渡す
             // 2P が先攻の状態だけ 2P、それ以外は 1P
-            bool player2First = state == PreviewState.ObliquePlayer2First || state == PreviewState.MoveCostMixed;
+            bool player2First = state == PreviewState.ObliquePlayer2First || state == PreviewState.ObliquePlayer2Turn || state == PreviewState.MoveCostMixed;
             System.Random first = CreateRandomFirst(player2First ? PlayerSide.Player2 : PlayerSide.Player1);
             if (state == PreviewState.InsufficientCost) session.StartSession(0, first);
             else session.StartSession(session.CostPerTurn, first);
@@ -245,7 +249,7 @@ namespace Chess.Editor.Preview
                 return;
             }
 
-            if (state == PreviewState.None) return;
+            if (state == PreviewState.None || state == PreviewState.ObliquePlayer2Turn) return;
             if (TryFindPieceOf(session.Board, session.ActivePlayer, out BoardPosition position))
             {
                 session.OnSquareSelected(position);
@@ -404,9 +408,10 @@ namespace Chess.Editor.Preview
             }
 
             // 移動モードのプレビューで真上に動いたカメラを、保存されている状態 (斜め見下ろし) に戻す
-            foreach (CameraRig rig in FindInScene<CameraRig>(scene))
+            // 2P のカメラを映していたときも、保存されている状態 (1P のカメラ) に戻す
+            foreach (CameraSwitcher switcher in FindInScene<CameraSwitcher>(scene))
             {
-                rig.SnapTo(CameraViewKind.Oblique);
+                switcher.ResetToPlayer1();
             }
         }
 

@@ -404,11 +404,13 @@ MonoBehaviour:
   highlightView: {fileID: 1290819496}
   endTurnButton: {fileID: 751746042}
   messageView: {fileID: 1382055753}
+  handView: {fileID: 0}
+  confirmDialog: {fileID: 0}
   hudView: {fileID: 511885873}
   resultView: {fileID: 477882826}
   matchSetup: {fileID: 11400000, guid: 9ccd8e2f281090d429f94093d9916c92, type: 2}
   selectSceneName: PieceSelect
-  cameraRig: {fileID: 1823688470}
+  cameraSwitcher: {fileID: 1438232177}
   startWithPlacement: 1
   player1Kind: 1
   player2Kind: 4
@@ -640,6 +642,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 363092ef1f4d6b39f948b8bbf095c056, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Ui.ResultView
+--- !u!223 &477882827 stripped
+Canvas:
+  m_CorrespondingSourceObject: {fileID: 4828807233492371490, guid: 32cfe9426d3b086428b10bcd53b0512a, type: 3}
+  m_PrefabInstance: {fileID: 477882825}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &511885872
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -752,6 +759,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73e2a4b247ac09c4a81919f6970cca6a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Ui.HudView
+--- !u!223 &511885874 stripped
+Canvas:
+  m_CorrespondingSourceObject: {fileID: 3739797572084897855, guid: 61be2ec59807a9e45a882e0328d8c01d, type: 3}
+  m_PrefabInstance: {fileID: 511885872}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &751746041
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -864,6 +876,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!223 &751746043 stripped
+Canvas:
+  m_CorrespondingSourceObject: {fileID: 1354829014833231011, guid: 0491223d0f8d8c841a32f5b1f1d98048, type: 3}
+  m_PrefabInstance: {fileID: 751746041}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1191053268 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8333898913245202522, guid: 784dd9be5db3b414eaeb794cb496797f, type: 3}
@@ -897,6 +914,65 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c91519c8b3ee10e394ff937fc50be6b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Ui.MessageView
+--- !u!1 &1438232176
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1438232178}
+  - component: {fileID: 1438232177}
+  m_Layer: 0
+  m_Name: CameraSwitcher
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1438232177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1438232176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ba4aa9ba5a5c9319e3a9bd0b271dea9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Board.CameraSwitcher
+  player1:
+    rig: {fileID: 1823688470}
+    camera: {fileID: 1823688466}
+    listener: {fileID: 7672235970343770928}
+    raycaster: {fileID: 7672235970343770927}
+  player2:
+    rig: {fileID: 1890019910}
+    camera: {fileID: 1890019909}
+    listener: {fileID: 1890019908}
+    raycaster: {fileID: 1890019907}
+  uiCanvases:
+  - {fileID: 477882827}
+  - {fileID: 511885874}
+  - {fileID: 751746043}
+  - {fileID: 1661658814379045577}
+--- !u!4 &1438232178
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1438232176}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &1823688466 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 6137480288449239933, guid: afb30718369d282439bc7791267ec91b, type: 3}
@@ -906,6 +982,123 @@ Camera:
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2565770895688281125, guid: afb30718369d282439bc7791267ec91b, type: 3}
   m_PrefabInstance: {fileID: 7672235970343770926}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aada71b33e15ff7f36288569034092c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Chess.Presentation::Chess.Presentation.Board.CameraRig
+--- !u!1001 &1890019906
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 121957350237053114, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 4.375
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 14.372036
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.000000041688292
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.000000013144268
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.95371693
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.3007058
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 384940001150363275, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2565770895688281125, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: obliqueYaw
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 2565770895688281125, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: topDownYaw
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 2565770895688281125, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: obliquePosition.z
+      value: 14.372036
+      objectReference: {fileID: 0}
+    - target: {fileID: 4698310160519738657, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6137480288449239933, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_TargetDisplay
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6167563951673511754, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_Name
+      value: Player2 Camera
+      objectReference: {fileID: 0}
+    - target: {fileID: 6167563951673511754, guid: afb30718369d282439bc7791267ec91b, type: 3}
+      propertyPath: m_TagString
+      value: Untagged
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: afb30718369d282439bc7791267ec91b, type: 3}
+--- !u!114 &1890019907 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 121957350237053114, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 1890019906}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c49b4cc203aa6414fae5c798d1d0e7d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.PhysicsRaycaster
+--- !u!81 &1890019908 stripped
+AudioListener:
+  m_CorrespondingSourceObject: {fileID: 4698310160519738657, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 1890019906}
+  m_PrefabAsset: {fileID: 0}
+--- !u!20 &1890019909 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 6137480288449239933, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 1890019906}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1890019910 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2565770895688281125, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 1890019906}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -1063,6 +1256,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d91703cab54d0324e94f2cb8869c7712, type: 3}
+--- !u!223 &1661658814379045577 stripped
+Canvas:
+  m_CorrespondingSourceObject: {fileID: 2930725299428472489, guid: d91703cab54d0324e94f2cb8869c7712, type: 3}
+  m_PrefabInstance: {fileID: 1661658814379045576}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2098924392541199936
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1177,6 +1375,22 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: afb30718369d282439bc7791267ec91b, type: 3}
+--- !u!114 &7672235970343770927 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 121957350237053114, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 7672235970343770926}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c49b4cc203aa6414fae5c798d1d0e7d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.PhysicsRaycaster
+--- !u!81 &7672235970343770928 stripped
+AudioListener:
+  m_CorrespondingSourceObject: {fileID: 4698310160519738657, guid: afb30718369d282439bc7791267ec91b, type: 3}
+  m_PrefabInstance: {fileID: 7672235970343770926}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8511708500734548991
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1250,3 +1464,5 @@ SceneRoots:
   - {fileID: 751746041}
   - {fileID: 511885872}
   - {fileID: 477882825}
+  - {fileID: 1890019906}
+  - {fileID: 1438232178}

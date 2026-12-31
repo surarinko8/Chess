@@ -25,7 +25,7 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private float obliquePitch = CameraViewSet.ObliquePitch;
 
-        /// <summary>斜め見下ろしのときの、水平に回す角度 (度)。0 で +Z 方向 (1P)、180 で反対側から見る (2P、Issue #145)。</summary>
+        /// <summary>斜め見下ろしのときの、水平に回す角度 (度)。0 で +Z 方向 (1P)、180 で反対側から見る (2P、Issue #145)</summary>
         [SerializeField]
         private float obliqueYaw;
 
@@ -37,7 +37,7 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private float topDownPitch = 90f;
 
-        /// <summary>真上のときの、水平に回す角度 (度)。2P のカメラでは 180 になり、画面の上が 2P から見て奥になる。</summary>
+        /// <summary>真上のときの、水平に回す角度 (度)。2P のカメラでは 180 になり、画面の上が 2P から見て奥になる</summary>
         [SerializeField]
         private float topDownYaw;
 

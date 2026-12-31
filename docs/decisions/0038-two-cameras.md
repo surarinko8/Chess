@@ -28,4 +28,6 @@
 - `CameraSwitcher` (`Presentation/Board`) が 2 つの `CameraRig` を持つ。切り替えは手番・初期配置の人が変わったときだけで、毎フレームの処理は増えない。
 - Display 2 を見るには Game ビューの Display を替える。ビルドでは映していない方は描かれない。
 - `MatchSession` は `CameraRig` の代わりに `CameraSwitcher` を持つ。盤のシーンと撮影用シーンに、2P 用のカメラと `CameraSwitcher` を足した。
-- 撮影: 2P の視点は `BoardObliquePlayer2First` (2P が先攻の斜め見下ろし) で見られる。
+- 撮影: 2P の斜め見下ろしは `BoardObliquePlayer2Turn` (2P が先攻で何も選んでいない状態) で見られる。
+- 既存の 2P 先攻の撮影シーン (`BoardObliquePlayer2First`・`BoardPlacementPlayer2First`・`BoardMoveCostMixed`) は、2P が先攻なので 2P のカメラ (反対側から) で撮られるようになった。
+- `CameraSwitcher` は Awake で映していない方を先に止める。シーンには 2P のカメラが有効 (Display 2) のまま保存されるが、ビルドで最初の描画より前に 2 つ描かれない。

@@ -55,13 +55,13 @@ namespace Chess.Presentation.Layout
         }
 
         /// <summary>
-        /// 盤の大きさと見る人から、既定の2つの視点を作る (Issue #145)。2P は 1P の視点を盤の中心のまわりに半周回した、反対側からの視点。
+        /// 盤の大きさと見る人から、既定の2つの視点を作る (Issue #145)。2P は 1P の視点を盤の中心のまわりに半周回した、反対側からの視点
         /// </summary>
-        /// <param name="layout">盤の表示の取り決め。</param>
-        /// <param name="boardWidth">盤の幅 (マス)。</param>
-        /// <param name="boardHeight">盤の高さ (マス)。</param>
-        /// <param name="viewer">見る人。</param>
-        /// <returns>視点の組。</returns>
+        /// <param name="layout">盤の表示の取り決め</param>
+        /// <param name="boardWidth">盤の幅 (マス)</param>
+        /// <param name="boardHeight">盤の高さ (マス)</param>
+        /// <param name="viewer">見る人</param>
+        /// <returns>視点の組</returns>
         public static CameraViewSet ForBoard(BoardLayout layout, int boardWidth, int boardHeight, PlayerSide viewer)
         {
             CameraViewSet player1 = ForBoard(layout, boardWidth, boardHeight);

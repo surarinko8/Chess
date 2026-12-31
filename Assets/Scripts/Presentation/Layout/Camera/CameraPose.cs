@@ -39,12 +39,12 @@ namespace Chess.Presentation.Layout
         }
 
         /// <summary>
-        /// 盤の中心 (鉛直な軸) のまわりに半周 (180 度) 回した視点を返す。反対側の人 (2P) から同じように見るために使う (Issue #145)。
-        /// 高さと下を向く角度は変わらず、位置は中心について点対称になり、Yaw は 180 度足す。
+        /// 盤の中心 (鉛直な軸) のまわりに半周 (180 度) 回した視点を返す。反対側の人 (2P) から同じように見るために使う (Issue #145)
+        /// 高さと下を向く角度は変わらず、位置は中心について点対称になり、Yaw は 180 度足す
         /// </summary>
-        /// <param name="centerX">回す軸の位置 X。</param>
-        /// <param name="centerZ">回す軸の位置 Z。</param>
-        /// <returns>回した視点。</returns>
+        /// <param name="centerX">回す軸の位置 X</param>
+        /// <param name="centerZ">回す軸の位置 Z</param>
+        /// <returns>回した視点</returns>
         public CameraPose RotatedHalfTurn(float centerX, float centerZ)
         {
             float yaw = Yaw + 180f;

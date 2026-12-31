@@ -52,7 +52,7 @@ namespace Chess.Editor.Preview
             /// <summary>2P が先攻 (白) の、何も選んでいない普通の状態。駒の色が先攻に合うことを撮影で確かめる (#104)。</summary>
             ObliquePlayer2First,
 
-            /// <summary>2P が先攻で、何も選んでいない普通の状態 交互操作で 2P のカメラ (盤の反対側からの斜め見下ろし) に切り替わることを撮影で確かめる (#145)</summary>
+            /// <summary>2P が先攻で、何も選んでいない状態 2P のカメラ (反対側からの斜め) を撮影で確かめる (#145)</summary>
             ObliquePlayer2Turn,
 
             /// <summary>2P が先攻 (白) の、初期配置の途中。配置の間から駒に色が付くことを撮影で確かめる (#104)。</summary>

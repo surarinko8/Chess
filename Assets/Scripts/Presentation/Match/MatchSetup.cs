@@ -17,8 +17,9 @@ namespace Chess.Presentation.Match
     public sealed class MatchSetup : ScriptableObject
     {
         /// <summary>
-        /// 交互操作モード (開発用) (Issue #145、docs/decisions/0038)。オンなら、手番の人 (初期配置では置く人) のカメラに切り替える
-        /// エディタと開発用ビルド (Debug.isDebugBuild) でだけ効き、製品のビルドでは常にオフと同じ オフなら 1P の視点のまま
+        /// 交互操作モード (開発用) の設定 (Issue #145、docs/decisions/0038)
+        /// オンなら手番の人 (初期配置では置く人) のカメラに切り替え、オフなら 1P の視点のまま
+        /// エディタと開発用ビルドでだけ効く (Debug.isDebugBuild)
         /// </summary>
         [SerializeField]
         [Tooltip("交互操作モード (開発用)。オンなら手番の人のカメラに切り替える。エディタと開発用ビルドだけで効く。オフなら 1P の視点のまま。")]
@@ -28,7 +29,7 @@ namespace Chess.Presentation.Match
         [System.NonSerialized]
         private SelectionHandoff handoff;
 
-        /// <summary>交互操作モード (開発用) のチェックボックスの値 実際に効くかは <see cref="ViewpointRule.IsAlternating"/> で決まる</summary>
+        /// <summary>交互操作モード (開発用) のチェックボックスの値 製品のビルドでは効かない (<see cref="ViewpointRule.IsAlternating"/>)</summary>
         public bool AlternatingMode => alternatingMode;
 
         /// <summary>選んだ駒の組み合わせを渡す 選択のシーンが対戦を始めるときに呼ぶ</summary>

@@ -73,5 +73,27 @@ namespace Chess.Presentation.Layout.Tests
             Assert.That(pose.Pitch, Is.EqualTo(90f));
             Assert.That(pose.Yaw, Is.EqualTo(180f).Within(1e-4f));
         }
+
+        [Test]
+        public void RotatedHalfTurn_Yawは360度で折り返す()
+        {
+            CameraPose pose = new CameraPose(0f, 1f, 0f, 30f, 200f);
+            Assert.That(pose.RotatedHalfTurn(0f, 0f).Yaw, Is.EqualTo(20f).Within(1e-4f));
+        }
+
+        [Test]
+        public void ForBoard_縦横が違う盤でも2Pは盤の中心について点対称()
+        {
+            // 8 x 6 の盤の中心は (4.375, 3.125)。X と Z の中心を取り違えると点対称にならない
+            CameraViewSet p1 = CameraViewSet.ForBoard(BoardLayout.Standard, 8, 6, PlayerSide.Player1);
+            CameraViewSet p2 = CameraViewSet.ForBoard(BoardLayout.Standard, 8, 6, PlayerSide.Player2);
+            foreach (CameraViewKind kind in new[] { CameraViewKind.Oblique, CameraViewKind.TopDown })
+            {
+                CameraPose a = p1.Get(kind);
+                CameraPose b = p2.Get(kind);
+                Assert.That(b.X, Is.EqualTo(2 * 4.375f - a.X).Within(1e-4f));
+                Assert.That(b.Z, Is.EqualTo(2 * 3.125f - a.Z).Within(1e-4f));
+            }
+        }
     }
 }

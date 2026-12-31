@@ -19,13 +19,19 @@ namespace Chess.Core.Tests.Matches
         /// <summary>Next の結果を決めた値で返す乱数 どちらが白 (先攻) になるかを固定する 0 なら 1P、1 なら 2P が白</summary>
         private sealed class FixedRandom : Random
         {
+            /// <summary>Next が返す値</summary>
             private readonly int _value;
 
+            /// <summary>Next が返す値を決めて作る</summary>
+            /// <param name="value">Next が返す値</param>
             public FixedRandom(int value)
             {
                 _value = value;
             }
 
+            /// <summary>上限にかかわらず決めた値を返す</summary>
+            /// <param name="maxValue">使わない</param>
+            /// <returns>決めた値</returns>
             public override int Next(int maxValue) => _value;
         }
 
@@ -35,13 +41,20 @@ namespace Chess.Core.Tests.Matches
             /// <summary>番号 1P の山札は 1 から、2P の山札は 101 から、山札の外から足すカードは 900 から</summary>
             public int Number { get; }
 
+            /// <summary>番号を決めて、コスト 1 の共通の特殊カードとして作る</summary>
+            /// <param name="number">番号</param>
             public TestCard(int number) : base("仮のカード" + number, 1, DeckType.Common)
             {
                 Number = number;
             }
 
+            /// <summary>いつでも使える</summary>
+            /// <param name="context">場面</param>
+            /// <returns>常に true</returns>
             public override bool CanApply(CardContext context) => true;
 
+            /// <summary>効果はない</summary>
+            /// <param name="context">場面</param>
             protected override void Apply(CardContext context)
             {
             }
@@ -50,37 +63,62 @@ namespace Chess.Core.Tests.Matches
         /// <summary>タイミングが呼ばれた回数を数える処理 デバッグの書き換えがタイミングを通らないことを確かめる</summary>
         private sealed class CountingRule : TimingRule
         {
+            /// <summary>試合開始時の回数</summary>
             public int MatchStart;
+
+            /// <summary>ターン開始時の回数</summary>
             public int TurnStart;
+
+            /// <summary>ドロー時の回数</summary>
             public int Draw;
+
+            /// <summary>ダメージを受けたときの回数</summary>
             public int TakeDamage;
+
+            /// <summary>回復したときの回数</summary>
             public int Healed;
+
+            /// <summary>試合終了時の回数</summary>
             public int MatchEnd;
 
+            /// <summary>試合開始時を数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnMatchStart(MatchTimingArgs args) => MatchStart++;
 
+            /// <summary>ターン開始時を数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnTurnStart(TurnTimingArgs args) => TurnStart++;
 
+            /// <summary>ドロー時を数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnDraw(DrawArgs args) => Draw++;
 
+            /// <summary>ダメージを受けたときを数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnTakeDamage(DamageArgs args) => TakeDamage++;
 
+            /// <summary>回復したときを数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnHealed(HealedArgs args) => Healed++;
 
+            /// <summary>試合終了時を数える</summary>
+            /// <param name="args">使わない</param>
             public override void OnMatchEnd(MatchEndArgs args) => MatchEnd++;
         }
 
         /// <summary>1 ターンのコスト</summary>
         private const int CostPerTurn = 10;
 
+        /// <summary>最後に <see cref="Make"/> で作った試合の、タイミングを数える処理</summary>
         private CountingRule _rule;
 
         /// <summary>1P が先攻の試合を作る (始めない) 山札は 1P が 1〜30、2P が 101〜130 で、シード固定でシャッフルする</summary>
-        private Match<TestCard> Make()
+        /// <param name="kind1">1P の駒の種類 既定はキング (持ち越さない)</param>
+        private Match<TestCard> Make(PieceKind kind1 = PieceKind.King)
         {
             var config = new GameConfig(8, 8, 20, 15, false);
             var board = new GameBoard(config);
-            var piece1 = new Piece(PieceKind.King, PlayerSide.Player1, config);
+            var piece1 = new Piece(kind1, PlayerSide.Player1, config);
             var piece2 = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
             board.Place(piece1, new BoardPosition(3, 0));
             board.Place(piece2, new BoardPosition(3, 7));
@@ -202,7 +240,16 @@ namespace Chess.Core.Tests.Matches
             Assert.Throws<ArgumentException>(() =>
                 MatchDebug.Start(match, new MatchOpening<TestCard>(null, null, Cards(900, 6), null)));
             Assert.That(match.IsStarted, Is.False);
+            Assert.That(match.GetPlayer(PlayerSide.Player1).Hand, Is.Empty);
             Assert.That(match.GetPlayer(PlayerSide.Player2).Hand, Is.Empty);
+            // 配っていないので、両者の山札は 30 枚のまま
+            Assert.That(match.GetPlayer(PlayerSide.Player1).DeckCount, Is.EqualTo(30));
+            Assert.That(match.GetPlayer(PlayerSide.Player2).DeckCount, Is.EqualTo(30));
+            // シャッフルもしていないので、そのあと通常どおり始めると、同じシードの通常の試合と同じ手札になる
+            var normal = MakeStarted();
+            match.Start();
+            Assert.That(Numbers(match.GetPlayer(PlayerSide.Player1).Hand), Is.EqualTo(Numbers(normal.GetPlayer(PlayerSide.Player1).Hand)));
+            Assert.That(Numbers(match.GetPlayer(PlayerSide.Player2).Hand), Is.EqualTo(Numbers(normal.GetPlayer(PlayerSide.Player2).Hand)));
         }
 
         [Test]
@@ -432,6 +479,26 @@ namespace Chess.Core.Tests.Matches
             Assert.That(player2.RemainingCost, Is.EqualTo(7));
             match.EndTurn(PlayerSide.Player1);
             Assert.That(player2.RemainingCost, Is.EqualTo(CostPerTurn));
+        }
+
+        [Test]
+        public void TrySetRemainingCost_書き換えた残りも手番の終わりのナイトの持ち越しの元になる()
+        {
+            var match = Make(PieceKind.Knight);
+            match.Start();
+            var player1 = match.GetPlayer(PlayerSide.Player1);
+
+            // 書き換えなければ残り 10 のうち 1 を持ち越して次は 11 になるが、0 に書き換えると持ち越しも 0 になる
+            MatchDebug.TrySetRemainingCost(match, PlayerSide.Player1, 0);
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+            Assert.That(player1.RemainingCost, Is.EqualTo(CostPerTurn));
+
+            // 1 ターンの量より多く書き換えても、持ち越すのはナイトの上限 (1) まで
+            MatchDebug.TrySetRemainingCost(match, PlayerSide.Player1, 50);
+            match.EndTurn(PlayerSide.Player1);
+            match.EndTurn(PlayerSide.Player2);
+            Assert.That(player1.RemainingCost, Is.EqualTo(CostPerTurn + 1));
         }
 
         [Test]

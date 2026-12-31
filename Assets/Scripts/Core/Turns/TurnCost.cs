@@ -89,7 +89,8 @@ namespace Chess.Core.Turns
         }
 
         /// <summary>
-        /// 残りを指定の値に書き換える 払った合計 (<see cref="PaidThisTurn"/>) と持ち越しは変えない 次の <see cref="StartTurn"/> で残りは置き換わる
+        /// 残りを指定の値に書き換える 払った合計 (<see cref="PaidThisTurn"/>) と、前の <see cref="EndTurn"/> で決まった持ち越しは変えない
+        /// 書き換えた残りも、次の <see cref="EndTurn"/> で持ち越しの元になる 次の <see cref="StartTurn"/> で残りは置き換わる
         /// デバッグ用の口 (<see cref="Matches.MatchDebug"/>、#146、docs/decisions/0039) だけが使い、通常の試合の流れからは呼ばない
         /// </summary>
         /// <param name="value">新しい残り 0 以上 1 ターンの量を超えてよい</param>

@@ -268,7 +268,8 @@ namespace Chess.Core.Tests.Timings
         [TestCase(LastingEffectKind.MoveCostIncrease, true, true)]
         public void 種類ごとに不利な効果かと重ねがけできるかが決まっている(LastingEffectKind kind, bool debuff, bool stackable)
         {
-            // ユーザーの判断 (#110): 基本は重ねがけできるが、今のカードでは宝物庫の扉の分と、ドローのコスト + (#135 で変更、docs/decisions/0037) のほかは重ならない
+            // ユーザーの判断 (#110): 基本は重ねがけできる 今のカードで重ならないのは、大弩の巻き上げ・騎士の挑戦状・鍛冶場の蹄鉄・祝福の鐘・鉛の足枷だけ
+            // (ドローのコスト + は #135 で重なるに変えた、docs/decisions/0037)
             Assert.That(LastingEffects.IsDebuff(kind), Is.EqualTo(debuff));
             Assert.That(LastingEffects.IsStackable(kind), Is.EqualTo(stackable));
         }

@@ -10,6 +10,7 @@ Assets/Scripts/
 │   ├── Board/       盤・座標・移動 (空いたマスへ動かすことと、入れ替え)
 │   ├── Moves/       駒の種類ごとの移動の規則 (行き先とコスト。IMoveRule を種類ごとのクラスが実装する, docs/decisions/0021)
 │   ├── Timings/     カードの効果が働くタイミング (EffectTiming の 13 個) と、欄を読んで効果を働かせる処理 (TimingRule を継承し、試合ごとに固定の一覧に並べる, docs/decisions/0025)
+│   ├── Placements/  盤のマスに置くもの (罠。建造物は #138) の置き場と決まり。置き場は Core の中だけに持ち、見る人に見えるものだけを Match.GetPlacedObjects で返す (docs/decisions/0033)
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
 │   ├── Preview/     Play していないときのサンプルの表示 (MatchScenePreview。撮影用, docs/decisions/0013)

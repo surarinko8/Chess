@@ -55,9 +55,10 @@ namespace Chess.Core.Timings
             // 続く効果 (#110、docs/decisions/0030) のうち、量を置き換える鉛の足枷は、量を足し引きする処理より前に並べる (docs/decisions/0025 の 2-A)
             // 罠でかかる毒の薔薇の +1 はコストを足すので、置き換える鉛の足枷の後ろに並べる (#134)
             // 手番の始めに働く、罠の次の手番から効く分 (#134) と薬草の干し場の回復 (#137) は、互いの欄を読まないので順に意味はない
+            // 通りがけの一突きの記録 (#135) は止まったマスだけを見て、罠は駒を動かさないので、ほかの数える処理と並べた位置に意味はない
             var rules = new List<TimingRule>
             {
-                new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
+                new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(), new BesideOpponentMoveRule(),
                 new LeadShackleRule(), new MoveCostIncreaseRule(), new DrawCostIncreaseRule(), new MoveSupportCostDiscountRule(),
                 new AttackDamageBonusRule(), new AttackDamageReductionRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
                 new PendingLastingEffectRule(), new MoveLockRule(), new MoveSupportBanRule(), new TrapRule(this),
@@ -162,7 +163,7 @@ namespace Chess.Core.Timings
         /// <param name="jump">
         /// 間のマスを飛び越える移動なら true (渡し舟など、#109) 縦・横・斜めにまっすぐでない移動 (ナイトの L 字、どこへでも) は、これによらず飛び越える移動として扱う
         /// </param>
-        /// <param name="paidCost">この移動で払ったコスト</param>
+        /// <param name="paidCost">この移動で共用のコストから払った量 (追い風の分は含めない、docs/decisions/0037)</param>
         /// <exception cref="InvalidOperationException">途中か行き先のマスに入れなかったとき (呼び出し側が行けることを確かめていない)</exception>
         internal void MovePiece(CardPlayer actor, Piece piece, BoardPosition destination, MoveKind kind, bool jump, int paidCost)
         {

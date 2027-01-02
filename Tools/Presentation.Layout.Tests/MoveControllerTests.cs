@@ -485,5 +485,32 @@ namespace Chess.Presentation.Layout.Tests
         {
             Assert.Throws<ArgumentNullException>(() => new MoveController(null));
         }
+
+        [Test]
+        public void 追い風を使うと共用のコストが0でも移動モードに入れ_行き先は追い風の分で払える範囲が払える()
+        {
+            // 通常の移動は追い風の「移動にだけ使える残り」も合わせて払える (#135、docs/decisions/0037) ルークは 1 マスにつき 1
+            var tailwind = CardCatalog.Get(CardCatalog.CommonTailwind);
+            board = new GameBoard(config);
+            mine = new Piece(PieceKind.Rook, PlayerSide.Player1, config);
+            enemy = new Piece(PieceKind.Queen, PlayerSide.Player2, config);
+            board.Place(mine, new BoardPosition(0, 0));
+            board.Place(enemy, new BoardPosition(7, 7));
+            var deck = new DeckPile<Card>(Enumerable.Repeat(tailwind, 10), new Random(1));
+            match = new Match<Card>(config, board, mine, enemy, deck, Deck(), new FixedCostSupply(1), PlayerSide.Player1);
+            match.Start();
+            controller = new MoveController(match);
+            Assert.That(match.TryUseCard(PlayerSide.Player1, tailwind), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(RemainingCost, Is.EqualTo(0));
+
+            var result = controller.SelectSquare(new BoardPosition(0, 0));
+
+            Assert.That(result, Is.EqualTo(SquareSelectionResult.EnteredMoveMode));
+            var affordable = controller.MoveSquares.Where(square => square.IsAffordable).Select(square => square.Position).ToArray();
+            Assert.That(affordable, Is.EquivalentTo(new[]
+            {
+                new BoardPosition(0, 1), new BoardPosition(0, 2), new BoardPosition(1, 0), new BoardPosition(2, 0),
+            }));
+        }
     }
 }

@@ -302,11 +302,12 @@ namespace Chess.Core.Matches
             {
                 return MatchActionResult.CannotMove;
             }
-            if (!player.Cost.TryPay(moveCost))
+            // 通常の移動は、追い風の「移動にだけ使える残り」から先に払う 移動終了時には共用の残りから払った分だけを渡し、追い風の分は使ったコストに数えない (docs/decisions/0037)
+            if (!player.Cost.TryPayMove(moveCost, out var paidFromShared))
             {
                 return MatchActionResult.NotEnoughCost;
             }
-            _timings.MovePiece(player, player.Piece, destination, MoveKind.Normal, false, moveCost);
+            _timings.MovePiece(player, player.Piece, destination, MoveKind.Normal, false, paidFromShared);
             RaiseMatchEndIfOver();
             return MatchActionResult.Success;
         }
@@ -384,7 +385,8 @@ namespace Chess.Core.Matches
             GetMoveOptions(_moveOptionsBuffer);
             for (int i = 0; i < _moveOptionsBuffer.Count; i++)
             {
-                if (player.Cost.CanPay(_moveOptionsBuffer[i].Cost))
+                // 通常の移動は、移動にだけ使える残り (追い風) も合わせて払える (docs/decisions/0037)
+                if (player.Cost.CanPayMove(_moveOptionsBuffer[i].Cost))
                 {
                     results.Add(_moveOptionsBuffer[i].Destination);
                 }
@@ -468,7 +470,8 @@ namespace Chess.Core.Matches
         /// 手番の人がカードを使うときの行き先の候補のマスを、呼び出し側のバッファに書く (docs/decisions/0024 の 3-A、#109)
         /// 画面はこのマスを光らせ、選ばれたマスを <see cref="TryUseCard(PlayerSide, TCard, BoardPosition)"/> に渡す
         /// 移動開始時の処理が断る行き先は含めない (docs/decisions/0025) 行き先を選ばないカード、試合の前後、続きの移動を選ぶ途中は空にする
-        /// 手札にあるか・コストが足りるか・1 回の手番に 1 枚だけかは見ない (使えるかは使うときに決まる)
+        /// 手札にあるか・コストが足りるか・1 回の手番に 1 枚だけか・通りがけの一突きの条件 (相手の最後の移動が自分の駒の左右の隣で終わったか、#135) は見ない
+        /// (使えるかは使うときに決まる 画面は <see cref="CheckUseCard"/> が成功のときだけ光らせる)
         /// </summary>
         /// <param name="card">調べるカード</param>
         /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>

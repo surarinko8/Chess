@@ -49,7 +49,7 @@ namespace Chess.Core.Cards
         /// <summary>持ち主の次の手番の始めに、その手番に使えるコストへ足す量 (宝物庫の扉) 足したら 0 に戻る</summary>
         public int NextTurnCostBonus { get; private set; }
 
-        /// <summary>持ち主のコストを払うドローに、1 枚ごとに足す量 (霧の帳) 持ち主の手番が終わると 0 に戻る</summary>
+        /// <summary>持ち主のコストを払うドローに、1 枚ごとに足す量 (霧の帳・霧の退き、重なる) 持ち主の手番が終わると 0 に戻る</summary>
         public int DrawCostIncrease { get; private set; }
 
         /// <summary>
@@ -129,9 +129,10 @@ namespace Chess.Core.Cards
 
         /// <summary>
         /// その種類の効果を重ねがけできるか 重ねがけできる種類は、重ねてかけると量を足す できない種類は、何枚使っても 1 枚ぶん (大きいほう) のまま
-        /// 基本は重ねがけできる (ユーザーの判断、#110) 今のカードで重ならないのは、大弩の巻き上げ・騎士の挑戦状・鍛冶場の蹄鉄・祝福の鐘・霧の帳・鉛の足枷だけ
+        /// 基本は重ねがけできる (ユーザーの判断、#110) 今のカードで重ならないのは、大弩の巻き上げ・騎士の挑戦状・鍛冶場の蹄鉄・祝福の鐘・鉛の足枷だけ
         /// 罠でかかる不利な効果 (くくり罠・落とし穴・毒の薔薇) は重なる (毒の薔薇 2 つで 1 マスにつき +2、ユーザーの判断、#134)
         /// 朝霧と薬草の干し場は仕様に重ならないとは書かれていないので、基本どおり重ねがけできる (#137)
+        /// 霧の帳・霧の退きのドローのコスト + は重なる (#110 では重ならないとしていたが、#135 でユーザーの判断で変えた、docs/decisions/0037)
         /// </summary>
         /// <param name="kind">種類</param>
         /// <returns>重ねがけできるなら true</returns>
@@ -141,6 +142,8 @@ namespace Chess.Core.Cards
             switch (kind)
             {
                 case LastingEffectKind.NextTurnCostBonus:
+                // 霧の帳・霧の退きのドローのコスト + は重なる (#110 では重ならないとしていたが、#135 でユーザーの判断で変えた、docs/decisions/0037)
+                case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.MoveLock:
                 case LastingEffectKind.MoveSupportBan:
                 case LastingEffectKind.MoveCostIncrease:
@@ -150,7 +153,6 @@ namespace Chess.Core.Cards
                 case LastingEffectKind.AttackDamageBonus:
                 case LastingEffectKind.MoveSupportCostDiscount:
                 case LastingEffectKind.DamageReduction:
-                case LastingEffectKind.DrawCostIncrease:
                 case LastingEffectKind.LeadShackle:
                     return false;
                 default:

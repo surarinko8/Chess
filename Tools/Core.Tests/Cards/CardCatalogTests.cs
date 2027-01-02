@@ -64,7 +64,7 @@ namespace Chess.Core.Tests.Cards
         }
 
         [Test]
-        public void IDの一覧は入れた59枚()
+        public void IDの一覧は入れた65枚()
         {
             Assert.That(CardCatalog.Ids, Is.EquivalentTo(new[]
             {
@@ -97,6 +97,9 @@ namespace Chess.Core.Tests.Cards
                 // 攻撃・回復などの採用カード (#137)
                 CardCatalog.CommonFourWinds, CardCatalog.CommonFallingStar, CardCatalog.CommonMorningFog,
                 CardCatalog.CommonFieldKitchen, CardCatalog.CommonHerbDrying,
+                // #135 で足した移動補助カード
+                CardCatalog.PawnDewStile, CardCatalog.CommonMountainTunnel, CardCatalog.CommonRetreatBell,
+                CardCatalog.PawnEnPassant, CardCatalog.QueenMistRetreat, CardCatalog.CommonTailwind,
                 // 女王の錠前 (#141)
                 CardCatalog.QueenPadlock,
             }));

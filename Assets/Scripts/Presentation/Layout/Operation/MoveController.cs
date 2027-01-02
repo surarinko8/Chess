@@ -139,8 +139,9 @@ namespace Chess.Presentation.Layout
             match.GetMoveOptions(moveOptions);
             if (moveOptions.Count == 0) return SquareSelectionResult.NoDestination;
 
-            // 払えるかは、残りのコストとの比較だけ コストの規則は Core にあり、ここでは払える量の上限を読むだけにする
-            int remaining = match.GetPlayer(match.ActivePlayer).RemainingCost;
+            // 払えるかは、通常の移動に払える量との比較だけ コストの規則は Core にあり、ここでは払える量の上限を読むだけにする
+            // 共用の残りだけでなく、追い風の「移動にだけ使える残り」も合わせた量で比べる (#135、docs/decisions/0037)
+            int remaining = match.GetPlayer(match.ActivePlayer).AvailableMoveCost;
             bool anyAffordable = false;
             for (int i = 0; i < moveOptions.Count; i++)
             {

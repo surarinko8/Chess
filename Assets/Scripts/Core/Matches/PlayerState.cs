@@ -36,6 +36,9 @@ namespace Chess.Core.Matches
         /// <summary>この人の手番に払ったコストの合計 手番のコストが数え、自分の手番の始め (コストの補充) で 0 に戻る</summary>
         public override int CostPaidThisTurn => Cost.PaidThisTurn;
 
+        /// <summary>この手番の、通常の移動にだけ使える残り (追い風、#135) 手番のコストが持ち、手番の終わりに 0 に戻る</summary>
+        public override int MoveOnlyCost => Cost.MoveOnlyRemaining;
+
         /// <summary>手札。</summary>
         public IReadOnlyList<TCard> Hand => Cards.Hand;
 
@@ -111,6 +114,13 @@ namespace Chess.Core.Matches
         internal override void AddCost(int amount)
         {
             Cost.Add(amount);
+        }
+
+        /// <summary>この手番の、通常の移動にだけ使える残りを足す</summary>
+        /// <param name="amount">足す量 0 以上</param>
+        internal override void AddMoveOnlyCost(int amount)
+        {
+            Cost.AddMoveOnly(amount);
         }
 
         /// <summary>手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く 手札が空なら何もしない</summary>

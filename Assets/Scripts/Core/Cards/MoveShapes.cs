@@ -56,7 +56,7 @@ namespace Chess.Core.Cards
             return new OffsetMoveShape(RangeShapes.Diagonals);
         }
 
-        /// <summary>斜め前の左か右の 1 マスへ動く (行軍の太鼓)</summary>
+        /// <summary>斜め前の左か右の 1 マスへ動く (行軍の太鼓、千鳥足の行軍、踏み越し段)</summary>
         /// <returns>形</returns>
         public static MoveShape ForwardDiagonalStep()
         {
@@ -109,6 +109,36 @@ namespace Chess.Core.Cards
         public static MoveShape AnyFreeSquare()
         {
             return new FreeSquareMoveShape();
+        }
+
+        /// <summary>盤の端のマスから、同じ行か列の反対側の端のマスへ動く (山の隧道、#135)</summary>
+        /// <returns>形</returns>
+        public static MoveShape OppositeEdge()
+        {
+            return new OppositeEdgeMoveShape();
+        }
+
+        /// <summary>持ち主から見て一番手前の行の空いているマスへ動く (退却の鐘、#135)</summary>
+        /// <returns>形</returns>
+        public static MoveShape HomeRow()
+        {
+            return new HomeRowMoveShape();
+        }
+
+        /// <summary>左右の隣にいる相手の駒の、持ち主から見て 1 マス前へ動く (通りがけの一突き、#135)</summary>
+        /// <returns>形</returns>
+        public static MoveShape EnPassant()
+        {
+            return new EnPassantMoveShape();
+        }
+
+        /// <summary>相手の駒から離れる向きへ、縦・横・斜めのどれか 1 方向にまっすぐ maxDistance マスまで進む (霧の退きは 2、#135)</summary>
+        /// <param name="maxDistance">進める最大のマス数 1 以上</param>
+        /// <returns>形</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDistance"/> が 1 未満のとき</exception>
+        public static MoveShape AwayLine(int maxDistance)
+        {
+            return new AwayLineMoveShape(maxDistance);
         }
     }
 }

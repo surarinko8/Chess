@@ -12,6 +12,7 @@ namespace Chess.Core.Cards
     /// しばらく続く効果のカード 8 枚と、相手の手札を捨てさせるカード 1 枚は #110 で入れた (docs/decisions/0030) 試合の中の数でダメージが決まる攻撃カードは #120 で入れた
     /// 罠のカード 5 枚と、相手の駒を動かす女王の扇は #134 で入れた (docs/decisions/0033)
     /// 攻撃・回復などの採用カード 5 枚 (四隅のつむじ・流れ星・朝霧・野営の鍋・薬草の干し場) は #137 で入れた
+    /// #135 で移動補助カード 6 枚 (踏み越し段・山の隧道・退却の鐘・通りがけの一突き・霧の退き・追い風) を足した (docs/decisions/0037)
     /// </summary>
     public static class CardCatalog
     {
@@ -218,6 +219,40 @@ namespace Chess.Core.Cards
         /// <summary>薬草の干し場 (共通・回復・コスト 2) 自分の駒の体力を 1 回復、次と、その次の自分の手番の始めにそれぞれ 2 回復 (上限 20)</summary>
         public const string CommonHerbDrying = "common-herb-drying";
 
+        /// <summary>踏み越し段 (ポーン・移動補助・コスト 1) 斜め前の左か右へ 1 マス進む (行き先が空いていること)</summary>
+        public const string PawnDewStile = "pawn-dew-stile";
+
+        /// <summary>
+        /// 山の隧道 (共通・移動補助・コスト 2) 自分の駒が盤の端のマスにいれば、同じ行か列の反対側の端のマスへ移動する (そのマスが空いていること)
+        /// 角からは行と列の両方の反対側が候補になり、間の駒は飛び越える (仕様書の文の通り、#135)
+        /// </summary>
+        public const string CommonMountainTunnel = "common-mountain-tunnel";
+
+        /// <summary>
+        /// 退却の鐘 (共通・移動補助・コスト 2) 自分の駒を、自分から見て一番手前の行の空いているマスへ移動する、そのあと 1 枚引く
+        /// すでに一番手前の行にいれば同じ行のほかのマスへ動け、間の駒は飛び越える (仕様書の文の通り、#135)
+        /// </summary>
+        public const string CommonRetreatBell = "common-retreat-bell";
+
+        /// <summary>
+        /// 通りがけの一突き (ポーン・移動補助・コスト 1) 直前の相手の手番に、相手の駒が自分の駒の左右の隣のマスへ移動してきたときだけ使える
+        /// その駒の 1 マス前 (自分から見て斜め前) の空きマスへ進み、相手に 2 ダメージ 斜め前に 1 マス動いた回数に数える
+        /// 判定は相手がその手番に最後に終えた移動で、2 ダメージは攻撃カードのダメージではない (ユーザーの判断、docs/decisions/0037)
+        /// </summary>
+        public const string PawnEnPassant = "pawn-en-passant";
+
+        /// <summary>
+        /// 霧の退き (クイーン・移動補助・コスト 2) 相手の駒から離れる向きへ、縦・横・斜めのどれか 1 方向に 2 マスまで進む (途中に駒があればその手前まで)
+        /// そのあと、相手の次の手番、ドローのコストが 1 枚ごとに +1 (霧の帳と同じ効果で、重なる) 離れる向きは内積が正の向き (ユーザーの判断、docs/decisions/0037)
+        /// </summary>
+        public const string QueenMistRetreat = "queen-mist-retreat";
+
+        /// <summary>
+        /// 追い風 (共通・移動補助・コスト 1) この手番、通常の移動にだけ使えるコストを 2 得る
+        /// 行き先は選ばない 通常の移動は先にこの分から払い、手番の終わりに消える (ユーザーの判断、docs/decisions/0037)
+        /// </summary>
+        public const string CommonTailwind = "common-tailwind";
+
         /// <summary>ID からカードへの対応 型の初期化で 1 度だけ作り、以後は変えない</summary>
         private static readonly Dictionary<string, Card> CardsById = CreateCards();
 
@@ -347,6 +382,26 @@ namespace Chess.Core.Cards
                 }),
                 [CommonHiddenPath] = new MoveSupportCard("斜めの抜け道", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.DiagonalStep()) }),
                 [CommonFerry] = new MoveSupportCard("渡し舟", 1, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.Orthogonal(2)) }),
+                // #135 で足した移動補助カード 斜め前に動いた回数は移動終了時の既定の処理が数える (ForwardDiagonalStepCountRule)
+                [PawnDewStile] = new MoveSupportCard("踏み越し段", 1, DeckType.Pawn, new CardEffect[] { new MoveEffect(MoveShapes.ForwardDiagonalStep()) }),
+                [CommonMountainTunnel] = new MoveSupportCard("山の隧道", 2, DeckType.Common, new CardEffect[] { new MoveEffect(MoveShapes.OppositeEdge()) }),
+                [CommonRetreatBell] = new MoveSupportCard("退却の鐘", 2, DeckType.Common, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.HomeRow()), new DrawEffect(1),
+                }),
+                // 条件 (相手の最後の移動が隣で終わったか) を先頭に置き、満たさないときに候補を調べなくて済むようにする
+                // ダメージは動いたあと (仕様の文の順) 攻撃カードではないので「次の攻撃 +2」は効かない (docs/decisions/0028・0037)
+                [PawnEnPassant] = new MoveSupportCard("通りがけの一突き", 1, DeckType.Pawn, new CardEffect[]
+                {
+                    new OpponentMovedBesideEffect(), new MoveEffect(MoveShapes.EnPassant()), new DamageOpponentEffect(2),
+                }),
+                // ドローのコスト +1 は霧の帳と同じ種類の続く効果 (重なる、docs/decisions/0037) 移動のあとにかける (仕様の文の順)
+                [QueenMistRetreat] = new MoveSupportCard("霧の退き", 2, DeckType.Queen, new CardEffect[]
+                {
+                    new MoveEffect(MoveShapes.AwayLine(2)), new AddLastingEffect(LastingEffectKind.DrawCostIncrease, 1, LastingEffectTarget.Opponent),
+                }),
+                // 行き先を選ばずに使う (入れ替えの仮面と同じ)
+                [CommonTailwind] = new MoveSupportCard("追い風", 1, DeckType.Common, new CardEffect[] { new AddMoveOnlyCostEffect(2) }),
 
                 // しばらく続く効果のカード (#110) 部品は欄 (LastingEffects) に書くだけで、働かせて期限で戻すのはタイミングの既定の処理 (docs/decisions/0025、0030)
                 [RookBallista] = new SpecialCard("大弩の巻き上げ", 1, DeckType.Rook, new CardEffect[]

@@ -100,6 +100,8 @@ namespace Chess.Core.Tests.Cards
                 // #135 で足した移動補助カード
                 CardCatalog.PawnDewStile, CardCatalog.CommonMountainTunnel, CardCatalog.CommonRetreatBell,
                 CardCatalog.PawnEnPassant, CardCatalog.QueenMistRetreat, CardCatalog.CommonTailwind,
+                // 女王の錠前 (#141)
+                CardCatalog.QueenPadlock,
             }));
         }
 

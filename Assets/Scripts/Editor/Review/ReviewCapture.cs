@@ -340,7 +340,7 @@ namespace Chess.Editor.Review
             /// <summary>依頼の識別子。結果と依頼の対応をとるために使う。</summary>
             public string id;
 
-            /// <summary>撮影するシーンのパス (例: Assets/OutdoorsScene.unity)。</summary>
+            /// <summary>撮影するシーンのパス (例: Assets/Scenes/Board.unity)。</summary>
             public string[] scenes;
 
             /// <summary>画像の幅 (px)。</summary>

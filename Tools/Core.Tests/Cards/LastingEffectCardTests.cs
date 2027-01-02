@@ -33,6 +33,7 @@ namespace Chess.Core.Tests.Cards
         [TestCase(CardCatalog.QueenLeadShackle, "鉛の足枷", CardKind.Special, 2, DeckType.Queen)]
         [TestCase(CardCatalog.BishopCenser, "清めの香炉", CardKind.Special, 2, DeckType.Bishop)]
         [TestCase(CardCatalog.QueenRavenLetter, "鴉の密書", CardKind.Special, 3, DeckType.Queen)]
+        [TestCase(CardCatalog.QueenPadlock, "女王の錠前", CardKind.Special, 4, DeckType.Queen)]
         public void 仕様書の名前と種類とコストとデッキタイプを持ち_行き先を選ばない(string id, string name, CardKind kind, int cost, DeckType deckType)
         {
             var card = Get(id);
@@ -548,6 +549,61 @@ namespace Chess.Core.Tests.Cards
             Assert.That(match.TryUseCard(PlayerSide.Player1, censer), Is.EqualTo(MatchActionResult.Success));
 
             Assert.That(player.HandCount, Is.EqualTo(3));
+        }
+
+        // ---- 女王の錠前 ----
+
+        [Test]
+        public void 女王の錠前のあと相手は次の手番に移動補助カードを使えず_その次の手番からは使える()
+        {
+            var padlock = Get(CardCatalog.QueenPadlock);
+            var ferry = Get(CardCatalog.CommonFerry);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.King, (4, 7), new[] { padlock }, new[] { ferry, ferry, ferry });
+            var opponent = match.GetPlayer(PlayerSide.Player2);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player1, padlock), Is.EqualTo(MatchActionResult.Success));
+            Assert.That(opponent.LastingEffects.MoveSupportBan, Is.EqualTo(1));
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(match.TryUseCard(PlayerSide.Player2, ferry, new BoardPosition(4, 5)), Is.EqualTo(MatchActionResult.CannotApply));
+            match.EndTurn(PlayerSide.Player2);
+            match.EndTurn(PlayerSide.Player1);
+
+            Assert.That(opponent.LastingEffects.MoveSupportBan, Is.EqualTo(0));
+            Assert.That(match.TryUseCard(PlayerSide.Player2, ferry, new BoardPosition(4, 5)), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 女王の錠前は相手が清めの香炉で消せて_消したあとは移動補助カードを使える()
+        {
+            var padlock = Get(CardCatalog.QueenPadlock);
+            var ferry = Get(CardCatalog.CommonFerry);
+            var censer = Get(CardCatalog.BishopCenser);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.Bishop, (3, 6), new[] { padlock }, new[] { censer, ferry, ferry });
+            var opponent = match.GetPlayer(PlayerSide.Player2);
+
+            match.TryUseCard(PlayerSide.Player1, padlock);
+            match.EndTurn(PlayerSide.Player1);
+            Assert.That(match.TryUseCard(PlayerSide.Player2, ferry, new BoardPosition(3, 4)), Is.EqualTo(MatchActionResult.CannotApply));
+
+            Assert.That(match.TryUseCard(PlayerSide.Player2, censer), Is.EqualTo(MatchActionResult.Success));
+
+            Assert.That(opponent.LastingEffects.MoveSupportBan, Is.EqualTo(0));
+            Assert.That(match.TryUseCard(PlayerSide.Player2, ferry, new BoardPosition(3, 4)), Is.EqualTo(MatchActionResult.Success));
+        }
+
+        [Test]
+        public void 女王の錠前は重ねがけでき_自分の手番では自分は移動補助カードを使える()
+        {
+            var padlock = Get(CardCatalog.QueenPadlock);
+            var ferry = Get(CardCatalog.CommonFerry);
+            var match = Start(PieceKind.Queen, (0, 0), PieceKind.King, (4, 7), new[] { padlock, padlock, ferry }, new Card[0]);
+
+            match.TryUseCard(PlayerSide.Player1, padlock);
+            match.TryUseCard(PlayerSide.Player1, padlock);
+
+            Assert.That(match.GetPlayer(PlayerSide.Player2).LastingEffects.MoveSupportBan, Is.EqualTo(2));
+            Assert.That(match.TryUseCard(PlayerSide.Player1, ferry, new BoardPosition(0, 2)), Is.EqualTo(MatchActionResult.Success));
         }
 
         // ---- 鴉の密書 ----

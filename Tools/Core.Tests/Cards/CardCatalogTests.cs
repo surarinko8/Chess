@@ -100,6 +100,8 @@ namespace Chess.Core.Tests.Cards
                 // ドロー・手札・コストに関わるカード (#136)
                 CardCatalog.CommonBottles, CardCatalog.CommonSignalFire, CardCatalog.PawnSpearWall, CardCatalog.CommonBorrowedTime,
                 CardCatalog.KingTollGate, CardCatalog.CommonOldMap, CardCatalog.CommonScavenger, CardCatalog.KingAllIn,
+                // 女王の錠前 (#141)
+                CardCatalog.QueenPadlock,
             }));
         }
 

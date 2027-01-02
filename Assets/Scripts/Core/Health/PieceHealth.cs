@@ -60,6 +60,23 @@ namespace Chess.Core.Health
         }
 
         /// <summary>
+        /// 体力を指定の値に書き換える ダメージや回復ではないので、タイミングも戦闘不能かどうかも見ずに書き換える
+        /// 最低値 (<see cref="Lowest"/>) はダメージと同じく、下がったときだけ下げる (上げても戻らない)
+        /// デバッグ用の口 (<see cref="Matches.MatchDebug"/>、#146、docs/decisions/0039) だけが使い、通常の試合の流れからは呼ばない
+        /// </summary>
+        /// <param name="value">新しい体力 0 以上、最大体力以下</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> が 0 より小さいか最大体力より大きいとき</exception>
+        internal void SetCurrent(int value)
+        {
+            if (value < 0 || value > Max)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "体力は 0 以上、最大体力以下");
+            }
+            Current = value;
+            Lowest = Math.Min(Lowest, Current);
+        }
+
+        /// <summary>
         /// 回復した場合に実際に増える量を返す。体力は変えない。
         /// 回復カードを使う前に「満タンで効果がない」ことを画面 (#26) が知るために使う。
         /// </summary>

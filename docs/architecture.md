@@ -13,11 +13,12 @@ Assets/Scripts/
 │   ├── Placements/  盤のマスに置くもの (罠。建造物は #138) の置き場と決まり。置き場は Core の中だけに持ち、見る人に見えるものだけを Match.GetPlacedObjects で返す (docs/decisions/0033)
 │   └── ...          カード、デッキ、コスト、ターン進行、勝敗判定など
 ├── Editor/          エディタ拡張 (Chess.Editor.asmdef, Editor のみ)
+│   ├── Debugging/   デバッグのウィンドウ (メニュー「Chess/デバッグ」。初期手札・山札の上の指定と、試合中の書き換え・やり直し, docs/decisions/0039)
 │   ├── Preview/     Play していないときのサンプルの表示 (MatchScenePreview。撮影用, docs/decisions/0013)
 │   └── Review/      レビュー用スクリーンショットの撮影 (Tools/capture.sh から使う)
 └── Presentation/    Unity 側。盤の表示、入力、演出。Core を参照する (Chess.Presentation.asmdef)
     ├── Board/       盤と駒の表示 (BoardView。差分だけ直す, docs/decisions/0013)、クリックの入力 (BoardInput)、移動先の強調表示 (SquareHighlightView。板を使い回す)、視点の切り替え (CameraRig。切り替え中だけコルーチン, docs/decisions/0014)
-    ├── Match/       試合 (Core の Match) を持ち、選ばれたマスを操作の状態に渡して結果を表示に反映する橋渡し (MatchSession, docs/decisions/0011, 0019)
+    ├── Match/       試合 (Core の Match) を持ち、選ばれたマスを操作の状態に渡して結果を表示に反映する橋渡し (MatchSession, docs/decisions/0011, 0019)。エディタのデバッグのウィンドウから呼ぶ口は MatchSession.Debug.cs に分け、UNITY_EDITOR の中だけに置く (docs/decisions/0039)
     ├── Ui/          画面のメッセージ (MessageView。Prefab に置いた Screen Space - Camera の Canvas と TextMeshPro の表示を切り替える)、手札 (HandView・HandCardView。カードは手札の上限の枚数だけ作って使い回す, docs/decisions/0031)、使う前の確認 (ConfirmDialogView)
     └── Layout/      表示の取り決めのうち Unity に依存しない計算 (BoardLayout、駒の差分 PiecePlacementTracker、視点の補間 CameraTransition) と、マス選択の操作の状態 (MoveController、初期配置の PlacementController など)、手札の並べ方と操作の状態 (Hand/ の HandLayout・CardUseController・仮の山札 TrialDeck) (Chess.Presentation.Layout.asmdef, noEngineReferences: true)
 

@@ -39,9 +39,13 @@ namespace Chess.Presentation.Match
     /// <see cref="StartSession(int)"/> と <see cref="OnSquareSelected"/> を呼んで、実際の操作と同じ経路で作る (docs/decisions/0013)。
     /// このクラスは編集中には動かない ([ExecuteAlways] にしない)。
     /// </para>
+    /// <para>
+    /// エディタのデバッグのウィンドウ (#146) から呼ぶ口は MatchSession.Debug.cs に分け、ファイルごと UNITY_EDITOR で囲む (ビルドには入らない、docs/decisions/0039)
+    /// こちらからは部分メソッド (partial) で呼ぶので、ビルドでは呼び出しごと消える
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class MatchSession : MonoBehaviour, ISquareSelectionHandler
+    public sealed partial class MatchSession : MonoBehaviour, ISquareSelectionHandler
     {
         /// <summary>コスト不足のときに出すメッセージ (Issue #25 でユーザーが指定した文言)。</summary>
         private const string InsufficientCostMessage = "コストが不足していて、移動できません";
@@ -248,11 +252,13 @@ namespace Chess.Presentation.Match
                 handView.UseRequested += RequestCardUse;
             }
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
+            SetDebugActive(true);
         }
 
         /// <summary>無効になったときに、入力の届け先を外す (無効な状態の操作を受けないため)。</summary>
         private void OnDisable()
         {
+            SetDebugActive(false);
             if (boardInput != null) boardInput.Configure(null, 0, 0);
             if (endTurnButton != null) endTurnButton.onClick.RemoveListener(EndTurn);
             if (resultView != null)
@@ -330,9 +336,21 @@ namespace Chess.Presentation.Match
         public void Restart()
         {
             if (match == null || !match.IsOver) return;
-            // 駒の組み合わせは終えた試合のものを使う (サンプルの盤面で始めたときも同じ組み合わせになる)
-            player1Kind = match.GetPlayer(PlayerSide.Player1).Piece.Kind;
-            player2Kind = match.GetPlayer(PlayerSide.Player2).Piece.Kind;
+            RestartPlacement();
+        }
+
+        /// <summary>
+        /// 今の駒の組み合わせと 1 ターンのコストのまま、初期配置から始め直す 結果の「もう一度」と、デバッグのウィンドウのやり直し (#146) が使う
+        /// 試合があればその駒、初期配置の間なら置いている駒の組み合わせを使う (どちらも <see cref="player1Kind"/> などから作ったもの)
+        /// </summary>
+        private void RestartPlacement()
+        {
+            if (match != null)
+            {
+                // 駒の組み合わせは今の試合 (終えた試合か、途中の試合) のものを使う (サンプルの盤面で始めたときも同じ組み合わせになる)
+                player1Kind = match.GetPlayer(PlayerSide.Player1).Piece.Kind;
+                player2Kind = match.GetPlayer(PlayerSide.Player2).Piece.Kind;
+            }
             StartPlacement(currentCostForTurn);
         }
 
@@ -464,7 +482,10 @@ namespace Chess.Presentation.Match
                 new DeckPile<Card>(TrialDeck.Create(player2Piece.Kind, config), random),
                 new FixedCostSupply(currentCostForTurn),
                 firstPlayer);
-            match.Start();
+            // エディタのデバッグのウィンドウ (#146) が最初の手札などを指定していれば、その指定で始める (ビルドでは呼び出しごと消える)
+            bool started = false;
+            StartWithDebugOpening(ref started);
+            if (!started) match.Start();
             controller = new MoveController(match);
             cardController = new CardUseController(match);
             RefreshEndTurnButton();
@@ -752,5 +773,19 @@ namespace Chess.Presentation.Match
             }
             handView.Show(hand, usabilities, cardController.SelectedIndex);
         }
+
+        /// <summary>
+        /// 作った試合を、デバッグのウィンドウの指定 (最初の手札と山札の上、#146) で始める 指定がなければ何もしない
+        /// 中身は MatchSession.Debug.cs (エディタだけ) にあり、ビルドでは中身がないので呼び出しごと消える
+        /// </summary>
+        /// <param name="started">指定で始めたら true にする 始めなければ変えない</param>
+        partial void StartWithDebugOpening(ref bool started);
+
+        /// <summary>
+        /// デバッグのウィンドウ (#146) が見つけられるよう、有効な試合の持ち主として覚える・消す
+        /// 中身は MatchSession.Debug.cs (エディタだけ) にあり、ビルドでは呼び出しごと消える
+        /// </summary>
+        /// <param name="active">有効になったら true、無効になったら false</param>
+        partial void SetDebugActive(bool active);
     }
 }

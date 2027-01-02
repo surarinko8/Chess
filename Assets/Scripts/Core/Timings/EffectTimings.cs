@@ -55,6 +55,9 @@ namespace Chess.Core.Timings
             // 続く効果 (#110、docs/decisions/0030) のうち、量を置き換える鉛の足枷は、量を足し引きする処理より前に並べる (docs/decisions/0025 の 2-A)
             // 罠でかかる毒の薔薇の +1 はコストを足すので、置き換える鉛の足枷の後ろに並べる (#134)
             // 手番の始めに働く、罠の次の手番から効く分 (#134) と薬草の干し場の回復 (#137) は、互いの欄を読まないので順に意味はない
+            // 次の手番のコストの「-」(#136) は、「+」を足したあとに引いて 0 で止めるため、NextTurnCostBonusRule の後ろに並べる
+            // 手番の始めに働くもののうち、順に意味があるのはこの「+」と「-」だけ 狼煙のドロー (#136) は効果で引くドローでコストを変える処理が効かず、
+            // 罠の次の手番から効く分 (移動補助カード・移動のコスト) と薬草の干し場の回復とも互いの欄を読まないので、ほかとの順に意味はない
             var rules = new List<TimingRule>
             {
                 new HealCountRule(), new MoveCountRule(), new ForwardDiagonalStepCountRule(), new TurnSpendingCountRule(),
@@ -62,6 +65,7 @@ namespace Chess.Core.Timings
                 new AttackDamageBonusRule(), new AttackDamageReductionRule(), new DamageReductionRule(), new NextTurnCostBonusRule(),
                 new PendingLastingEffectRule(), new MoveLockRule(), new MoveSupportBanRule(), new TrapRule(this),
                 new HealAtTurnStartRule(this),
+                new NextTurnCostPenaltyRule(), new NextTurnDrawRule(), new MatchAttackDamageBonusRule(),
             };
             if (extraRules != null)
             {

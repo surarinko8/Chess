@@ -39,6 +39,9 @@ namespace Chess.Core.Matches
         /// <summary>手札。</summary>
         public IReadOnlyList<TCard> Hand => Cards.Hand;
 
+        /// <summary>捨て札 先頭が一番前に捨てたもの 自分も相手も見られる (公開、ユーザーの判断、#136)</summary>
+        public IReadOnlyList<TCard> Discard => Cards.DiscardPile;
+
         /// <summary>手札の枚数</summary>
         public override int HandCount => Cards.Hand.Count;
 
@@ -111,6 +114,47 @@ namespace Chess.Core.Matches
         internal override void AddCost(int amount)
         {
             Cost.Add(amount);
+        }
+
+        /// <summary>山札の上から数えた位置のカードを、取り出さずに見る</summary>
+        /// <param name="fromTop">上から何枚目か 0 が一番上</param>
+        /// <returns>そのカード 試合のカードの型 (Match の TCard) は Card を継承しているので Card として返せる</returns>
+        internal override Card PeekDeckCard(int fromTop)
+        {
+            return (object)Cards.PeekDeck(fromTop) as Card;
+        }
+
+        /// <summary>捨て札の位置のカードを見る</summary>
+        /// <param name="index">捨て札の位置</param>
+        /// <returns>そのカード</returns>
+        internal override Card GetDiscardCard(int index)
+        {
+            return (object)Cards.DiscardPile[index] as Card;
+        }
+
+        /// <summary>山札の上の count 枚から 1 枚を手札に加え、残りを指定の順で山札の上に戻す</summary>
+        /// <param name="count">見た枚数</param>
+        /// <param name="pick">手札に加えるカードの位置</param>
+        /// <param name="returnOrder">戻す残りのカードの位置を、戻したあとの山札の上から順に並べたもの</param>
+        /// <returns>手札に加えたら true</returns>
+        internal override bool TakeFromDeckTop(int count, int pick, IReadOnlyList<int> returnOrder)
+        {
+            return Cards.TakeFromDeckTop(count, pick, returnOrder);
+        }
+
+        /// <summary>捨て札の位置のカードを手札に加える</summary>
+        /// <param name="index">捨て札の位置</param>
+        /// <returns>手札に加えたら true</returns>
+        internal override bool TakeFromDiscard(int index)
+        {
+            return Cards.TakeFromDiscard(index);
+        }
+
+        /// <summary>この手番に使えるコストを引く 0 より下にはしない</summary>
+        /// <param name="amount">引く量 0 以上</param>
+        internal override void ReduceCost(int amount)
+        {
+            Cost.Reduce(amount);
         }
 
         /// <summary>手札から乱数で選んだ 1 枚を、コストを払わずに捨て札に置く 手札が空なら何もしない</summary>

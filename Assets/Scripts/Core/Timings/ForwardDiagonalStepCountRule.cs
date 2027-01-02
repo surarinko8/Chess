@@ -7,6 +7,7 @@ namespace Chess.Core.Timings
     /// この試合で自分の駒が斜め前に 1 マス動いた回数の欄 (<see cref="Cards.CardPlayer.ForwardDiagonalSteps"/>) を数える処理 (ポーンの軸、行軍の刻み目、#120)
     /// 数えるのはポーンの駒だけ (ユーザーの判断、#120)
     /// 欄 + タイミングの処理の形 (docs/decisions/0025) で、回復した回数 (<see cref="HealCountRule"/>) と同じく既定の一覧に並べる 試合のあいだ戻さない
+    /// この手番の回数 (<see cref="Cards.CardPlayer.ForwardDiagonalStepsThisTurn"/>、槍の隊列、#136) も同じ数え方で数え、こちらは自分のターン開始時に戻す
     /// </summary>
     internal sealed class ForwardDiagonalStepCountRule : TimingRule
     {
@@ -30,6 +31,13 @@ namespace Chess.Core.Timings
             {
                 args.Mover.CountForwardDiagonalStep();
             }
+        }
+
+        /// <summary>手番を始める人の「この手番の回数」(槍の隊列、#136) を 0 に戻す 試合のあいだの回数は戻さない</summary>
+        /// <param name="args">手番を始めるプレイヤー</param>
+        public override void OnTurnStart(TurnTimingArgs args)
+        {
+            args.Player.ResetForwardDiagonalStepsThisTurn();
         }
     }
 }

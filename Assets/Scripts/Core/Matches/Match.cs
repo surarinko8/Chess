@@ -64,6 +64,18 @@ namespace Chess.Core.Matches
         /// <summary>続きの移動のもとになったカード 2 回目のあとにカード効果適用終了時を知らせるのに使う 途中でなければ null</summary>
         private TCard _followUpCard;
 
+        /// <summary>
+        /// 使ったカードの選ぶ段階 (古い地図・拾い物、#136) の途中なら、選ぶ部品 途中でなければ null (docs/decisions/0036)
+        /// 続きの移動と同じく、途中の状態は手番の人だけが持ち、選ぶまで手番を終えられないので試合が持つ
+        /// </summary>
+        private CardChoiceEffect _cardChoice;
+
+        /// <summary>選ぶ段階のもとになったカード 選んだあとにカード効果適用終了時を知らせるのに使う 途中でなければ null</summary>
+        private TCard _cardChoiceCard;
+
+        /// <summary>選ぶ候補の枚数 使ったときに数えたもの (選ぶ途中は山札も捨て札も変わらない) 途中でなければ 0</summary>
+        private int _cardChoiceCount;
+
         /// <summary>盤。駒の位置はここだけが持つ (docs/decisions/0007)。</summary>
         public GameBoard Board { get; }
 
@@ -102,6 +114,21 @@ namespace Chess.Core.Matches
 
         /// <summary>続きの移動のもとになったカード 画面が何を選んでいるかを見せるのに使う 途中でなければ null</summary>
         public TCard FollowUpMoveCard => _followUpCard;
+
+        /// <summary>
+        /// 手番の人が、使ったカードの選ぶ段階 (古い地図・拾い物、#136) の途中か (ユーザーの判断、docs/decisions/0036)
+        /// 途中は、手札に加えるカードを選ぶ (<see cref="TryChooseCard"/>) まで、ほかの操作はできない 選ばずに止める操作はない
+        /// </summary>
+        public bool HasCardChoice => _cardChoice != null;
+
+        /// <summary>選ぶ段階のもとになったカード 画面が何を選んでいるかを見せるのに使う 途中でなければ null</summary>
+        public TCard CardChoiceCard => _cardChoiceCard;
+
+        /// <summary>
+        /// 選ぶ段階で、手札に加えなかった候補の並びも選ぶか (古い地図は true、拾い物は false) 途中でなければ false
+        /// true のときは <see cref="TryChooseCard"/> に戻す順も渡す
+        /// </summary>
+        public bool CardChoiceReordersRest => _cardChoice != null && _cardChoice.ReordersRest;
 
         /// <summary>
         /// 試合を作る。先攻後攻はここで乱数で決まる (Q-06)。手札を配って手番を始めるのは <see cref="Start"/>。
@@ -343,8 +370,8 @@ namespace Chess.Core.Matches
         public void GetMoveOptions(List<MoveOption> results)
         {
             if (results == null) throw new ArgumentNullException(nameof(results));
-            // 続きの移動を選ぶ途中は通常の移動ができないので、行けるマスもない (docs/decisions/0028)
-            if (!IsStarted || IsOver || HasFollowUpMove)
+            // 続きの移動や選ぶ段階の途中は通常の移動ができないので、行けるマスもない (docs/decisions/0028、0036)
+            if (!IsStarted || IsOver || HasFollowUpMove || HasCardChoice)
             {
                 results.Clear();
                 return;
@@ -477,8 +504,8 @@ namespace Chess.Core.Matches
         {
             if (card == null) throw new ArgumentNullException(nameof(card));
             if (results == null) throw new ArgumentNullException(nameof(results));
-            // 続きの移動を選ぶ途中はカードを使えないので、候補も出さない (docs/decisions/0028)
-            if (!IsStarted || IsOver || HasFollowUpMove || !card.UsesDestination)
+            // 続きの移動や選ぶ段階の途中はカードを使えないので、候補も出さない (docs/decisions/0028、0036)
+            if (!IsStarted || IsOver || HasFollowUpMove || HasCardChoice || !card.UsesDestination)
             {
                 results.Clear();
                 return;
@@ -639,6 +666,77 @@ namespace Chess.Core.Matches
         }
 
         /// <summary>
+        /// 選ぶ段階 (古い地図・拾い物、#136) の候補のカードを、呼び出し側のバッファに書く (docs/decisions/0036) 状態は変えない
+        /// 古い地図はデッキの上から順 (先頭が一番上)、拾い物は捨て札の順 (先頭が一番前に捨てたもの、使った拾い物自身は含めない)
+        /// 選ぶ段階の途中でなければ空にする
+        /// </summary>
+        /// <param name="results">結果の書き込み先 最初に空にしてから書く</param>
+        /// <exception cref="ArgumentNullException"><paramref name="results"/> が null のとき</exception>
+        public void GetCardChoiceCandidates(List<TCard> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            results.Clear();
+            if (!IsStarted || IsOver || !HasCardChoice)
+            {
+                return;
+            }
+            var player = GetPlayer(ActivePlayer);
+            for (var i = 0; i < _cardChoiceCount; i++)
+            {
+                // 候補は山札か捨て札にある手札の型のカードなので、そのまま手札の型に戻せる
+                results.Add((TCard)_cardChoice.GetCandidate(player, i));
+            }
+        }
+
+        /// <summary>
+        /// 選ぶ段階 (古い地図・拾い物、#136) で、手札に加えるカードを選ぶ (docs/decisions/0036) 選んだら選ぶ段階は終わり、カード効果適用終了時を知らせる
+        /// コストは払わない (カードのコストは使ったときに払っている) 加えるのは「引く」ではないので、ドロー時は通らず、ドローの回数にも数えない
+        /// </summary>
+        /// <param name="actor">操作した人</param>
+        /// <param name="pick">手札に加える候補の位置 (<see cref="GetCardChoiceCandidates"/> の添え字)</param>
+        /// <param name="returnOrder">
+        /// <see cref="CardChoiceReordersRest"/> が true のとき (古い地図)、手札に加えなかった候補の位置を、戻したあとのデッキの上から順に並べたもの pick を除いた位置をちょうど 1 回ずつ含む
+        /// 候補が 1 枚 (残りがない) なら null も空の一覧と同じに受ける 候補が 2 枚以上で null なら正しくない選び方
+        /// false のとき (拾い物) は null か空
+        /// </param>
+        /// <returns>
+        /// 結果 成功以外では手札・山札・捨て札は変わらず、選ぶ途中のまま 選び方が正しくなければ <see cref="MatchActionResult.CannotApply"/>、
+        /// 途中でなければ <see cref="MatchActionResult.NoCardChoice"/>
+        /// </returns>
+        /// <exception cref="InvalidOperationException"><see cref="Start"/> の前に呼んだとき 手札が上限で加えられなかったとき (起きてはいけない状態)</exception>
+        public MatchActionResult TryChooseCard(PlayerSide actor, int pick, IReadOnlyList<int> returnOrder = null)
+        {
+            var refusal = CheckActor(actor);
+            if (refusal != MatchActionResult.Success)
+            {
+                return refusal;
+            }
+            if (!HasCardChoice)
+            {
+                return MatchActionResult.NoCardChoice;
+            }
+            if (!_cardChoice.IsValidChoice(_cardChoiceCount, pick, returnOrder))
+            {
+                return MatchActionResult.CannotApply;
+            }
+            var player = GetPlayer(actor);
+            // 使ったカードを先に捨て札に置いてから選ぶ段階に入り、選ぶ途中はほかの操作ができないので、手札は上限より少ないはず
+            // 加えられなかったら試合の状態が崩れているので、黙って続けずに止める
+            if (!_cardChoice.Take(player, _cardChoiceCount, pick, returnOrder))
+            {
+                throw new InvalidOperationException("選ぶ段階で手札が上限になっていて、選んだカードを手札に加えられない");
+            }
+            var card = _cardChoiceCard;
+            // 知らせる処理から試合を読んでも途中に見えないよう、先に途中の状態を消す
+            _cardChoice = null;
+            _cardChoiceCard = null;
+            _cardChoiceCount = 0;
+            _timings.RaiseCardEffectEnd(player, card);
+            RaiseMatchEndIfOver();
+            return MatchActionResult.Success;
+        }
+
+        /// <summary>
         /// 手番の人がカードを使う場面を、試合のタイミングにつないで作る
         /// 効果の部品が使った人と相手の手札・山札・コストに触れられるよう、両者の状態を入れる (docs/decisions/0024)
         /// 部品のダメージと回復と移動がタイミングを通るよう、タイミングにつなぐ (docs/decisions/0025)
@@ -684,6 +782,15 @@ namespace Chess.Core.Matches
                     {
                         _followUpMove = context.FollowUpMove;
                         _followUpCard = card;
+                        return MatchActionResult.Success;
+                    }
+                    // 選ぶ部品が候補を記録していれば、選ぶ段階の途中にする (ユーザーの判断、docs/decisions/0036)
+                    // 選んで手札に加えるまでがカードの効果なので、カード効果適用終了時は選んだあとに知らせる
+                    if (context.CardChoice != null && !IsOver)
+                    {
+                        _cardChoice = context.CardChoice;
+                        _cardChoiceCard = card;
+                        _cardChoiceCount = context.CardChoiceCount;
                         return MatchActionResult.Success;
                     }
                     _timings.RaiseCardEffectEnd(player, card);
@@ -757,7 +864,7 @@ namespace Chess.Core.Matches
         }
 
         /// <summary>
-        /// 移動・ドロー・カードの使用・手番の終了をしてよいかを確かめる 続きの移動を選ぶ途中は、これらの操作を断る (ユーザーの判断、docs/decisions/0028)
+        /// 移動・ドロー・カードの使用・手番の終了をしてよいかを確かめる 続きの移動を選ぶ途中と、使ったカードの選ぶ段階の途中は、これらの操作を断る (ユーザーの判断、docs/decisions/0028、0036)
         /// </summary>
         /// <param name="actor">操作した人</param>
         /// <returns>してよければ <see cref="MatchActionResult.Success"/>、だめなら断る理由</returns>
@@ -769,7 +876,12 @@ namespace Chess.Core.Matches
             {
                 return refusal;
             }
-            return HasFollowUpMove ? MatchActionResult.FollowUpMovePending : MatchActionResult.Success;
+            if (HasFollowUpMove)
+            {
+                return MatchActionResult.FollowUpMovePending;
+            }
+            // 選ぶ段階の途中も、選ぶまでほかの操作はできない (ユーザーの判断、docs/decisions/0036)
+            return HasCardChoice ? MatchActionResult.CardChoicePending : MatchActionResult.Success;
         }
 
         /// <summary>操作してよいかを確かめる。試合の終わりを手番より先に見る (終わったあとは誰の操作も断るため)。</summary>

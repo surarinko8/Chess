@@ -25,6 +25,10 @@ namespace Chess.Presentation.Board
         [SerializeField]
         private float obliquePitch = CameraViewSet.ObliquePitch;
 
+        /// <summary>斜め見下ろしのときの、水平に回す角度 (度)。0 で +Z 方向 (1P)、180 で反対側から見る (2P、Issue #145)</summary>
+        [SerializeField]
+        private float obliqueYaw;
+
         /// <summary>真上のときのカメラの位置。この既定値もセットアップが上書きする。</summary>
         [SerializeField]
         private Vector3 topDownPosition = new Vector3(4.375f, 16f, 4.375f);
@@ -32,6 +36,10 @@ namespace Chess.Presentation.Board
         /// <summary>真上のときの、下を向く角度 (度)。</summary>
         [SerializeField]
         private float topDownPitch = 90f;
+
+        /// <summary>真上のときの、水平に回す角度 (度)。2P のカメラでは 180 になり、画面の上が 2P から見て奥になる</summary>
+        [SerializeField]
+        private float topDownYaw;
 
         /// <summary>切り替えにかける秒数。</summary>
         [SerializeField]
@@ -69,8 +77,10 @@ namespace Chess.Presentation.Board
             CameraPose topDown = views.Get(CameraViewKind.TopDown);
             obliquePosition = new Vector3(oblique.X, oblique.Y, oblique.Z);
             obliquePitch = oblique.Pitch;
+            obliqueYaw = oblique.Yaw;
             topDownPosition = new Vector3(topDown.X, topDown.Y, topDown.Z);
             topDownPitch = topDown.Pitch;
+            topDownYaw = topDown.Yaw;
         }
 
         /// <summary>視点を滑らかに切り替える。切り替えの途中なら、今の位置から新しい先へ向かう。</summary>
@@ -133,8 +143,8 @@ namespace Chess.Presentation.Board
         private CameraPose GetPose(CameraViewKind view)
         {
             return view == CameraViewKind.TopDown
-                ? new CameraPose(topDownPosition.x, topDownPosition.y, topDownPosition.z, topDownPitch, 0f)
-                : new CameraPose(obliquePosition.x, obliquePosition.y, obliquePosition.z, obliquePitch, 0f);
+                ? new CameraPose(topDownPosition.x, topDownPosition.y, topDownPosition.z, topDownPitch, topDownYaw)
+                : new CameraPose(obliquePosition.x, obliquePosition.y, obliquePosition.z, obliquePitch, obliqueYaw);
         }
 
         /// <summary>切り替えの始点にする、今の視点を返す。一度も反映していなければ Transform から作る。</summary>

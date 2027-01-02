@@ -123,9 +123,12 @@ namespace Chess.Presentation.Match
         [SerializeField]
         private string selectSceneName = "PieceSelect";
 
-        /// <summary>視点を切り替えるカメラ。null なら視点は切り替えない。</summary>
+        /// <summary>
+        /// 1P 用・2P 用のカメラを切り替え、視点 (斜め・真上) も切り替える (Issue #41、#145)。null なら視点は切り替えない
+        /// 交互操作モード (<see cref="MatchSetup.AlternatingMode"/>、開発用) のときは、手番の人 (初期配置では置く人) のカメラを映す (docs/decisions/0038)
+        /// </summary>
         [SerializeField]
-        private CameraRig cameraRig;
+        private CameraSwitcher cameraSwitcher;
 
         /// <summary>
         /// Play の開始時に、初期配置から始めるか (Issue #54)。false なら、従来どおりサンプルの盤面で始める。
@@ -488,7 +491,8 @@ namespace Chess.Presentation.Match
             RefreshHud();
             RefreshHand();
             RefreshResult();
-            if (cameraRig != null) cameraRig.SnapTo(CameraViewKind.Oblique);
+            // 始めは操作する人のカメラで、斜め見下ろしにする (補間せずにすぐ)
+            if (cameraSwitcher != null) cameraSwitcher.Show(ViewerOf(ActivePlayer), CameraViewKind.Oblique, true);
             if (boardView != null) boardView.Show(board, firstPlayer);
             if (boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
@@ -536,6 +540,8 @@ namespace Chess.Presentation.Match
                 StartMatch(GameConfig.Standard, placingPlayer1Piece, placingPlayer2Piece);
             }
             RefreshHighlight();
+            // 次に置く人が替わるので、その人のカメラにする (配置が済んだときは、先攻の人)
+            RefreshCamera();
         }
 
         /// <summary>操作の結果を表示に反映する。</summary>
@@ -569,13 +575,29 @@ namespace Chess.Presentation.Match
         }
 
         /// <summary>
-        /// 移動モードなら真上、そうでなければ斜め見下ろしにする。移動モードの状態から決めるので、
-        /// コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)。
+        /// 操作する人のカメラ (<see cref="ViewerOf"/>) に切り替え、移動モードなら真上、そうでなければ斜め見下ろしにする
+        /// 移動モードの状態から決めるので、コスト不足や動けない駒で移動モードに入らなかったときは、視点は変わらない (CameraRig は同じ視点への指定を無視する)
+        /// 手番や初期配置の人が替わったときは、新しいカメラをすぐ映す (引き渡しの画面はない、docs/decisions/0038)
+        /// 呼ぶのは操作・手番・配置が変わったときだけで、毎フレームは呼ばない
         /// </summary>
         private void RefreshCamera()
         {
-            if (cameraRig == null || !topDownInMoveMode) return;
-            cameraRig.SetView(controller.IsMoveMode ? CameraViewKind.TopDown : CameraViewKind.Oblique);
+            if (cameraSwitcher == null) return;
+            bool topDown = topDownInMoveMode && controller != null && controller.IsMoveMode;
+            cameraSwitcher.Show(ViewerOf(ActivePlayer), topDown ? CameraViewKind.TopDown : CameraViewKind.Oblique, false);
+        }
+
+        /// <summary>
+        /// 映す人を決める。交互操作モードのチェックボックスがオンで、エディタか開発用ビルドのときは操作する人、そうでなければ 1P
+        /// 設定がない (<see cref="matchSetup"/> が null) ときはオンとして扱う (既定がオン)
+        /// </summary>
+        /// <param name="activePlayer">操作する人</param>
+        /// <returns>映す人</returns>
+        private PlayerSide ViewerOf(PlayerSide activePlayer)
+        {
+            bool setting = matchSetup == null || matchSetup.AlternatingMode;
+            bool development = Application.isEditor || Debug.isDebugBuild;
+            return ViewpointRule.ViewerFor(ViewpointRule.IsAlternating(setting, development), activePlayer);
         }
 
         /// <summary>移動モードなら強調表示を出し、そうでなければ消す。</summary>

@@ -5,6 +5,7 @@ Assets/Scenes/Review/BoardInsufficientCost.unity
 Assets/Scenes/Review/BoardOblique.unity
 Assets/Scenes/Review/BoardPlacement.unity
 Assets/Scenes/Review/BoardObliquePlayer2First.unity
+Assets/Scenes/Review/BoardObliquePlayer2Turn.unity
 Assets/Scenes/Review/BoardPlacementPlayer2First.unity
 Assets/Scenes/Review/BoardMoveCostMixed.unity
 Assets/Scenes/Review/BoardResultDefeat.unity

@@ -97,6 +97,8 @@ namespace Chess.Core.Tests.Cards
                 // 攻撃・回復などの採用カード (#137)
                 CardCatalog.CommonFourWinds, CardCatalog.CommonFallingStar, CardCatalog.CommonMorningFog,
                 CardCatalog.CommonFieldKitchen, CardCatalog.CommonHerbDrying,
+                // 女王の錠前 (#141)
+                CardCatalog.QueenPadlock,
             }));
         }
 

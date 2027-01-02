@@ -147,6 +147,9 @@ namespace Chess.Core.Cards
         /// <summary>鴉の密書 (クイーン・特殊・コスト 3) 相手の手札からランダムに 1 枚を捨て札にする</summary>
         public const string QueenRavenLetter = "queen-raven-letter";
 
+        /// <summary>女王の錠前 (クイーン・特殊・コスト 4) 相手の次の手番、相手は移動補助カードを使えない (#141、続く効果 MoveSupportBan の欄を使う)</summary>
+        public const string QueenPadlock = "queen-padlock";
+
         /// <summary>行軍の刻み目 (ポーン・攻撃・コスト 3) 前方 1 マスの横 3 マスにダメージ、ダメージはこの試合で斜め前に 1 マス動いた回数と同じ (最大 8)</summary>
         public const string PawnMarchTally = "pawn-march-tally";
 
@@ -384,6 +387,11 @@ namespace Chess.Core.Cards
                     new CleanseEffect(), new DrawEffect(1),
                 }),
                 [QueenRavenLetter] = new SpecialCard("鴉の密書", 3, DeckType.Queen, new CardEffect[] { new DiscardRandomEffect() }),
+                // 相手の欄に書く 「次の手番まで」は使ったときから (docs/decisions/0030) 効かせて戻すのは MoveSupportBanRule
+                [QueenPadlock] = new SpecialCard("女王の錠前", 4, DeckType.Queen, new CardEffect[]
+                {
+                    new AddLastingEffect(LastingEffectKind.MoveSupportBan, 1, LastingEffectTarget.Opponent),
+                }),
 
                 // 罠のカード (#134) 部品は置き場に置くだけで、発動させて期限で取り除くのはタイミングの既定の処理 (TrapRule、docs/decisions/0033)
                 // 止まった人にかける効果は続く効果の欄に書く くくり罠はすぐ効き、落とし穴と毒の薔薇は止まった人のその次の手番に効く (ユーザーの判断)

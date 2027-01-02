@@ -15,3 +15,5 @@ Assets/Scenes/Review/PieceSelectChosen.unity
 Assets/Scenes/Review/BoardHandHover.unity
 Assets/Scenes/Review/BoardHandAttackRange.unity
 Assets/Scenes/Review/BoardHandHealConfirm.unity
+Assets/Scenes/Review/BoardHandMoveCandidates.unity
+Assets/Scenes/Review/BoardHandFollowUp.unity

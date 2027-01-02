@@ -55,8 +55,11 @@ namespace Chess.Presentation.Match
         /// <summary>コストが足りないカードを使おうとしたときのメッセージ 移動のコスト不足 (Issue #25) に文言をそろえた</summary>
         private const string CardInsufficientCostMessage = "コストが不足していて、使用できません";
 
-        /// <summary>行き先を選ぶ移動補助カードを使おうとしたときのメッセージ 行き先の選び方は別の Issue で作る (#26 のユーザーの判断) 文言は仮</summary>
-        private const string CardNeedsDestinationMessage = "移動補助カードの行き先の選び方は、まだ使えません";
+        /// <summary>行き先を選ぶ段階に入ったときのメッセージ (#130) 文言は仮</summary>
+        private const string CardNeedsDestinationMessage = "行き先のマスを選んでください";
+
+        /// <summary>千鳥足の行軍の 1 回目のあとに出すメッセージ (#130) 文言は仮</summary>
+        private const string FollowUpMessage = "もう一度動けます";
 
         /// <summary>効果を与えられないカードを使おうとしたときのメッセージ 文言は仮</summary>
         private const string CardCannotApplyMessage = "今はこのカードを使えません";
@@ -213,6 +216,10 @@ namespace Chess.Presentation.Match
         public IReadOnlyList<Card> ActiveHand =>
             match != null ? (IReadOnlyList<Card>)match.GetPlayer(match.ActivePlayer).Hand : System.Array.Empty<Card>();
 
+        /// <summary>光らせている行き先の候補 (移動補助カードの候補か、千鳥足の行軍の 2 回目の候補) 撮影のプレビューが、候補のマスを選ぶのに使う 候補がなければ空</summary>
+        public IReadOnlyList<BoardPosition> DestinationPositions =>
+            cardController != null ? cardController.DestinationPositions : System.Array.Empty<BoardPosition>();
+
         /// <summary>操作するプレイヤー。初期配置の間は次に置く人、試合が始まったら手番の人。<see cref="StartSession()"/> の前は 1P。</summary>
         public PlayerSide ActivePlayer =>
             placement != null ? placement.CurrentPlayer : match != null ? match.ActivePlayer : PlayerSide.Player1;
@@ -246,6 +253,8 @@ namespace Chess.Presentation.Match
                 handView.DragStarted += OnCardDragStarted;
                 handView.DragEnded += OnCardDragEnded;
                 handView.UseRequested += RequestCardUse;
+                handView.StopRequested += StopFollowUp;
+                handView.BackRequested += BackFromDestination;
             }
             if (board != null && boardInput != null) boardInput.Configure(this, board.Width, board.Height);
         }
@@ -267,6 +276,8 @@ namespace Chess.Presentation.Match
                 handView.DragStarted -= OnCardDragStarted;
                 handView.DragEnded -= OnCardDragEnded;
                 handView.UseRequested -= RequestCardUse;
+                handView.StopRequested -= StopFollowUp;
+                handView.BackRequested -= BackFromDestination;
             }
         }
 
@@ -279,7 +290,8 @@ namespace Chess.Presentation.Match
         {
             if (match == null || controller == null) return;
             // 確認の途中は幕でボタンを押せないが、念のため確認の答えを待つ
-            if (IsConfirming) return;
+            // 続きの移動を選ぶ途中は、手番を終えられない (Core も断る、docs/decisions/0028)
+            if (IsConfirming || IsFollowingUp || IsChoosingDestination) return;
             if (match.EndTurn(match.ActivePlayer) != MatchActionResult.Success) return;
 
             // 前の手番の選択が残ると、新しい手番の人に相手の駒の移動先や手札の選びが見えてしまうので、ここで消す
@@ -361,7 +373,9 @@ namespace Chess.Presentation.Match
         private void RefreshEndTurnButton()
         {
             if (endTurnButton == null) return;
-            endTurnButton.interactable = match != null && match.IsStarted && !match.IsOver;
+            // 続きの移動 (千鳥足の行軍の 2 回目) を選ぶ間は押せない (docs/decisions/0028)
+            // 行き先を選ぶ段階も、戻るか決めるまで押せない (docs/decisions/0035)
+            endTurnButton.interactable = match != null && match.IsStarted && !match.IsOver && !match.HasFollowUpMove && !IsChoosingDestination;
         }
 
         /// <summary>インスペクターで設定した 1 ターンのコストで、試合を始める。</summary>
@@ -433,11 +447,23 @@ namespace Chess.Presentation.Match
         /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
         public void StartSession(int costForTurn, System.Random firstPlayerRandom)
         {
+            StartSession(costForTurn, firstPlayerRandom, PieceKind.Knight, PieceKind.Queen);
+        }
+
+        /// <summary>
+        /// サンプルの盤面を、駒の種類を指定して作り、試合を始める (撮影のプレビューが、ポーンの手札 (千鳥足の行軍) を出すために使う)
+        /// </summary>
+        /// <param name="costForTurn">1ターンのコストの量。0 以上。</param>
+        /// <param name="firstPlayerRandom">白黒の割り当てに使う乱数。null なら実行ごとに違う乱数を使う。</param>
+        /// <param name="player1Kind">1P の駒の種類。</param>
+        /// <param name="player2Kind">2P の駒の種類。</param>
+        public void StartSession(int costForTurn, System.Random firstPlayerRandom, PieceKind player1Kind, PieceKind player2Kind)
+        {
             // 白黒 (先攻) は試合を始める前に乱数 (Q-06) で決める (#104)
             firstPlayer = TurnOrder.ChooseFirstPlayer(firstPlayerRandom ?? new System.Random());
             shuffleRandom = firstPlayerRandom;
             GameConfig config = GameConfig.Standard;
-            board = SampleBoard.Create(config, out Piece player1Piece, out Piece player2Piece);
+            board = SampleBoard.Create(config, player1Kind, player2Kind, out Piece player1Piece, out Piece player2Piece);
             placement = null;
             currentCostForTurn = costForTurn;
             StartMatch(config, player1Piece, player2Piece);
@@ -505,6 +531,18 @@ namespace Chess.Presentation.Match
             if (controller == null) return;
             // 結果を出している間と、確認の答えを待つ間は盤を操作させない
             if (match.IsOver || IsConfirming) return;
+            // 続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中は、候補のマス以外の操作を受け付けない (docs/decisions/0028)
+            if (IsFollowingUp)
+            {
+                if (cardController.IsDestination(position)) ApplyCardStep(cardController.SelectDestination(position));
+                return;
+            }
+            // 行き先を選ぶ段階は、光ったマスだけ受け付けて、そこへ使う 候補以外のマスでは選びを解かない (戻るのは右クリックか「戻る」、#130、docs/decisions/0035)
+            if (IsChoosingDestination)
+            {
+                if (cardController.IsDestination(position)) ApplyCardStep(cardController.SelectDestination(position));
+                return;
+            }
             // カードを選んでいるときに盤を選んだら、カードの選びを解く そのまま移動の操作に渡すので、自分の駒なら移動モードに入る
             CancelCardSelectionQuietly();
             Apply(controller.SelectSquare(position));
@@ -513,7 +551,13 @@ namespace Chess.Presentation.Match
         /// <summary>盤の外が選ばれたとき。移動モードを抜け、メッセージも消す (Cancelled のときと同じ)。</summary>
         public void OnSelectionCleared()
         {
-            if (placement != null || controller == null || match.IsOver || IsConfirming) return;
+            if (placement != null || controller == null || match.IsOver || IsConfirming || IsFollowingUp) return;
+            // 行き先を選ぶ段階の右クリックは、取り消して手札の段階に戻る
+            if (IsChoosingDestination)
+            {
+                BackFromDestination();
+                return;
+            }
             controller.Cancel();
             CancelCardSelectionQuietly();
             if (messageView != null) messageView.Hide();
@@ -575,7 +619,9 @@ namespace Chess.Presentation.Match
         private void RefreshCamera()
         {
             if (cameraRig == null || !topDownInMoveMode) return;
-            cameraRig.SetView(controller.IsMoveMode ? CameraViewKind.TopDown : CameraViewKind.Oblique);
+            // 移動モードと、行き先を選ぶ段階 (続きの移動を選ぶ途中も) は真上、それ以外は斜め (docs/decisions/0035)
+            bool topDown = controller.IsMoveMode || IsChoosingDestination || IsFollowingUp;
+            cameraRig.SetView(topDown ? CameraViewKind.TopDown : CameraViewKind.Oblique);
         }
 
         /// <summary>移動モードなら強調表示を出し、そうでなければ消す。</summary>
@@ -589,6 +635,11 @@ namespace Chess.Presentation.Match
             else if (controller != null && controller.IsMoveMode)
             {
                 highlightView.Show(controller.SelectedPosition, controller.MoveSquares);
+            }
+            else if (cardController != null && cardController.DestinationPositions.Count > 0)
+            {
+                // 選んだ移動補助カードの行き先の候補と、千鳥足の行軍の 2 回目の候補 (#130) 候補は Core が求めたもの
+                highlightView.ShowDestinations(cardController.DestinationPositions);
             }
             else if (cardController != null && cardController.RangePositions.Count > 0)
             {
@@ -604,6 +655,12 @@ namespace Chess.Presentation.Match
         /// <summary>使う前の確認の答えを待っているか</summary>
         private bool IsConfirming => cardController != null && cardController.IsConfirming;
 
+        /// <summary>行き先を選ぶ段階か (カードを使うことと行き先を選ぶことは別の段階、docs/decisions/0035)</summary>
+        private bool IsChoosingDestination => cardController != null && cardController.IsChoosingDestination;
+
+        /// <summary>続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中か 途中はほかの操作を受け付けない (docs/decisions/0028)</summary>
+        private bool IsFollowingUp => cardController != null && cardController.IsFollowingUp;
+
         /// <summary>
         /// 手札のカードを選ぶ (飛び出したカードのクリック、#22 のコメントの「使用カードの選択」) 選んでいるカードなら選びを解く
         /// 攻撃カードなら範囲を盤上に出す 撮影のプレビューも、実際の操作と同じくこれで選ぶ
@@ -611,7 +668,7 @@ namespace Chess.Presentation.Match
         /// <param name="index">手番の人の手札の添え字</param>
         public void SelectHandCard(int index)
         {
-            if (cardController == null || match.IsOver || IsConfirming) return;
+            if (cardController == null || match.IsOver || IsConfirming || IsFollowingUp || IsChoosingDestination) return;
             // 移動モードとカードの選びは同時に持たない (盤の強調表示が 1 つだけなので)
             CancelMoveMode();
             ApplyCardStep(cardController.Toggle(index));
@@ -624,10 +681,30 @@ namespace Chess.Presentation.Match
             ApplyCardStep(cardController.RequestUse());
         }
 
+        /// <summary>行き先を選ぶ段階を取り消して、手札の段階に戻る (「戻る」ボタン、#130、docs/decisions/0035) 何も使っていないので、視点も戻る</summary>
+        public void BackFromDestination()
+        {
+            if (cardController == null || match.IsOver) return;
+            ApplyCardStep(cardController.BackToSelecting());
+        }
+
+        /// <summary>続きの移動 (千鳥足の行軍の 2 回目) をせずに止める (「ここで止める」ボタン、#130)</summary>
+        public void StopFollowUp()
+        {
+            if (cardController == null || match.IsOver) return;
+            ApplyCardStep(cardController.StopFollowUp());
+        }
+
         /// <summary>カードの選びを解く (カードの右クリック) 確認の途中は何もしない (確認の「いいえ」で閉じる)</summary>
         private void CancelCardSelection()
         {
             if (cardController == null || IsConfirming) return;
+            // 行き先を選ぶ段階の右クリックは、選びを解かずに手札の段階に戻る
+            if (IsChoosingDestination)
+            {
+                BackFromDestination();
+                return;
+            }
             cardController.Cancel();
             RefreshHand();
             RefreshHighlight();
@@ -639,17 +716,20 @@ namespace Chess.Presentation.Match
         /// <param name="index">手番の人の手札の添え字</param>
         private void OnCardDragStarted(int index)
         {
-            if (cardController == null || match.IsOver || IsConfirming) return;
+            if (cardController == null || match.IsOver || IsConfirming || IsFollowingUp || IsChoosingDestination) return;
             CancelMoveMode();
             ApplyCardStep(cardController.Select(index));
         }
 
-        /// <summary>ドラッグしたカードが落とされたとき 帯より上なら使い、帯の中なら選びを解く (#26 のユーザーの判断)</summary>
+        /// <summary>
+        /// ドラッグしたカードが落とされたとき 帯より上なら使い、帯の中なら選びを解く (#26 のユーザーの判断)
+        /// 行き先を選ぶカードは、使うと行き先を選ぶ段階に入る 落とした位置は行き先に使わない (#130、docs/decisions/0035)
+        /// </summary>
         /// <param name="index">手番の人の手札の添え字</param>
         /// <param name="use">帯より上に落とされたか</param>
         private void OnCardDragEnded(int index, bool use)
         {
-            if (cardController == null || match.IsOver || IsConfirming) return;
+            if (cardController == null || match.IsOver || IsConfirming || IsChoosingDestination) return;
             if (use && cardController.SelectedIndex == index)
             {
                 ApplyCardStep(cardController.RequestUse());
@@ -675,12 +755,22 @@ namespace Chess.Presentation.Match
             switch (step)
             {
                 case CardUseStep.Used:
-                    // 手札・コスト・体力・駒の位置 (入れ替えの仮面) が変わったので、盤と HUD と結果を直す
+                case CardUseStep.FollowUpPending:
+                    // 手札・コスト・体力・駒の位置 (移動補助カード) が変わったので、盤と HUD と結果を直す
                     if (boardView != null) boardView.Show(board, firstPlayer);
-                    if (messageView != null) messageView.Hide();
+                    if (messageView != null)
+                    {
+                        // 続きの移動を選ぶ途中は、何を選ぶかを知らせる (#130)
+                        if (step == CardUseStep.FollowUpPending) messageView.Show(FollowUpMessage, messageSeconds);
+                        else messageView.Hide();
+                    }
                     RefreshEndTurnButton();
                     RefreshHud();
                     RefreshResult();
+                    break;
+                case CardUseStep.ChoosingDestination:
+                    // 行き先を選ぶ段階に入った まだ使っていない 候補は強調表示で、視点は RefreshCamera が真上にする
+                    if (messageView != null) messageView.Show(CardNeedsDestinationMessage, messageSeconds);
                     break;
                 case CardUseStep.NeedsConfirmation:
                     // 確認を出す場所がなければ、確認なしで使う (満タンでも使える、#21)
@@ -701,6 +791,7 @@ namespace Chess.Presentation.Match
             }
             RefreshHand();
             RefreshHighlight();
+            RefreshEndTurnButton();
             RefreshCamera();
         }
 
@@ -712,7 +803,6 @@ namespace Chess.Presentation.Match
             switch (usability)
             {
                 case CardUsability.NotEnoughCost: messageView.Show(CardInsufficientCostMessage, messageSeconds); break;
-                case CardUsability.NeedsDestination: messageView.Show(CardNeedsDestinationMessage, messageSeconds); break;
                 case CardUsability.CannotApply: messageView.Show(CardCannotApplyMessage, messageSeconds); break;
             }
         }
@@ -751,6 +841,9 @@ namespace Chess.Presentation.Match
                 usabilities.Add(cardController.GetUsability(i));
             }
             handView.Show(hand, usabilities, cardController.SelectedIndex);
+            // 続きの移動を選ぶ間だけ「ここで止める」を出す (#130)
+            handView.SetFollowUp(cardController.IsFollowingUp);
+            handView.SetChoosingDestination(cardController.IsChoosingDestination);
         }
     }
 }

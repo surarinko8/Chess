@@ -53,6 +53,13 @@ namespace Chess.Presentation.Board
         private Material rangeMaterial;
 
         /// <summary>
+        /// 移動補助カードの行き先の候補のマスに重ねる板のマテリアル (Okabe-Ito の Bluish green #009E73、半透明、Issue #130)
+        /// 移動の青・攻撃の範囲の朱色と色相の離れた青緑にした 候補は「選べるマス」なので、どちらとも見分けられるようにする 黄色 (#F0E442) は明るいマスに溶け込むのでやめた
+        /// </summary>
+        [SerializeField]
+        private Material destinationMaterial;
+
+        /// <summary>
         /// 板を盤の上面 (Y=0) からどれだけ浮かせるか。同じ高さだと盤の面と重なってちらつく (Z ファイティング) ため。
         /// </summary>
         [SerializeField]
@@ -167,6 +174,20 @@ namespace Chess.Presentation.Board
             for (int i = 0; i < rangePositions.Count; i++)
             {
                 Enable(rangePositions[i], rangeMaterial);
+            }
+        }
+
+        /// <summary>
+        /// 移動補助カードの行き先の候補のマスだけを、候補の色で強調表示する (Issue #130) 候補は Core が求めたものを渡されるだけで、ここでは判断しない
+        /// 千鳥足の行軍の 2 回目の候補にも使う 今の表示は置き換える 盤の外のマスは無視する
+        /// </summary>
+        /// <param name="destinationPositions">行き先の候補のマス</param>
+        public void ShowDestinations(IReadOnlyList<BoardPosition> destinationPositions)
+        {
+            Hide();
+            for (int i = 0; i < destinationPositions.Count; i++)
+            {
+                Enable(destinationPositions[i], destinationMaterial);
             }
         }
 

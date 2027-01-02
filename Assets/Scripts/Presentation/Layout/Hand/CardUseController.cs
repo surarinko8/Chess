@@ -15,7 +15,9 @@ namespace Chess.Presentation.Layout
     /// 盤・手札・コストを直接触らず、試合 (<see cref="Match{TCard}"/>) を通して使えるかを確かめ、使う (docs/decisions/0019)
     /// 使えるか・効果がないか・範囲の判定は Core に任せ、ここが持つのは「どのカードを選んでいるか」「確認の途中か」という操作の状態と、その遷移だけ
     /// 選べるのは手番の人の手札だけで、手番が替わったら前の選びは使わない
-    /// 行き先を選ぶ移動補助カードは別の Issue で扱うので、ここでは使えないカードとして扱う (#26 のユーザーの判断)
+    /// 行き先を選ぶ移動補助カード (#130) は、選んで使用すると行き先を選ぶ段階 (<see cref="CardUsePhase.ChoosingDestination"/>) に入り、
+    /// 候補のマス (<see cref="DestinationPositions"/>) を選ぶと (<see cref="SelectDestination"/>) そこへ使う 段階の間は何も使っておらず、<see cref="BackToSelecting"/> で戻れる (docs/decisions/0035)
+    /// 千鳥足の行軍は 1 回目のあと続きの移動を選ぶ途中 (<see cref="IsFollowingUp"/>) になり、2 回目の候補を選ぶか <see cref="StopFollowUp"/> で止めるまで、ほかの操作は受け付けない (docs/decisions/0028)
     /// UnityEngine を使わないので、Tools/Presentation.Layout.Tests で Unity を起動せずにテストできる (docs/decisions/0010)
     /// </para>
     /// </summary>
@@ -30,8 +32,26 @@ namespace Chess.Presentation.Layout
         /// <summary>範囲の読み取り専用の包み 外へ出す用に 1 つだけ作り、バッファの変更がそのまま見える</summary>
         private readonly IReadOnlyList<BoardPosition> rangePositionsView;
 
+        /// <summary>選んでいる移動補助カードの行き先の候補 使い回す (docs/decisions/0016) 行き先を選ぶカードを選んでいないときは空</summary>
+        private readonly List<BoardPosition> destinationPositions = new List<BoardPosition>();
+
+        /// <summary>続きの移動 (千鳥足の行軍の 2 回目) の候補 使い回す 続きの移動を選ぶ途中でないときは空</summary>
+        private readonly List<BoardPosition> followUpPositions = new List<BoardPosition>();
+
+        /// <summary>候補の読み取り専用の包み 外へ出す用に 1 つだけ作る</summary>
+        private readonly IReadOnlyList<BoardPosition> destinationPositionsView;
+
+        /// <summary>続きの移動の候補の読み取り専用の包み</summary>
+        private readonly IReadOnlyList<BoardPosition> followUpPositionsView;
+
         /// <summary>選んだときの手番の人 手番が替わったあとに前の選びを使わないために覚えておく</summary>
         private PlayerSide selectedSide;
+
+        /// <summary>今の段階 行き先を選ぶ段階の間は、ほかのカードを選べず、使用も受け付けない</summary>
+        public CardUsePhase Phase { get; private set; } = CardUsePhase.Selecting;
+
+        /// <summary>行き先を選ぶ段階か (千鳥足の行軍の続きを選ぶ途中は含まない <see cref="IsFollowingUp"/>)</summary>
+        public bool IsChoosingDestination => Phase == CardUsePhase.ChoosingDestination;
 
         /// <summary>選んでいるカードの、手札の中での添え字 選んでいなければ -1</summary>
         public int SelectedIndex { get; private set; } = -1;
@@ -51,6 +71,14 @@ namespace Chess.Presentation.Layout
         /// </summary>
         public IReadOnlyList<BoardPosition> RangePositions => rangePositionsView;
 
+        /// <summary>
+        /// 光らせる行き先の候補のマス (Core が求めたもの) 続きの移動を選ぶ途中は 2 回目の候補、行き先を選ぶ段階はそのカードの候補、それ以外は空
+        /// </summary>
+        public IReadOnlyList<BoardPosition> DestinationPositions => HasFollowUp ? followUpPositionsView : destinationPositionsView;
+
+        /// <summary>続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中か 途中は「ここで止める」を出し、ほかの操作を受け付けない</summary>
+        public bool IsFollowingUp => HasFollowUp;
+
         /// <summary>最後に使えなかった理由 <see cref="CardUseStep.Refused"/> を返したときに読む</summary>
         public CardUsability LastRefusal { get; private set; } = CardUsability.Usable;
 
@@ -61,7 +89,12 @@ namespace Chess.Presentation.Layout
         {
             this.match = match ?? throw new ArgumentNullException(nameof(match));
             rangePositionsView = rangePositions.AsReadOnly();
+            destinationPositionsView = destinationPositions.AsReadOnly();
+            followUpPositionsView = followUpPositions.AsReadOnly();
         }
+
+        /// <summary>試合が続きの移動を選ぶ途中か</summary>
+        private bool HasFollowUp => match.IsStarted && match.HasFollowUpMove;
 
         /// <summary>手番の人の手札</summary>
         private IReadOnlyList<Card> Hand => match.GetPlayer(match.ActivePlayer).Hand;
@@ -82,8 +115,7 @@ namespace Chess.Presentation.Layout
             }
             if (!match.IsStarted || match.IsOver || match.HasFollowUpMove) return CardUsability.Unavailable;
             Card card = hand[index];
-            // 行き先を選ぶカードは、使えても選び方がまだないので使えないとして見せる (#26 のユーザーの判断)
-            if (card.UsesDestination) return CardUsability.NeedsDestination;
+            // 行き先を選ぶカードも、候補が 1 つでもあれば使える (Core の CheckUseCard がそう答える、docs/decisions/0028)
             return ToUsability(match.CheckUseCard(match.ActivePlayer, card));
         }
 
@@ -95,7 +127,7 @@ namespace Chess.Presentation.Layout
         /// <returns>何が起きたか</returns>
         public CardUseStep Toggle(int index)
         {
-            if (!IsConfirming && HasSelection && index == SelectedIndex && IsSelectionCurrent())
+            if (!IsConfirming && !IsChoosingDestination && HasSelection && index == SelectedIndex && IsSelectionCurrent())
             {
                 Cancel();
                 return CardUseStep.Cancelled;
@@ -111,7 +143,9 @@ namespace Chess.Presentation.Layout
         /// <returns>選んだら <see cref="CardUseStep.Selected"/>、選べなければ <see cref="CardUseStep.Ignored"/></returns>
         public CardUseStep Select(int index)
         {
-            if (IsConfirming || !match.IsStarted || match.IsOver) return CardUseStep.Ignored;
+            // 続きの移動を選ぶ途中は、ほかのカードを選ばせない (docs/decisions/0028)
+            // 行き先を選ぶ段階も、戻るまではカードを替えさせない (docs/decisions/0035)
+            if (IsConfirming || IsChoosingDestination || !match.IsStarted || match.IsOver || match.HasFollowUpMove) return CardUseStep.Ignored;
             IReadOnlyList<Card> hand = Hand;
             if (index < 0 || index >= hand.Count) return CardUseStep.Ignored;
             Card card = hand[index];
@@ -138,7 +172,7 @@ namespace Chess.Presentation.Layout
         /// <returns>何が起きたか</returns>
         public CardUseStep RequestUse()
         {
-            if (IsConfirming || !HasSelection) return CardUseStep.Ignored;
+            if (IsConfirming || IsChoosingDestination || !HasSelection) return CardUseStep.Ignored;
             if (!IsSelectionCurrent())
             {
                 // 選んだあとに手番が替わったか手札が変わったときは、別のカードを使ってしまわないよう選びを解く
@@ -150,6 +184,14 @@ namespace Chess.Presentation.Layout
             {
                 LastRefusal = usability;
                 return CardUseStep.Refused;
+            }
+            // 行き先を選ぶカードは、使うことと行き先を選ぶことを別の段階にする (docs/decisions/0035)
+            // ここでは使わずに段階に入り、候補を求める 選んだあとに盤が変わっても、入るときの盤から求めるので古くならない
+            if (SelectedCard.UsesDestination)
+            {
+                match.GetCardDestinations(SelectedCard, destinationPositions);
+                Phase = CardUsePhase.ChoosingDestination;
+                return CardUseStep.ChoosingDestination;
             }
             // 満タンでも使えるが、効果がないことを確認してから使う (#21、#26 のユーザーの判断)
             if (SelectedCard is HealCard heal && heal.HasNoEffect(match.CreateCardQueryContext(heal)))
@@ -183,13 +225,94 @@ namespace Chess.Presentation.Layout
             return CardUseStep.Selected;
         }
 
-        /// <summary>選びと確認の途中を解く (右クリック、盤のクリック、手番を終えたとき、帯の中に落としたとき)</summary>
+        /// <summary>
+        /// 選びと確認の途中を解く (右クリック、盤のクリック、手番を終えたとき、帯の中に落としたとき)
+        /// 続きの移動を選ぶ途中は解かない (選ぶか止めるまで続く、docs/decisions/0028)
+        /// </summary>
         public void Cancel()
         {
             SelectedIndex = -1;
             SelectedCard = null;
             IsConfirming = false;
+            Phase = CardUsePhase.Selecting;
             rangePositions.Clear();
+            destinationPositions.Clear();
+        }
+
+        /// <summary>
+        /// 行き先を選ぶ段階を取り消して、カードを選んだ手札の段階に戻る (右クリックと「戻る」) 何も使っていないので、コストもカードも変わらない
+        /// </summary>
+        /// <returns>戻ったら <see cref="CardUseStep.Selected"/>、行き先を選ぶ段階でなければ <see cref="CardUseStep.Ignored"/></returns>
+        public CardUseStep BackToSelecting()
+        {
+            if (!IsChoosingDestination) return CardUseStep.Ignored;
+            Phase = CardUsePhase.Selecting;
+            destinationPositions.Clear();
+            return CardUseStep.Selected;
+        }
+        /// <summary>
+        /// マスが、今光らせている行き先の候補か (続きの移動を選ぶ途中なら 2 回目の候補、そうでなければ選んでいるカードの候補)
+        /// 盤のクリックや、カードを盤に落としたときに、行き先として使うか別の操作に回すかを決めるのに使う 状態は変えない
+        /// </summary>
+        /// <param name="position">調べるマス</param>
+        /// <returns>候補なら true</returns>
+        public bool IsDestination(BoardPosition position)
+        {
+            if (IsConfirming) return false;
+            if (!HasFollowUp && !(IsChoosingDestination && IsSelectionCurrent())) return false;
+            IReadOnlyList<BoardPosition> candidates = DestinationPositions;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (candidates[i].Equals(position)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 行き先のマスを選ぶ 続きの移動を選ぶ途中なら 2 回目をそこへ動かし、そうでなければ選んでいる移動補助カードをそこへ使う
+        /// 行き先を選ぶ段階か続きの移動を選ぶ途中でなければ何もしない 候補でないマスも何もしない (呼び出し側が <see cref="IsDestination"/> で先に分けられる)
+        /// カードを使えたら選びを解く 千鳥足の行軍で 2 回目の候補があれば、続きの移動を選ぶ途中になる
+        /// </summary>
+        /// <param name="position">選んだマス</param>
+        /// <returns>
+        /// 候補でなければ <see cref="CardUseStep.Ignored"/> 続きの途中になれば <see cref="CardUseStep.FollowUpPending"/>、使えた (動かした) なら <see cref="CardUseStep.Used"/>
+        /// 試合に断られたら <see cref="CardUseStep.Refused"/> (理由は <see cref="LastRefusal"/>)
+        /// </returns>
+        public CardUseStep SelectDestination(BoardPosition position)
+        {
+            if (!IsDestination(position)) return CardUseStep.Ignored;
+            if (HasFollowUp)
+            {
+                MatchActionResult followResult = match.TryFollowUpMove(match.ActivePlayer, position);
+                if (followResult != MatchActionResult.Success)
+                {
+                    LastRefusal = CardUsability.CannotApply;
+                    return CardUseStep.Refused;
+                }
+                followUpPositions.Clear();
+                return CardUseStep.Used;
+            }
+            MatchActionResult result = match.TryUseCard(match.ActivePlayer, SelectedCard, position);
+            if (result != MatchActionResult.Success)
+            {
+                LastRefusal = ToUsability(result);
+                return CardUseStep.Refused;
+            }
+            Cancel();
+            if (!match.HasFollowUpMove) return CardUseStep.Used;
+            // 使った直後の盤から、2 回目の候補を 1 回だけ求める
+            match.GetFollowUpMoveDestinations(followUpPositions);
+            return CardUseStep.FollowUpPending;
+        }
+
+        /// <summary>続きの移動 (千鳥足の行軍の 2 回目) を、選ばずに止める (「ここで止める」)</summary>
+        /// <returns>止めたら <see cref="CardUseStep.Used"/>、続きの移動を選ぶ途中でなければ <see cref="CardUseStep.Ignored"/></returns>
+        public CardUseStep StopFollowUp()
+        {
+            if (!HasFollowUp) return CardUseStep.Ignored;
+            if (match.StopFollowUpMove(match.ActivePlayer) != MatchActionResult.Success) return CardUseStep.Ignored;
+            followUpPositions.Clear();
+            return CardUseStep.Used;
         }
 
         /// <summary>選んでいるカードを試合に渡して使う 使えたら選びを解き、使えなければ理由を残す</summary>

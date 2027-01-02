@@ -12,11 +12,8 @@ namespace Chess.Presentation.Layout
         /// <summary>コストが足りない</summary>
         NotEnoughCost,
 
-        /// <summary>この場面では効果を与えられない (1 回の手番に 1 枚だけのカードを使ったあとなど) カード使用時の処理が断ったときも含む</summary>
+        /// <summary>この場面では効果を与えられない (1 回の手番に 1 枚だけのカードを使ったあと、行き先の候補がない移動補助カードなど) カード使用時の処理が断ったときも含む</summary>
         CannotApply,
-
-        /// <summary>行き先を選んで使う移動補助カード 行き先の選び方は別の Issue で作るので、この画面では使えない (#26 のユーザーの判断)</summary>
-        NeedsDestination,
 
         /// <summary>試合の前後か、続きの移動 (千鳥足の行軍の 2 回目) を選ぶ途中で、どのカードも使えない</summary>
         Unavailable,

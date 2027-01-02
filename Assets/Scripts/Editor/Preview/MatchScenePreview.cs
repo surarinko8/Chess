@@ -71,7 +71,13 @@ namespace Chess.Editor.Preview
             HandAttackRange,
 
             /// <summary>満タンの駒への回復カードを選んで「使用する」を押し、確認を出した状態 (#26)</summary>
-            HandHealConfirm
+            HandHealConfirm,
+
+            /// <summary>手札の移動補助カードを選んで使用し、行き先を選ぶ段階 (候補のマスが光り、真上の視点) にした状態 (#130)</summary>
+            HandMoveCandidates,
+
+            /// <summary>千鳥足の行軍の 1 回目を動かし、2 回目の候補のマスと「ここで止める」を出した状態 (#130)</summary>
+            HandFollowUp
         }
 
         /// <summary>
@@ -99,6 +105,8 @@ namespace Chess.Editor.Preview
             { "Assets/Scenes/Review/BoardHandHover.unity", PreviewState.HandHover },
             { "Assets/Scenes/Review/BoardHandAttackRange.unity", PreviewState.HandAttackRange },
             { "Assets/Scenes/Review/BoardHandHealConfirm.unity", PreviewState.HandHealConfirm },
+            { "Assets/Scenes/Review/BoardHandMoveCandidates.unity", PreviewState.HandMoveCandidates },
+            { "Assets/Scenes/Review/BoardHandFollowUp.unity", PreviewState.HandFollowUp },
         };
 
         /// <summary>撮影の手札を作るときに試す乱数の種の数 見せたいカードが手札に来る種を、0 から順に探す</summary>
@@ -193,7 +201,8 @@ namespace Chess.Editor.Preview
                     foreach (MatchSession session in sessions)
                     {
                         if (!session.enabled || !session.gameObject.activeInHierarchy) continue;
-                        if (state == PreviewState.HandHover || state == PreviewState.HandAttackRange || state == PreviewState.HandHealConfirm)
+                        if (state == PreviewState.HandHover || state == PreviewState.HandAttackRange || state == PreviewState.HandHealConfirm
+                            || state == PreviewState.HandMoveCandidates || state == PreviewState.HandFollowUp)
                         {
                             ApplyHand(scene, session, state);
                             continue;
@@ -290,9 +299,12 @@ namespace Chess.Editor.Preview
         private static void ApplyHand(Scene scene, MatchSession session, PreviewState state)
         {
             int index = -1;
+            // 千鳥足の行軍はポーンのカードなので、見せる状態だけ両方をポーンにする (先攻が 1P でも 2P でも手札に来る)
+            PieceKind kind1 = state == PreviewState.HandFollowUp ? PieceKind.Pawn : PieceKind.Knight;
+            PieceKind kind2 = state == PreviewState.HandFollowUp ? PieceKind.Pawn : PieceKind.Queen;
             for (int seed = 0; seed < HandSeedAttempts && index < 0; seed++)
             {
-                session.StartSession(session.CostPerTurn, new System.Random(seed));
+                session.StartSession(session.CostPerTurn, new System.Random(seed), kind1, kind2);
                 index = FindHandCard(session.ActiveHand, state, session.CostPerTurn);
             }
             if (index < 0)
@@ -306,7 +318,13 @@ namespace Chess.Editor.Preview
                 return;
             }
             session.SelectHandCard(index);
-            if (state == PreviewState.HandHealConfirm) session.RequestCardUse();
+            // 確認と、行き先を選ぶ段階 (候補のマスが光り、真上の視点になる、docs/decisions/0035) は、使用を押して入る
+            if (state == PreviewState.HandHealConfirm || state == PreviewState.HandMoveCandidates || state == PreviewState.HandFollowUp) session.RequestCardUse();
+            // 千鳥足の行軍は、実際の操作と同じく、光った候補のマスの 1 つを選んで 1 回目を動かす
+            if (state == PreviewState.HandFollowUp && session.DestinationPositions.Count > 0)
+            {
+                session.OnSquareSelected(session.DestinationPositions[0]);
+            }
         }
 
         /// <summary>手札の状態ごとに、見せたいカードの添え字を探す</summary>
@@ -322,6 +340,9 @@ namespace Chess.Editor.Preview
             {
                 if (state == PreviewState.HandAttackRange && hand[i] is AttackCard && hand[i].Cost <= cost) return i;
                 if (state == PreviewState.HandHealConfirm && hand[i] is HealCard) return i;
+                // 行き先を選ぶ移動補助カードのうち、コストが足りるもの (暗くない)
+                if (state == PreviewState.HandMoveCandidates && hand[i].UsesDestination && hand[i].Cost <= cost) return i;
+                if (state == PreviewState.HandFollowUp && ReferenceEquals(hand[i], CardCatalog.Get(CardCatalog.PawnZigzagMarch)) && hand[i].Cost <= cost) return i;
             }
             return -1;
         }
